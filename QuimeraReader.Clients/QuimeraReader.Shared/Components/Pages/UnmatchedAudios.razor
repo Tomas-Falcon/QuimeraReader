@@ -10,13 +10,14 @@
 
 <AppPageTitle Text="@TranslationService["Nav_ManageAudios"]" />
 
-<RadzenCard class="m-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3>@TranslationService["AudioManagement_Title"]</h3>
-        <div>
-            <RadzenDropDown TValue="bool?" Data="@_filterOptions" ValueProperty="Value" TextProperty="Text" @bind-Value="_filterMatched" Change="@OnFilterChanged" class="me-3" Style="width: 200px;" />
-            <RadzenButton Icon="auto_fix_high" Text="@TranslationService["AudioManagement_AutoMatch"]" ButtonStyle="ButtonStyle.Secondary" class="me-2" Click="AutoMatchAudios" IsBusy="@_isAutoMatching" />
-            <RadzenButton Icon="refresh" Text="@TranslationService["AudioManagement_Reload"]" Click="LoadAudios" IsBusy="@_isLoading" />
+<RadzenCard class="m-2 m-md-4 qr-audios">
+    <div class="qr-audios-header">
+        <h1 class="qr-audios-title">@TranslationService["AudioManagement_Title"]</h1>
+        <div class="qr-audios-toolbar">
+            <RadzenDropDown TValue="string" Data="@_filterOptions" ValueProperty="Value" TextProperty="Text" @bind-Value="_filter" Change="@OnFilterChanged"
+                            class="qr-audios-filter" aria-label="@TranslationService["Audio_Filter"]" />
+            <RadzenButton Icon="auto_fix_high" Text="@TranslationService["AudioManagement_AutoMatch"]" ButtonStyle="ButtonStyle.Secondary" Click="AutoMatchAudios" IsBusy="@_isAutoMatching" />
+            <RadzenButton Icon="refresh" Text="@TranslationService["AudioManagement_Reload"]" ButtonStyle="ButtonStyle.Light" Click="LoadAudios" IsBusy="@_isLoading" />
         </div>
     </div>
 
@@ -26,58 +27,100 @@
     }
     else if (!_filteredAudios.Any())
     {
-        <RadzenAlert AlertStyle="AlertStyle.Success" ShowIcon="true" Variant="Variant.Flat">
+        @* Lista vacía: aviso neutro (antes verde, como si fuera un éxito) *@
+        <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
             @TranslationService["AudioManagement_NoAudios"]
         </RadzenAlert>
     }
     else
     {
-        <div style="overflow-x: auto; width: 100%;">
-            <RadzenDataGrid Data="@_filteredAudios" TItem="ManagedAudioDto" AllowPaging="true" PageSize="10" AllowSorting="true" Style="min-width: 800px;">
+        @* Escritorio: tabla *@
+        <div class="d-none d-md-block">
+            <RadzenDataGrid Data="@_filteredAudios" TItem="ManagedAudioDto" AllowPaging="true" PageSize="10" AllowSorting="true">
                 <Columns>
-                    <RadzenDataGridColumn TItem="ManagedAudioDto" Property="Id" Title="@TranslationService["AudioManagement_ColumnId"]" Width="70px" />
-                    <RadzenDataGridColumn TItem="ManagedAudioDto" Property="FileName" Title="@TranslationService["AudioManagement_ColumnFile"]" />
+                    <RadzenDataGridColumn TItem="ManagedAudioDto" Property="FileName" Title="@TranslationService["AudioManagement_ColumnFile"]">
+                        <Template Context="audio">
+                            <div class="qr-audio-file" title="@audio.FileName">@audio.FileName</div>
+                            @if (AudioMeta(audio) is string meta)
+                            {
+                                <div class="qr-audio-meta">@meta</div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="ManagedAudioDto" Property="IsMatched" Title="@TranslationService["AudioManagement_ColumnStatus"]" Width="120px">
                         <Template Context="audio">
-                            @if (audio.IsMatched)
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="@TranslationService["AudioManagement_StatusMatched"]" />
-                            }
-                            else
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@TranslationService["AudioManagement_StatusUnmatched"]" />
-                            }
+                            <RadzenBadge BadgeStyle="@(audio.IsMatched ? BadgeStyle.Success : BadgeStyle.Warning)" Text="@StatusText(audio)" />
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="ManagedAudioDto" Property="BookTitle" Title="@TranslationService["AudioManagement_ColumnBook"]" />
                     <RadzenDataGridColumn TItem="ManagedAudioDto" Title="@TranslationService["AudioManagement_ColumnListen"]" Width="260px" Sortable="false">
                         <Template Context="audio">
-                            @* preload="none": no descarga nada hasta pulsar play. Es una escucha previa: no guarda progreso de lectura *@
-                            <audio controls preload="none" src="@BookService.GetMediaUrl(GetStreamPath(audio))" style="height: 32px; width: 240px;"></audio>
+                            @AudioPreview(audio)
                         </Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="ManagedAudioDto" Title="@TranslationService["AudioManagement_ColumnActions"]" Width="200px" TextAlign="TextAlign.Center">
+                    <RadzenDataGridColumn TItem="ManagedAudioDto" Title="@TranslationService["AudioManagement_ColumnActions"]" Width="180px" TextAlign="TextAlign.Center" Sortable="false">
                         <Template Context="audio">
-                            @if (!audio.IsMatched)
-                            {
-                                <RadzenButton Icon="link" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="me-1" Click="@(() => OpenMatchDialog(audio))" title="@TranslationService["AudioManagement_ActionMatch"]" />
-                                <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => DeleteAudio(audio))" title="@TranslationService["AudioManagement_ActionDelete"]" />
-                            }
-                                                        else
-                            {
-                                <RadzenButton Icon="auto_stories" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" class="me-1" title="@TranslationService["AudioManagement_ActionViewBook"]" Click="@(() => NavigateToBook(audio.BookId))" />
-                                <RadzenButton Icon="swap_horiz" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small" class="me-1" title="Reasignar" Click="@(() => OpenReassignDialog(audio))" />
-                                <RadzenButton Icon="link_off" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" title="Desvincular" Click="@(() => UnmatchAudio(audio))" />
-                            }
+                            @Actions(audio)
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>
             </RadzenDataGrid>
         </div>
+
+        @* Móvil: tarjetas (la tabla necesitaba 800 px y obligaba a desplazarse de lado) *@
+        <ul class="qr-audio-cards d-md-none">
+            @foreach (var audio in _filteredAudios)
+            {
+                <li class="qr-audio-card">
+                    <div class="qr-audio-card-head">
+                        <div class="qr-audio-file" title="@audio.FileName">@audio.FileName</div>
+                        <RadzenBadge BadgeStyle="@(audio.IsMatched ? BadgeStyle.Success : BadgeStyle.Warning)" Text="@StatusText(audio)" />
+                    </div>
+                    @if (audio.IsMatched && !string.IsNullOrEmpty(audio.BookTitle))
+                    {
+                        <div class="qr-audio-book"><i class="bi bi-book" aria-hidden="true"></i> @audio.BookTitle</div>
+                    }
+                    @if (AudioMeta(audio) is string meta)
+                    {
+                        <div class="qr-audio-meta">@meta</div>
+                    }
+                    @AudioPreview(audio)
+                    <div class="qr-audio-card-actions">@Actions(audio)</div>
+                </li>
+            }
+        </ul>
     }
 </RadzenCard>
 
+@code {
+    // Escucha previa: preload="none" no descarga nada hasta pulsar play, y al empezar una se pausan las demás
+    private RenderFragment AudioPreview(ManagedAudioDto audio) => __builder =>
+    {
+        <audio controls preload="none" class="qr-audio-preview" src="@BookService.GetMediaUrl(GetStreamPath(audio))"
+               aria-label="@string.Format(TranslationService["Audio_PreviewOf"], audio.FileName)"
+               onplay="document.querySelectorAll('audio').forEach(function (a) { if (a !== this) a.pause(); }, this)"></audio>
+    };
 
-
-
-
+    private RenderFragment Actions(ManagedAudioDto audio) => __builder =>
+    {
+        <div class="qr-audio-actions">
+            @if (!audio.IsMatched)
+            {
+                <RadzenButton Icon="link" ButtonStyle="ButtonStyle.Primary" Click="@(() => OpenMatchDialog(audio))"
+                              title="@TranslationService["AudioManagement_ActionMatch"]" aria-label="@TranslationService["AudioManagement_ActionMatch"]" />
+                <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => DeleteAudio(audio))"
+                              title="@TranslationService["AudioManagement_ActionDelete"]" aria-label="@TranslationService["AudioManagement_ActionDelete"]" />
+            }
+            else
+            {
+                <RadzenButton Icon="auto_stories" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined" Click="@(() => NavigateToBook(audio.BookId))"
+                              title="@TranslationService["AudioManagement_ActionViewBook"]" aria-label="@TranslationService["AudioManagement_ActionViewBook"]" />
+                <RadzenButton Icon="swap_horiz" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Click="@(() => OpenReassignDialog(audio))"
+                              title="@TranslationService["Audio_Reassign"]" aria-label="@TranslationService["Audio_Reassign"]" />
+                @* Desvincular: contorno con color de aviso (antes ButtonStyle.Light casi no se veía) *@
+                <RadzenButton Icon="link_off" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => UnmatchAudio(audio))"
+                              title="@TranslationService["Audio_Unlink"]" aria-label="@TranslationService["Audio_Unlink"]" />
+            }
+        </div>
+    };
+}

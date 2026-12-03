@@ -124,7 +124,7 @@ else
                         }
                         @if (_book.HasAudio)
                         {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Success" class="fs-6"><i class="bi bi-headphones"></i> @Translation["Badge_Audiobook"]</RadzenBadge>
+                            <RadzenBadge BadgeStyle="BadgeStyle.Success" class="fs-6"><i class="bi bi-headphones"></i> @Translation["Badge_Audiobook"]@(AudioSummary is string audioSummary ? $" · {audioSummary}" : "")</RadzenBadge>
                         }
                         @if (_book.IsAligned)
                         {
@@ -188,6 +188,12 @@ else
                                 }
                             </RadzenButton>
                         }
+                        @if (_book.HasAudio && _book.HasEpub)
+                        {
+                            @* Escuchar: abre el lector directamente en la vista de audio *@
+                            <RadzenButton ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Click="@GoToListen" Icon="headphones"
+                                          Text="@(_book.CurrentAudioPosition > 0 ? Translation["Audio_ContinueListening"] : Translation["Audio_Listen"])" />
+                        }
                         
                         <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold shadow-sm" Click="@FetchSingleMetadataAsync" Disabled="@_isFetchingMetadata" style="transition: transform 0.2s;" Icon="@(_isFetchingMetadata ? "" : "cloud_download")">
                             @if (_isFetchingMetadata)
@@ -209,17 +215,23 @@ else
                             </div>
                             <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" />
                         </div>
-                        <h6 class="text-muted mb-3"><i class="bi bi-gear me-2"></i> @Translation["BookDetails_FileManagement"]</h6>
-                        <div class="d-flex gap-2 flex-wrap">
-                            @if (_book.HasEpub)
-                            {
-                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteEpubAsync" Icon="delete" Text="@Translation["BookDetails_DeleteEpub"]" />
-                            }
-                            @if (_book.HasAudio)
-                            {
-                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteAudioAsync" Icon="delete" Text="@Translation["BookDetails_DeleteAudio"]" />
-                            }
-                        </div>
+                        @if (_book.HasEpub || _book.HasAudio)
+                        {
+                            @* Borrar archivos: plegado por defecto, lejos de las acciones principales *@
+                            <details class="qr-danger-zone">
+                                <summary><i class="bi bi-gear me-2" aria-hidden="true"></i> @Translation["BookDetails_FileManagement"]</summary>
+                                <div class="d-flex gap-2 flex-wrap pt-3">
+                                    @if (_book.HasEpub)
+                                    {
+                                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteEpubAsync" Icon="delete" Text="@Translation["BookDetails_DeleteEpub"]" />
+                                    }
+                                    @if (_book.HasAudio)
+                                    {
+                                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteAudioAsync" Icon="delete" Text="@Translation["BookDetails_DeleteAudio"]" />
+                                    }
+                                </div>
+                            </details>
+                        }
                     </div>
                 </div>
             </div>
@@ -257,6 +269,20 @@ else
     }
     .btn-primary:hover {
         transform: scale(1.05);
+    }
+    .qr-danger-zone > summary {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        cursor: pointer;
+        color: var(--qr-text-muted);
+        font-size: var(--qr-fs-sm);
+        font-weight: var(--qr-fw-medium);
+    }
+    .qr-danger-zone > summary:focus-visible {
+        outline: 2px solid var(--qr-focus, currentColor);
+        outline-offset: 2px;
+        border-radius: var(--qr-radius-sm);
     }
 </style>
 
@@ -357,6 +383,26 @@ else
     {
         // "Volver a leer" abre desde la primera página; el estado solo cambia si se pasa de página
         NavManager.NavigateTo(IsRead ? $"/read/{Id}?fromStart=true" : $"/read/{Id}");
+    }
+
+    private void GoToListen() => NavManager.NavigateTo($"/read/{Id}?listen=true");
+
+    /// <summary>"2 partes · 7:42:10": partes del audiolibro y duración total si se conoce la de todas.</summary>
+    private string? AudioSummary
+    {
+        get
+        {
+            var tracks = _book?.AudioTracks;
+            if (tracks == null || tracks.Count == 0) return null;
+            var parts = new List<string>();
+            if (tracks.Count > 1) parts.Add(string.Format(Translation["Audio_TracksCount"], tracks.Count));
+            if (tracks.All(t => t.DurationSeconds is > 0))
+            {
+                var total = TimeSpan.FromSeconds(tracks.Sum(t => t.DurationSeconds!.Value));
+                parts.Add(total.TotalHours >= 1 ? $"{(int)total.TotalHours}:{total.Minutes:D2}:{total.Seconds:D2}" : $"{total.Minutes}:{total.Seconds:D2}");
+            }
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
     }
 
     // Valores de ReadingStatus en el servidor
