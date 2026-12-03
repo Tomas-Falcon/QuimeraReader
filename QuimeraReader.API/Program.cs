@@ -208,23 +208,36 @@ provider.Mappings[".dat"] = "application/octet-stream";
 provider.Mappings[".wasm"] = "application/wasm";
 provider.Mappings[".dll"] = "application/octet-stream";
 
-app.UseStaticFiles(new StaticFileOptions
+var staticFileOptions = new StaticFileOptions
 {
     ContentTypeProvider = provider,
-    OnPrepareResponse = ctx =>
-    {
-        // index.html nunca debe cachearse (evita importmaps obsoletos tras un redeploy)
-        if (ctx.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
-        {
-            ctx.Context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
-        }
-    }
-}); // Servir wwwroot (Blazor WebAssembly)
+    OnPrepareResponse = ctx => StaticCachePolicy.Apply(ctx.Context, ctx.File.Name)
+};
+app.UseStaticFiles(staticFileOptions); // Servir wwwroot (Blazor WebAssembly)
 
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/api/health");
 
-app.MapFallbackToFile("index.html"); // SPA Fallback para enrutamiento Blazor
+// SPA Fallback para enrutamiento Blazor: mismas cabeceras que index.html, o el navegador
+// reutiliza heurísticamente un shell viejo tras un redeploy al entrar por una ruta profunda
+app.MapFallbackToFile("index.html", staticFileOptions);
 
 app.Run();
+
+// Política de caché de la app web: los archivos con huella en _framework no cambian nunca;
+// todo lo demás (shell, _content/*, css/js sin huella) se revalida siempre con ETag (304 barato).
+static partial class StaticCachePolicy
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.[a-z0-9]{10,}\.(wasm|js|dat|dll|pdb|json)(\.br|\.gz)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex Fingerprinted();
+
+    public static void Apply(HttpContext context, string fileName)
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+        context.Response.Headers.CacheControl =
+            fileName.Equals("index.html", StringComparison.OrdinalIgnoreCase) ? "no-cache, no-store, must-revalidate"
+            : path.StartsWith("/_framework/", StringComparison.OrdinalIgnoreCase) && Fingerprinted().IsMatch(fileName) ? "public, max-age=31536000, immutable"
+            : "no-cache";
+    }
+}
