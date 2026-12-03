@@ -52,6 +52,7 @@ public class UniversesController : ControllerBase
                 .Select(s => new { UniverseId = s.UniverseId!.Value, s.Name }).ToListAsync())
             .GroupBy(s => s.UniverseId).ToDictionary(g => g.Key, g => g.Select(s => s.Name).OrderBy(n => n).Take(4).ToList());
 
+        var versions = await CoverUrls.VersionsAsync(_dbContext.Books, rows.Select(r => r.SampleBookId));
         return Ok(rows.Select(r => new
         {
             r.Id,
@@ -60,7 +61,7 @@ public class UniversesController : ControllerBase
             r.SeriesCount,
             r.BookCount,
             SeriesNames = seriesNames.GetValueOrDefault(r.Id) ?? new List<string>(),
-            SampleCoverUrl = r.SampleBookId.HasValue ? $"api/media/books/{r.SampleBookId}/cover" : null
+            SampleCoverUrl = CoverUrls.Sample(r.SampleBookId, versions)
         }));
     }
 

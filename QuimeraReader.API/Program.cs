@@ -67,6 +67,11 @@ builder.Services.AddScoped<EpubScannerService>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<CoverRepairService>();
 builder.Services.AddScoped<CoverSearchService>();
+// Miniaturas de portada en disco: junto a la base de datos (en Docker, /config/cache/covers, ya persistido) salvo QUIMERA_CACHE_DIR
+var cacheRoot = Environment.GetEnvironmentVariable("QUIMERA_CACHE_DIR")
+    ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? AppContext.BaseDirectory, "cache");
+builder.Services.AddSingleton(sp => new CoverThumbnailService(Path.Combine(cacheRoot, "covers"), sp.GetRequiredService<ILogger<CoverThumbnailService>>()));
+builder.Services.AddSingleton<CoverRepairQueue>();
 builder.Services.AddScoped<RatingRefreshService>();
 builder.Services.AddScoped<LibraryResetService>();
 builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IEpubScannerService>(sp => sp.GetRequiredService<EpubScannerService>());
@@ -81,6 +86,7 @@ builder.Services.AddScoped<QuimeraReader.Application.Interfaces.ISearchIndex, Sq
 // Registrar los Background Services
 builder.Services.AddHostedService<LibraryScanBackgroundService>();
 builder.Services.AddHostedService<AudioAlignmentBackgroundService>();
+builder.Services.AddHostedService<CoverRepairBackgroundService>();
 builder.Services.AddHostedService<MaintenanceBackgroundService>();
 builder.Services.AddHostedService<SeriesBackfillBackgroundService>();
 builder.Services.AddHostedService<ContentHashBackfillBackgroundService>();

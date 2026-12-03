@@ -19,6 +19,14 @@ public class Book
     /// <summary>SHA-256 del EPUB: identifica el mismo archivo aunque cambie de ruta o se descargue dos veces.</summary>
     public string? ContentHash { get; set; }
     public string? CoverImagePath { get; set; }
+    /// <summary>
+    /// Cambia cada vez que cambia la portada (ruta o bytes). Va en la URL de la portada (?v=) para que el navegador
+    /// pueda cachearla como inmutable: una portada nueva es una URL nueva.
+    /// </summary>
+    public long CoverVersion { get; set; }
+
+    /// <summary>Marca la portada como cambiada aunque la ruta sea la misma (se reescribió el archivo).</summary>
+    public void MarkCoverChanged() => CoverVersion = Math.Max(CoverVersion + 1, DateTime.UtcNow.Ticks);
     
     // Reading Progress
     public DateTime? LastReadAt { get; set; }

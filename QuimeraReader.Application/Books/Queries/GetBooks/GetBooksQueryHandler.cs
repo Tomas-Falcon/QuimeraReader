@@ -156,6 +156,7 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
                 Universe = b.Series != null && b.Series.Universe != null ? b.Series.Universe.Name : (b.Universe != null ? b.Universe.Name : null),
                 IsAvailableOffline = b.IsAvailableOffline,
                 HasCover = b.CoverImagePath != null && b.CoverImagePath != "",
+                CoverVersion = b.CoverVersion,
                 HasEpub = b.EpubFilePath != null && b.EpubFilePath != "",
                 HasAudio = b.AudioTracks.Any(),
                 IsAligned = b.ProcessingStatus == "SYNCED",

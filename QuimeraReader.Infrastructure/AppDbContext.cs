@@ -32,8 +32,32 @@ public class AppDbContext : DbContext, IAppDbContext
     /// Guarda y mantiene al día los índices de búsqueda (BooksSearch/AuthorsSearch) para lo que haya cambiado.
     /// Un fallo del índice nunca hace fallar el guardado: el mantenimiento nocturno lo reconstruye.
     /// </summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        StampCoverVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// <summary>
+    /// Cualquier cambio de <see cref="Book.CoverImagePath"/> (escáner, reparación, deduplicado, auditoría...) cambia la
+    /// versión de la portada, que va en su URL: así se puede cachear como inmutable y el cliente nunca ve una vieja.
+    /// </summary>
+    private void StampCoverVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<Book>())
+        {
+            var coverChanged = entry.State == EntityState.Added
+                ? !string.IsNullOrEmpty(entry.Entity.CoverImagePath) && entry.Entity.CoverVersion == 0
+                : entry.State == EntityState.Modified
+                  && entry.Property(b => b.CoverImagePath).IsModified
+                  && !entry.Property(b => b.CoverVersion).IsModified;
+            if (coverChanged) entry.Entity.MarkCoverChanged();
+        }
+    }
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        StampCoverVersions();
         if (!Database.IsSqlite())
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

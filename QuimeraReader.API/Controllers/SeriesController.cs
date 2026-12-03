@@ -38,6 +38,7 @@ public class SeriesController : ControllerBase
             b.SeriesVolume,
             Authors = b.Authors.Where(a => a.Author != null).Select(a => a.Author!.Name).ToList(),
             HasCover = b.CoverImagePath != null && b.CoverImagePath != "",
+            b.CoverVersion,
             HasEpub = b.EpubFilePath != null && b.EpubFilePath != "",
             HasAudio = b.AudioTracks.Any(),
             b.PercentageCompleted,
@@ -88,6 +89,7 @@ public class SeriesController : ControllerBase
             .ToListAsync();
         var authorsBySeries = authorPairs.GroupBy(p => p.SeriesId).ToDictionary(g => g.Key, g => g.Select(p => p.Name).OrderBy(n => n).Take(2).ToList());
 
+        var versions = await CoverUrls.VersionsAsync(_dbContext.Books, rows.Select(r => r.SampleBookId));
         var position = pageIds.Select((id, idx) => (id, idx)).ToDictionary(x => x.id, x => x.idx);
         return Ok(rows.OrderBy(r => position[r.Id]).Select(r => new
         {
@@ -97,7 +99,7 @@ public class SeriesController : ControllerBase
             r.UniverseName,
             r.BookCount,
             Authors = authorsBySeries.GetValueOrDefault(r.Id) ?? new List<string>(),
-            SampleCoverUrl = r.SampleBookId.HasValue ? $"api/media/books/{r.SampleBookId}/cover" : null
+            SampleCoverUrl = CoverUrls.Sample(r.SampleBookId, versions)
         }));
     }
 
