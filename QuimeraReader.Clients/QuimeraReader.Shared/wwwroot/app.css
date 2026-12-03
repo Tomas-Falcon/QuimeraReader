@@ -954,26 +954,67 @@ body .rz-body {
 }
 
 /* El lector entero (cabecera, menú de ajustes, reproductor) sigue el tema de lectura elegido, no el de la app.
-   Los colores coinciden con READER_THEMES de epubInterop.js. */
+   Los colores de fondo y texto coinciden con READER_THEMES de epubInterop.js. Los controles del lector usan las
+   variables --rd-* (definidas aquí) para verse en los tres temas; --bg-main, --text-main... se redefinen para el
+   código del lector que aún usa los nombres de la app. */
 .reader-theme-dark {
-    --bg-main: #09090b;
-    --bg-card: #18181b;
-    --text-main: #f8f9fa;
-    --border-color: #27272a;
+    --rd-bg: #121212;
+    --rd-surface: #1b1b1e;
+    --rd-surface-raised: #242428;
+    --rd-text: #d4d4d8;
+    --rd-muted: #9a9aa3;
+    --rd-border: #2e2e33;
+    --rd-hover: rgba(255, 255, 255, 0.07);
+    --rd-accent: #8ab4f8;
+    --rd-accent-contrast: #0b0f17;
+    --rd-shadow: rgba(0, 0, 0, 0.55);
+    --bg-main: var(--rd-bg);
+    --bg-card: var(--rd-surface);
+    --text-main: var(--rd-text);
+    --text-muted: var(--rd-muted);
+    --border-color: var(--rd-border);
 }
 
 .reader-theme-light {
-    --bg-main: #ffffff;
-    --bg-card: #f4f4f5;
-    --text-main: #212529;
-    --border-color: #e4e4e7;
+    --rd-bg: #ffffff;
+    --rd-surface: #f4f4f5;
+    --rd-surface-raised: #ffffff;
+    --rd-text: #1f2328;
+    --rd-muted: #5b616b;
+    --rd-border: #d6d6dc;
+    --rd-hover: rgba(0, 0, 0, 0.05);
+    --rd-accent: #1d4ed8;
+    --rd-accent-contrast: #ffffff;
+    --rd-shadow: rgba(0, 0, 0, 0.18);
+    --bg-main: var(--rd-bg);
+    --bg-card: var(--rd-surface);
+    --text-main: var(--rd-text);
+    --text-muted: var(--rd-muted);
+    --border-color: var(--rd-border);
 }
 
 .reader-theme-sepia {
-    --bg-main: #fbf0d9;
-    --bg-card: #f2e3c2;
-    --text-main: #5f4b32;
-    --border-color: #e0cda4;
+    --rd-bg: #fbf0d9;
+    --rd-surface: #f2e3c2;
+    --rd-surface-raised: #fbf3e2;
+    --rd-text: #5f4b32;
+    --rd-muted: #85704f;
+    --rd-border: #d9c49b;
+    --rd-hover: rgba(95, 75, 50, 0.08);
+    --rd-accent: #9a5b13;
+    --rd-accent-contrast: #fff8ea;
+    --rd-shadow: rgba(60, 40, 10, 0.22);
+    --bg-main: var(--rd-bg);
+    --bg-card: var(--rd-surface);
+    --text-main: var(--rd-text);
+    --text-muted: var(--rd-muted);
+    --border-color: var(--rd-border);
+}
+
+/* En el lector los avisos van arriba: abajo tapaban la barra de progreso (p. ej. "Releyendo… Deshacer") */
+body:has(.reader-container) .toast-container {
+    top: calc(56px + env(safe-area-inset-top));
+    bottom: auto !important;
 }
 
 /* Textos fijos en blanco dentro del lector: con tema claro o sepia no se leían */
