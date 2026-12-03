@@ -1,0 +1,101 @@
+/* Administrar audios: cabecera que se reparte en varias líneas y tarjetas en el móvil (la tabla pedía 800 px) */
+.qr-audios-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--qr-space-3, 12px);
+    margin-bottom: var(--qr-space-4, 16px);
+}
+
+.qr-audios-title {
+    margin: 0;
+    font-size: var(--qr-fs-xl, 1.5rem);
+    font-weight: var(--qr-fw-semibold, 600);
+    color: var(--qr-text);
+}
+
+.qr-audios-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--qr-space-2, 8px);
+}
+
+.qr-audios-toolbar ::deep .qr-audios-filter {
+    width: 200px;
+    max-width: 100%;
+}
+
+.qr-audio-file {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--qr-fw-medium, 500);
+    color: var(--qr-text);
+    min-width: 0;
+}
+
+.qr-audio-meta,
+.qr-audio-book {
+    font-size: var(--qr-fs-sm, 0.85rem);
+    color: var(--qr-text-muted);
+}
+
+.qr-audio-preview {
+    width: 240px;
+    max-width: 100%;
+    height: 36px;
+}
+
+.qr-audio-actions {
+    display: inline-flex;
+    gap: var(--qr-space-2, 8px);
+}
+
+/* Botones de acción de 44 px (táctiles) */
+.qr-audio-actions ::deep .rz-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+}
+
+.qr-audio-cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--qr-space-3, 12px);
+}
+
+.qr-audio-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--qr-space-2, 8px);
+    padding: var(--qr-space-3, 12px);
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius-md, 10px);
+    background: var(--qr-surface);
+}
+
+.qr-audio-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--qr-space-2, 8px);
+    min-width: 0;
+}
+
+.qr-audio-card .qr-audio-preview { width: 100%; }
+
+.qr-audio-card-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 575.98px) {
+    .qr-audios-toolbar { width: 100%; }
+    .qr-audios-toolbar ::deep .qr-audios-filter { flex: 1 1 100%; width: 100%; }
+}

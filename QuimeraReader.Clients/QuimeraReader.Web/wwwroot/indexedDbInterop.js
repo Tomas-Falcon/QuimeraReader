@@ -1,4 +1,4 @@
-﻿const DB_NAME = 'QuimeraReaderDB';
+const DB_NAME = 'QuimeraReaderDB';
 const DB_VERSION = 1;
 
 function getDb() {
@@ -21,7 +21,24 @@ function getDb() {
     });
 }
 
+// URL blob: creadas por getFileUrl, por "libro:tipo"; el lector las libera al cerrarse (releaseFileUrls)
+const objectUrls = new Map();
+
+function revokeUrls(prefix) {
+    for (const [key, url] of objectUrls) {
+        if (prefix === null || key.startsWith(prefix)) {
+            try { URL.revokeObjectURL(url); } catch (e) { }
+            objectUrls.delete(key);
+        }
+    }
+}
+
 window.quimeraIndexedDb = {
+    /** Libera las URL blob: de un libro (al salir del lector). Sin bookId, todas. */
+    releaseFileUrls: function(bookId) {
+        revokeUrls(bookId === undefined || bookId === null ? null : bookId + ':');
+    },
+
     saveBook: async function(bookJson) {
         const db = await getDb();
         return new Promise((resolve, reject) => {
@@ -56,6 +73,7 @@ window.quimeraIndexedDb = {
     },
 
     deleteBook: async function(bookId) {
+        revokeUrls(bookId + ':');
         const db = await getDb();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(['books', 'book_files'], 'readwrite');
@@ -68,6 +86,7 @@ window.quimeraIndexedDb = {
 
         downloadFileToDb: async function(bookId, fileType, url) {
         if (!url || url.startsWith('blob:')) return url;
+        revokeUrls(bookId + ':' + fileType);
         try {
             const response = await fetch(url);
             if (!response.ok) return url; // Fallback to original url if failed
@@ -95,6 +114,7 @@ window.quimeraIndexedDb = {
         }
     },
     saveFile: async function(bookId, fileType, arrayBuffer, mimeType) {
+        revokeUrls(bookId + ':' + fileType); // la URL anterior apuntaba al archivo viejo
         const db = await getDb();
         return new Promise((resolve, reject) => {
             const tx = db.transaction('book_files', 'readwrite');
@@ -122,7 +142,14 @@ window.quimeraIndexedDb = {
             
             request.onsuccess = () => {
                 if (request.result && request.result[fileType]) {
-                    resolve(URL.createObjectURL(request.result[fileType]));
+                    // Una URL por archivo y libro, reutilizada mientras siga abierto: antes cada llamada creaba otra
+                    // (unos 90 MB de audio por libro) y ninguna se liberaba
+                    const key = bookId + ':' + fileType;
+                    const cached = objectUrls.get(key);
+                    if (cached) { resolve(cached); return; }
+                    const url = URL.createObjectURL(request.result[fileType]);
+                    objectUrls.set(key, url);
+                    resolve(url);
                 } else {
                     resolve(null);
                 }

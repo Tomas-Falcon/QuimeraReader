@@ -57,6 +57,8 @@ public class AudioTrackDto
     public string FileName { get; set; } = "";
     // Copia offline de la pista en este dispositivo (ruta local o marcador blob: de IndexedDB); null si no se descargó
     public string? LocalPath { get; set; }
+    // Duración en segundos si el servidor la conoce (se calcula al sincronizar el texto); null si no
+    public double? DurationSeconds { get; set; }
 }
 
 public class UpdatePositionRequest
@@ -185,6 +187,8 @@ public class ManagedAudioDto
     public bool IsMatched { get; set; }
     public int? BookId { get; set; }
     public string BookTitle { get; set; } = string.Empty;
+    public int? TrackNumber { get; set; }
+    public double? DurationSeconds { get; set; }
 }
 
 

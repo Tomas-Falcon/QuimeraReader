@@ -44,6 +44,22 @@ public static class ReadingProgressPolicy
         return currentLastReadAt.HasValue && AsUtc(readAt) < AsUtc(currentLastReadAt.Value);
     }
 
+    /// <summary>Margen para considerar que una posición de audio es la misma que la de la marca.</summary>
+    public const double ListenMarkerToleranceSeconds = 5;
+
+    /// <summary>
+    /// true si una posición de audio recién guardada deja obsoleta la marca "Seguir escuchando aquí": el audio se movió
+    /// a otro punto (otra pista o a más de 5 s). Antes la marca vieja se aplicaba siempre al abrir y pisaba la posición
+    /// más reciente. Guardar solo páginas (sin posición de audio) no la toca.
+    /// </summary>
+    public static bool SupersedesListenMarker(double? markerPosition, int? markerTrack, double? savedPosition, int? savedTrack)
+    {
+        if (!savedPosition.HasValue || !markerPosition.HasValue) return false;
+        int a = markerTrack is > 0 ? markerTrack.Value : 1;
+        int b = savedTrack is > 0 ? savedTrack.Value : 1;
+        return a != b || Math.Abs(markerPosition.Value - savedPosition.Value) > ListenMarkerToleranceSeconds;
+    }
+
     // SQLite devuelve las fechas sin Kind; en esta app siempre se guardan en UTC
     private static DateTime AsUtc(DateTime value) => value.Kind switch
     {

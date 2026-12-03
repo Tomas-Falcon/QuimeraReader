@@ -19,4 +19,8 @@
   <ItemGroup>
     <EmbeddedResource Include="wwwroot\Translations\**\*.json" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Reglas puras del reproductor de audio, compartidas con los tests -->
+    <Compile Include="..\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
+  </ItemGroup>
 </Project>
