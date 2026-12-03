@@ -2,7 +2,7 @@
 <html lang="es" data-theme="dark" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#16140f" />
     <title>QuimeraReader</title>
     <base href="/" />
@@ -10,7 +10,7 @@
     <!-- Tema de Radzen (default.css o dark.css): lo inserta theme.js aquí mismo según data-theme -->
     <script src="_content/QuimeraReader.Shared/theme.js?v=1"></script>
     <link rel="stylesheet" href="_content/QuimeraReader.Shared/css/tokens.css?v=1" />
-    <link rel="stylesheet" href="_content/QuimeraReader.Shared/app.css?v=14" />
+    <link rel="stylesheet" href="_content/QuimeraReader.Shared/app.css?v=15" />
     <link rel="stylesheet" href="_content/QuimeraReader.Shared/lib/bootstrap-icons/bootstrap-icons.min.css?v=1.11.3" />
     <link rel="stylesheet" href="QuimeraReader.Mobile.styles.css" />
     <link rel="icon" href="data:," />
@@ -77,6 +77,8 @@
             }
         };
     </script>
+    <!-- Puente con el host nativo: botón Atrás, barras del sistema, audio en segundo plano -->
+    <script src="js/host-bridge.js?v=1"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
     <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
 </body>
