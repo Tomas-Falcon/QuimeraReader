@@ -31,8 +31,9 @@ public static class LocalMediaFile
     /// Interpreta una cabecera Range de un solo tramo ("bytes=a-b", "bytes=a-" o "bytes=-n").
     /// Devuelve null si no hay cabecera válida (se responde 200 con el archivo entero). Todo tramo se limita a
     /// <paramref name="maxChunk"/> bytes (un 206 más corto de lo pedido es válido): el reproductor pide el resto después.
+    /// Sin <paramref name="maxChunk"/> un tramo abierto ("bytes=a-") llega hasta el final del archivo.
     /// </summary>
-    public static ByteRange? ParseRange(string? header, long length, long maxChunk)
+    public static ByteRange? ParseRange(string? header, long length, long maxChunk = long.MaxValue)
     {
         if (string.IsNullOrWhiteSpace(header) || !header.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)) return null;
         var spec = header.Substring(6).Trim();
@@ -61,9 +62,42 @@ public static class LocalMediaFile
                 end = Math.Min(end, requestedEnd);
             }
         }
-        end = Math.Min(end, start + maxChunk - 1);
+        if (maxChunk > 0 && end - start + 1 > maxChunk) end = start + maxChunk - 1;
         return new ByteRange(start, end, Satisfiable: true);
     }
+
+    /// <summary>
+    /// Interpreta la cabecera Content-Range de una respuesta 206 ("bytes a-b/total" o "bytes a-b/*").
+    /// Devuelve null si falta o no tiene ese formato. <c>Total</c> es null cuando el servidor no lo conoce ("*").
+    /// </summary>
+    public static ContentRangeInfo? ParseContentRange(string? header)
+    {
+        if (string.IsNullOrWhiteSpace(header)) return null;
+        var value = header.Trim();
+        if (!value.StartsWith("bytes", StringComparison.OrdinalIgnoreCase)) return null;
+        value = value.Substring(5).TrimStart(' ', '=');
+        var slash = value.IndexOf('/');
+        if (slash < 0) return null;
+        var span = value.Substring(0, slash).Trim();
+        var totalText = value.Substring(slash + 1).Trim();
+        var dash = span.IndexOf('-');
+        if (dash <= 0) return null;
+        if (!long.TryParse(span.Substring(0, dash), out var start) || !long.TryParse(span.Substring(dash + 1), out var end)) return null;
+        if (start < 0 || end < start) return null;
+        long? total = null;
+        if (totalText != "*")
+        {
+            if (!long.TryParse(totalText, out var t) || t <= end) return null;
+            total = t;
+        }
+        return new ContentRangeInfo(start, end, total);
+    }
+}
+
+/// <summary>Tramo que declara una respuesta 206 en Content-Range</summary>
+public record ContentRangeInfo(long Start, long End, long? Total)
+{
+    public long Length => End - Start + 1;
 }
 
 public record ByteRange(long Start, long End, bool Satisfiable)

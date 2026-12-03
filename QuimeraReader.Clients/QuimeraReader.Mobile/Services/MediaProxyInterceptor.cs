@@ -6,19 +6,19 @@ namespace QuimeraReader.Mobile.Services;
 /// Atiende las peticiones a <see cref="MediaProxy.PathPrefix"/> del WebView reenviándolas al servidor con el HttpClient nativo.
 /// Evita el bloqueo por "mixed content" (la app corre en https://0.0.0.1 y el servidor suele ser http://) y añade la API key
 /// en cabecera. Reenvía Range para que el audio pueda hacer streaming y saltos (206 Partial Content).
+/// También sirve las descargas offline (<see cref="MediaProxy.LocalPathPrefix"/>).
 /// </summary>
 public static class MediaProxyInterceptor
 {
     // Sin timeout global: un audiolibro puede tardar en descargarse; la cancelación la gestiona el propio WebView
     private static readonly HttpClient _http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
+    // Content-Length y Content-Type NO se copian a mano en Android: el WebView los añade él mismo (del mimeType y de
+    // available() del stream) y, si además van en las cabeceras, quedan duplicados ("0, 2097152") y el audio se corta.
     private static readonly string[] ForwardedResponseHeaders =
     {
-        "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control", "Last-Modified", "ETag"
+        "Content-Range", "Accept-Ranges", "Cache-Control", "Last-Modified", "ETag"
     };
-
-    // Tamaño máximo de cada respuesta de un archivo offline: el audio se pide por tramos (Range) y no se carga entero en memoria
-    private const long MaxLocalChunk = 2 * 1024 * 1024;
 
     public static void OnWebResourceRequested(object? sender, WebViewWebResourceRequestedEventArgs e)
     {
@@ -42,7 +42,7 @@ public static class MediaProxyInterceptor
 
         var relative = e.Uri.AbsolutePath.Substring(MediaProxy.PathPrefix.Length) + e.Uri.Query;
         var target = new Uri(new Uri(serverUrl.EndsWith('/') ? serverUrl : serverUrl + "/"), relative);
-        var range = e.Headers?.FirstOrDefault(h => string.Equals(h.Key, "Range", StringComparison.OrdinalIgnoreCase)).Value;
+        var range = GetRequestHeader(e, "Range");
 
 #if WINDOWS
         // En Windows el evento llega por el hilo de UI: se difiere la respuesta de WebView2 para no bloquearlo
@@ -61,11 +61,7 @@ public static class MediaProxyInterceptor
             // Task.Run evita bloquear un posible contexto de sincronización; el cuerpo se transmite después en streaming.
             var response = Task.Run(() => _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead)).GetAwaiter().GetResult();
 
-            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                // Las respuestas de otro "origen" lógico necesitan CORS para que fetch() (epub.js) pueda leerlas; aquí es el mismo origen
-                ["Access-Control-Allow-Origin"] = "*"
-            };
+            var headers = NewHeaders();
             foreach (var name in ForwardedResponseHeaders)
             {
                 if (response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values))
@@ -74,8 +70,18 @@ public static class MediaProxyInterceptor
                 }
             }
 
+            var status = (int)response.StatusCode;
+            var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+            var length = response.Content.Headers.ContentLength ?? -1;
+            long start = 0;
+            if (status == 206 && LocalMediaFile.ParseContentRange(headers.GetValueOrDefault("Content-Range")) is { } served)
+            {
+                start = served.Start;
+                if (length < 0) length = served.Length;
+            }
+
             var body = Task.Run(() => response.Content.ReadAsStreamAsync()).GetAwaiter().GetResult();
-            e.SetResponse((int)response.StatusCode, response.ReasonPhrase ?? "OK", headers, body);
+            Respond(e, status, response.ReasonPhrase, contentType, headers, body, start, length);
         }
         catch (Exception ex)
         {
@@ -86,7 +92,8 @@ public static class MediaProxyInterceptor
 
     /// <summary>
     /// Sirve una descarga offline (ver <see cref="MobileLocalMediaServer"/>) desde la carpeta de datos de la app, con el
-    /// tramo pedido en Range para que el audio pueda saltar sin leer el archivo entero.
+    /// tramo pedido en Range para que el audio pueda saltar sin leer el archivo entero. Un tramo abierto ("bytes=a-")
+    /// se sirve hasta el final con un FileStream posicionado: el WebView lee lo que necesita y corta la conexión.
     /// </summary>
     private static void ServeLocalFile(WebViewWebResourceRequestedEventArgs e)
     {
@@ -100,43 +107,82 @@ public static class MediaProxyInterceptor
             }
 
             var length = new FileInfo(path).Length;
-            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Content-Type"] = LocalMediaFile.ContentType(path),
-                ["Accept-Ranges"] = "bytes",
-                ["Access-Control-Allow-Origin"] = "*"
-            };
-            var rangeHeader = e.Headers?.FirstOrDefault(h => string.Equals(h.Key, "Range", StringComparison.OrdinalIgnoreCase)).Value;
-            var range = LocalMediaFile.ParseRange(rangeHeader, length, MaxLocalChunk);
+            var contentType = LocalMediaFile.ContentType(path);
+            var headers = NewHeaders();
+            headers["Accept-Ranges"] = "bytes";
+            var range = LocalMediaFile.ParseRange(GetRequestHeader(e, "Range"), length);
 
             if (range == null)
             {
-                headers["Content-Length"] = length.ToString();
-                e.SetResponse(200, "OK", headers, File.OpenRead(path));
+                Respond(e, 200, "OK", contentType, headers, OpenShared(path), 0, length);
                 return;
             }
 
             headers["Content-Range"] = range.ContentRange(length);
             if (!range.Satisfiable)
             {
-                e.SetResponse(416, "Range Not Satisfiable", headers, Stream.Null);
+                Respond(e, 416, "Range Not Satisfiable", contentType, headers, new MemoryStream(), 0, 0);
                 return;
             }
 
-            var buffer = new byte[range.Length];
-            using (var fs = File.OpenRead(path))
-            {
-                fs.Seek(range.Start, SeekOrigin.Begin);
-                fs.ReadExactly(buffer);
-            }
-            headers["Content-Length"] = range.Length.ToString();
-            e.SetResponse(206, "Partial Content", headers, new MemoryStream(buffer));
+            var fs = OpenShared(path);
+            fs.Seek(range.Start, SeekOrigin.Begin);
+            Respond(e, 206, "Partial Content", contentType, headers, fs, range.Start, range.Length);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[MediaProxy] Error sirviendo archivo local {e.Uri.AbsolutePath}: {ex.Message}");
             e.SetResponse(500, "Internal Server Error");
         }
+    }
+
+    private static FileStream OpenShared(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024);
+
+    // Las respuestas de otro "origen" lógico necesitan CORS para que fetch() (epub.js) pueda leerlas; aquí es el mismo origen
+    private static Dictionary<string, string> NewHeaders() => new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Access-Control-Allow-Origin"] = "*"
+    };
+
+    private static string? GetRequestHeader(WebViewWebResourceRequestedEventArgs e, string name) =>
+        e.Headers?.FirstOrDefault(h => string.Equals(h.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>
+    /// Entrega la respuesta. <paramref name="start"/> es el byte del recurso en el que empieza <paramref name="body"/> y
+    /// <paramref name="length"/> los bytes que contiene (-1 si no se sabe).
+    /// </summary>
+    private static void Respond(WebViewWebResourceRequestedEventArgs e, int status, string? reason, string contentType,
+        Dictionary<string, string> headers, Stream body, long start, long length)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) reason = status is >= 200 and < 300 ? "OK" : "Error";
+#if ANDROID
+        if (e.PlatformArgs != null)
+        {
+            // Respuesta nativa: el tipo MIME va en su parámetro (no en las cabeceras) y el cuerpo es un stream que el
+            // WebView puede recortar según el Range de la petición (ver RangedInputStream). InputStreamInvoker hace que el
+            // binding entregue el InputStream de Java tal cual, en vez de envolverlo en un adaptador sin available()/skip().
+            var (mime, charset) = SplitContentType(contentType);
+            var javaStream = new QuimeraReader.Mobile.Platforms.Android.RangedInputStream(body, start, length);
+            e.PlatformArgs.Response = new Android.Webkit.WebResourceResponse(mime, charset, status, reason, headers,
+                new Android.Runtime.InputStreamInvoker(javaStream));
+            return;
+        }
+#endif
+        headers["Content-Type"] = contentType;
+        e.SetResponse(status, reason, headers, body);
+    }
+
+    private static (string Mime, string? Charset) SplitContentType(string contentType)
+    {
+        var parts = contentType.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var mime = parts.Length > 0 ? parts[0] : "application/octet-stream";
+        string? charset = null;
+        foreach (var part in parts.Skip(1))
+        {
+            if (part.StartsWith("charset=", StringComparison.OrdinalIgnoreCase)) charset = part.Substring(8).Trim('"');
+        }
+        return (mime, charset);
     }
 
     private static HttpRequestMessage BuildRequest(Uri target, string? range)
@@ -166,7 +212,8 @@ public static class MediaProxyInterceptor
                 using var response = await _http.SendAsync(BuildRequest(target, range), HttpCompletionOption.ResponseHeadersRead);
                 status = (int)response.StatusCode;
                 reason = response.ReasonPhrase ?? "OK";
-                foreach (var name in ForwardedResponseHeaders)
+                // WebView2 (a diferencia del WebView de Android) no añade Content-Type/Length por su cuenta
+                foreach (var name in ForwardedResponseHeaders.Append("Content-Type").Append("Content-Length"))
                 {
                     if (response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values))
                     {
