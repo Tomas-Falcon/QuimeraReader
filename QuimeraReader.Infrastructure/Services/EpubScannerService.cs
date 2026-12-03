@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VersOne.Epub;
+using QuimeraReader.Domain.Common;
 using QuimeraReader.Domain.Entities;
 using QuimeraReader.Domain.Interfaces;
 
@@ -101,7 +102,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         if (cached != null)
         {
             book.Title = cached.Title;
-            book.Description = cached.Description;
+            book.Description = DescriptionText.Clean(cached.Description);
             book.AverageRating ??= cached.AverageRating;
             book.TotalPages ??= cached.TotalPages;
             foreach (var authorName in MetadataCacheService.Split(cached.Authors))
@@ -210,8 +211,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             var epubDescription = epubBook.Schema.Package.Metadata.Descriptions.FirstOrDefault()?.Description;
             if (!string.IsNullOrWhiteSpace(epubDescription))
             {
-                // Limpiar etiquetas HTML si las tiene
-                book.Description = System.Text.RegularExpressions.Regex.Replace(epubDescription, "<.*?>", " ").Trim();
+                // Limpiar etiquetas HTML y decodificar entidades (&#160;, &amp;…)
+                book.Description = DescriptionText.Clean(epubDescription);
                 _logger.LogInformation("Sinopsis extraída directamente del EPUB para '{Title}'", book.Title);
             }
         }
@@ -310,7 +311,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.Title = metadata.Title;
 
             if (string.IsNullOrWhiteSpace(book.Description) && !string.IsNullOrWhiteSpace(metadata.Synopsis))
-                book.Description = metadata.Synopsis;
+                book.Description = DescriptionText.Clean(metadata.Synopsis);
 
             // Puntuación: la que más gente votó (de este proveedor o de Hardcover), no la del primero que responde
             RatingLookup.Apply(book, await RatingLookup.FindBestAsync(_providers, book.Title, authorHint, settingsDict, metadata));
@@ -521,6 +522,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             string coverPath = Path.Combine(bookSubDir, "cover.jpg");
             await File.WriteAllBytesAsync(coverPath, finalCoverBytes);
             book.CoverImagePath = coverPath;
+            book.MarkCoverChanged();
         }
         
         // Evaluar completitud de metadatos
@@ -610,7 +612,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.Title = metadata.Title;
 
             if (string.IsNullOrWhiteSpace(book.Description) && !string.IsNullOrWhiteSpace(metadata.Synopsis))
-                book.Description = metadata.Synopsis;
+                book.Description = DescriptionText.Clean(metadata.Synopsis);
 
             // Puntuación: la que más gente votó (de este proveedor o de Hardcover), no la del primero que responde
             RatingLookup.Apply(book, await RatingLookup.FindBestAsync(_providers, book.Title, authorHint, settingsDict, metadata));
@@ -684,6 +686,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                         Directory.CreateDirectory(Path.GetDirectoryName(coverPath)!);
                         await File.WriteAllBytesAsync(coverPath, imageBytes);
                         book.CoverImagePath = coverPath;
+                        book.MarkCoverChanged();
                     }
                 }
                 catch (Exception ex)

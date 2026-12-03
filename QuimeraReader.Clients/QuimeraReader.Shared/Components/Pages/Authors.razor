@@ -7,12 +7,13 @@
 @inject NavigationManager NavManager
 @inject Radzen.DialogService DialogService
 @inject ToastService ToastService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Autores</PageTitle>
+<AppPageTitle Text="@TranslationService["Nav_Authors"]" />
 
 <div class="library-container">
     <div class="library-toolbar d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <h1 class="qr-page-title mb-0"><span class="bi bi-people-fill qr-page-title-icon" aria-hidden="true"></span>Autores</h1>
+        <h1 class="qr-page-title mb-0"><span class="bi bi-people-fill qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Authors_Title"]</h1>
         
         <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 align-items-stretch align-items-sm-center w-100">
             @if (_selectionMode)
@@ -26,7 +27,7 @@
                 <RadzenButton Text="Seleccionar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
             }
             <div class="search-box" style="flex: 1 1 250px;">
-                <RadzenTextBox Placeholder="Buscar autor..." Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
+                <RadzenTextBox Placeholder="@TranslationService["Authors_SearchPlaceholder"]" Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
             </div>
         </div>
     </div>
@@ -42,8 +43,8 @@
     {
         <div class="empty-state text-center py-5">
             <i class="bi bi-person-x" style="font-size: 4rem; color: var(--text-muted);"></i>
-            <h3 class="mt-3">Sin resultados</h3>
-            <p class="text-muted">No se encontraron autores que coincidan con la búsqueda.</p>
+            <h3 class="mt-3">@TranslationService["Library_NoResultsTitle"]</h3>
+            <p class="text-muted">@TranslationService["Authors_NoResults"]</p>
         </div>
     }
     else
@@ -85,7 +86,7 @@
                         </div>
                         <div class="card-body text-center p-2 p-md-3">
                             <h6 class="card-title qr-tile-name mb-1" title="@author.Name">@author.Name</h6>
-                            <small class="text-muted">@author.BookCount libros</small>
+                            <small class="text-muted">@TranslationService.Count(author.BookCount, "Count_Books")</small>
                         </div>
                     </div>
                 </div>

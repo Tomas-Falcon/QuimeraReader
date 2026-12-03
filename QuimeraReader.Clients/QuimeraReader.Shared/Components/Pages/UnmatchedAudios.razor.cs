@@ -5,7 +5,7 @@ using Radzen;
 
 namespace QuimeraReader.Shared.Components.Pages;
 
-public partial class UnmatchedAudios : ComponentBase
+public partial class UnmatchedAudios : QuimeraReader.Shared.Components.LocalizedComponentBase
 {
     [Inject] public NavigationManager Navigation { get; set; } = default!;
 

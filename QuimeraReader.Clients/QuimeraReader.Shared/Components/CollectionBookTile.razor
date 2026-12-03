@@ -8,13 +8,11 @@
         <span class="volume-badge">#@FormatVolume(Book.SeriesVolume.Value)</span>
     }
     <div class="collection-cover">
-        @if (Book.HasCover)
+        <CoverPlaceholder Seed="@Book.Id" Title="@Book.Title" Author="@Book.Authors.FirstOrDefault()" />
+        @if (Book.HasCover && !_imgFailed)
         {
-            <img src="@BookService.GetMediaUrl(Book.CoverUrl)" alt="@Book.Title" loading="lazy" />
-        }
-        else
-        {
-            <i class="bi bi-book fs-1 opacity-50"></i>
+            <img src="@BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.CardWidth))" width="300" height="450" alt="@Book.Title"
+                 loading="lazy" decoding="async" class="tile-cover-img" @onerror="@(() => _imgFailed = true)" />
         }
     </div>
     <div class="p-2">
@@ -32,6 +30,14 @@
 @code {
     [Parameter, EditorRequired] public SeriesBook Book { get; set; } = default!;
     [Parameter] public bool ShowVolume { get; set; } = true;
+
+    private bool _imgFailed;
+    private int _lastBookId;
+
+    protected override void OnParametersSet()
+    {
+        if (Book.Id != _lastBookId) { _imgFailed = false; _lastBookId = Book.Id; }
+    }
 
     // 1.0 -> "1", 1.5 -> "1.5"
     public static string FormatVolume(double volume) =>

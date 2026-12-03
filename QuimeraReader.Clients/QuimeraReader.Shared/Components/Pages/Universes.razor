@@ -4,12 +4,13 @@
 @inject NavigationManager NavManager
 @inject ToastService ToastService
 @inject Radzen.DialogService DialogService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Universos</PageTitle>
+<AppPageTitle Text="@TranslationService["Nav_Universes"]" />
 
 <div class="library-container">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <h1 class="qr-page-title mb-0"><span class="bi bi-globe2 qr-page-title-icon" aria-hidden="true"></span>Universos</h1>
+        <h1 class="qr-page-title mb-0"><span class="bi bi-globe2 qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Nav_Universes"]</h1>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             @if (_selectionMode)
             {
@@ -72,7 +73,7 @@
                         </div>
                         <div class="p-2">
                             <div class="fw-semibold text-truncate" title="@u.Name">@u.Name</div>
-                            <div class="collection-meta">@u.SeriesCount @(u.SeriesCount == 1 ? "saga" : "sagas") · @u.BookCount @(u.BookCount == 1 ? "libro" : "libros")</div>
+                            <div class="collection-meta">@TranslationService.Count(u.SeriesCount, "Count_Series") · @TranslationService.Count(u.BookCount, "Count_Books")</div>
                             <div class="collection-meta text-truncate">@string.Join(", ", u.SeriesNames)</div>
                         </div>
                     </div>

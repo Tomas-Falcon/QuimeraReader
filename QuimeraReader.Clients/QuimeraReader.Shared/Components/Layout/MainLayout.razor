@@ -138,7 +138,7 @@ else
             {
                 <a href="offline-library" class="mobile-nav-item @(IsRouteActive("offline-library") ? "active" : "")">
                     <i class="bi bi-cloud-arrow-down-fill"></i>
-                    <span>Offline</span>
+                    <span>@TranslationService["Nav_OfflineLibrary"]</span>
                 </a>
             }
             <a href="settings" class="mobile-nav-item @(IsRouteActive("settings") ? "active" : "")">
@@ -156,14 +156,15 @@ else
     private bool _sidebarExpanded = false;
     private bool _isMobile = false;
     private bool isDarkTheme = true;
-    private string _currentLang = "es";
+    // Única fuente de verdad: el servicio de traducción (el selector de Ajustes lee el mismo valor)
+    private string _currentLang => TranslationService.CurrentLanguage;
     private bool HasLocalRepo => ServiceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.ILocalBookRepository)) != null;
 
-    private List<dynamic> _languages = new List<dynamic>
-    {
-        new { Code = "es", Name = "ES" },
-        new { Code = "en", Name = "EN" }
-    };
+    // Solo los idiomas que tienen archivo de traducción, con su código corto para la cabecera
+    private List<QuimeraReader.Shared.Interfaces.LanguageOption> _languages =>
+        TranslationService.GetAvailableLanguages()
+            .Select(l => new QuimeraReader.Shared.Interfaces.LanguageOption { Code = l.Code, Name = l.Code.ToUpperInvariant() })
+            .ToList();
 
     private bool IsRouteActive(string relativePath, bool exact = false)
     {
@@ -203,11 +204,10 @@ else
 
     private async Task OnLanguageChanged(object value)
     {
-        if (value != null)
+        // El re-render llega por OnLanguageChanged (también si el cambio viene de Ajustes)
+        if (value?.ToString() is { Length: > 0 } lang)
         {
-            _currentLang = value.ToString()!;
-            await TranslationService.LoadLanguageAsync(_currentLang);
-            StateHasChanged();
+            await TranslationService.LoadLanguageAsync(lang);
         }
     }
 
@@ -220,7 +220,7 @@ else
     protected override void OnInitialized()
     {
         NetworkStateService.OnNetworkStateChanged += HandleNetworkChange;
-        TranslationService.OnTranslationsLoaded += HandleTranslationsLoaded;
+        TranslationService.OnLanguageChanged += HandleTranslationsLoaded;
         _ = NetworkStateService.InitializeAsync();
 
         NavManager.LocationChanged += OnLocationChanged;
@@ -321,7 +321,7 @@ else
     public void Dispose()
     {
         NetworkStateService.OnNetworkStateChanged -= HandleNetworkChange;
-        TranslationService.OnTranslationsLoaded -= HandleTranslationsLoaded;
+        TranslationService.OnLanguageChanged -= HandleTranslationsLoaded;
         NavManager.LocationChanged -= OnLocationChanged;
         _cts.Cancel();
         _cts.Dispose();
@@ -471,9 +471,7 @@ else
         if (firstRender)
         {
             await TranslationService.InitializeAsync();
-            var storedLang = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "preferredLanguage");
-            if (!string.IsNullOrEmpty(storedLang)) _currentLang = storedLang;
-            
+
             // theme.js ya aplicó el tema (guardado o el del sistema); se lee el que está en pantalla, no localStorage
             var theme = await JSRuntime.InvokeAsync<string>("themeManager.getTheme");
             isDarkTheme = theme != "light";

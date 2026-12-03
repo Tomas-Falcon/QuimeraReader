@@ -11,7 +11,7 @@
 @inject IServiceProvider ServiceProvider
 @inject QuimeraReader.Shared.Interfaces.ITranslationService Translation
 
-<PageTitle>@Translation["BookDetails_PageTitle"]</PageTitle>
+<AppPageTitle Text="@(string.IsNullOrWhiteSpace(_book?.Title) ? Translation["BookDetails_PageTitle"] : _book!.Title)" />
 
 @if (_isLoading)
 {
@@ -32,7 +32,7 @@ else
 {
     <div class="book-details-hero pb-mobile-nav">
         <!-- Background Blur effect similar to Spotify/Reader -->
-        <div class="hero-bg" style="background-image: url('@BookService.GetMediaUrl(_book.CoverUrl)');"></div>
+        <div class="hero-bg" style="@(_book.HasCover ? $"background-image: url('{BookService.GetMediaUrl(_book.ThumbnailUrl(CoverUrls.CardWidth))}');" : CoverPlaceholder.GradientFor(_book.Id))"></div>
         <div class="hero-overlay"></div>
 
         <div class="container position-relative" style="z-index: 10; padding-top: 1.5rem; padding-bottom: 3rem;">
@@ -43,7 +43,15 @@ else
             <div class="d-flex flex-column flex-md-row gap-4 gap-md-5 align-items-center align-items-md-start">
                 <!-- Cover -->
                 <div class="cover-section" style="flex: 0 0 auto; width: 100%; max-width: min(260px, 65vw);">
-                    <img src="@BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource(_book.CoverUrl, BookService.BaseAddress))" alt="@Translation["EditBook_Cover"]" class="img-fluid rounded shadow-lg" style="width: 100%;" onerror="this.outerHTML='<div class=\'placeholder-cover shadow-lg rounded d-flex align-items-center justify-content-center\' style=\'width:100%;aspect-ratio:2/3;background:#2a2a2a;color:#888;\'><span>@Translation["BookDetails_NoCover"]</span></div>'" />
+                    <div class="position-relative rounded shadow-lg overflow-hidden" style="width: 100%; aspect-ratio: 2 / 3;">
+                        <CoverPlaceholder Seed="@_book.Id" Title="@_book.Title" Author="@_book.Authors.FirstOrDefault()" />
+                        @if ((_book.HasCover || !string.IsNullOrEmpty(_book.LocalCoverPath)) && _coverFailedFor != CoverKey)
+                        {
+                            <img src="@DetailsCoverSrc" alt="@Translation["EditBook_Cover"]" width="600" height="900" decoding="async" fetchpriority="high"
+                                 class="position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover;"
+                                 @onerror="@(() => _coverFailedFor = CoverKey)" />
+                        }
+                    </div>
                 </div>
                 
                 <!-- Metadata -->
@@ -127,7 +135,7 @@ else
                     @if (!string.IsNullOrWhiteSpace(_book.Description))
                     {
                         <div class="description-box p-3 p-md-4 rounded mb-4" style="background-color: color-mix(in srgb, var(--qr-surface) 75%, transparent); border: 1px solid var(--qr-border);">
-                            <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@_book.Description</p>
+                            <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@QuimeraReader.Shared.Helpers.TextHelper.DecodeEntities(_book.Description)</p>
                         </div>
                     }
                     else
@@ -259,11 +267,16 @@ else
     private Book? _book;
     private bool _isLoading = true;
     private bool _isFetchingMetadata = false;
+    // Portada que falló al cargar (id + versión): una portada nueva (otra versión) se vuelve a intentar
+    private (int, long)? _coverFailedFor;
+    private (int, long) CoverKey => (_book?.Id ?? 0, _book?.CoverVersion ?? 0);
+    private string DetailsCoverSrc => string.IsNullOrEmpty(_book?.LocalCoverPath)
+        ? BookService.GetMediaUrl(_book!.ThumbnailUrl(CoverUrls.LargeWidth))
+        : BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource(_book.LocalCoverPath, BookService.BaseAddress));
 
     protected override async Task OnInitializedAsync()
     {
         await LoadBookAsync();
-        if (_book != null) _book.CoverCacheBuster = DateTime.UtcNow.Ticks;
     }
     
     private async Task LoadBookAsync()
@@ -308,7 +321,6 @@ else
         {
             await ScanService.RescanSingleBookMetadataAsync(Id);
             await LoadBookAsync();
-            if (_book != null) _book.CoverCacheBuster = DateTime.UtcNow.Ticks;
             ToastService.ShowSuccess(Translation["BookDetails_MetadataUpdated"]);
         }
         catch (Exception ex)
@@ -388,7 +400,6 @@ else
             try 
             {
                 await LoadBookAsync();
-                if (_book != null) _book.CoverCacheBuster = DateTime.UtcNow.Ticks;
             }
             catch
             {
@@ -419,7 +430,6 @@ else
             try 
             {
                 await LoadBookAsync();
-                if (_book != null) _book.CoverCacheBuster = DateTime.UtcNow.Ticks;
             }
             catch
             {
@@ -451,7 +461,6 @@ else
         if (result == true)
         {
             await LoadBookAsync();
-            if (_book != null) _book.CoverCacheBuster = DateTime.UtcNow.Ticks;
         }
     }
 }
