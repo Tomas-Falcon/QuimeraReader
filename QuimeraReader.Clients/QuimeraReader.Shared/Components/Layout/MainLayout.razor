@@ -150,6 +150,8 @@ else
 
     <QuimeraReader.Shared.Components.ToastContainer />
     <RadzenDialog />
+    @* Al girar el móvil o cambiar el tamaño de la ventana se recalcula si es móvil (antes solo al arrancar) *@
+    <RadzenMediaQuery Query="(max-width: 767.98px)" Change="OnMobileQueryChanged" />
 }
 
 @code {
@@ -476,8 +478,9 @@ else
             var theme = await JSRuntime.InvokeAsync<string>("themeManager.getTheme");
             isDarkTheme = theme != "light";
             
-            var screenWidth = await JSRuntime.InvokeAsync<int>("eval", "window.innerWidth");
-            _isMobile = screenWidth < 768;
+            // Mismo corte que las media queries del CSS. No se usa window.innerWidth: en Android es el viewport de
+            // diseño, que crece si el contenido desborda (p. ej. tras girar el móvil) y dejaba la app en modo escritorio.
+            _isMobile = await JSRuntime.InvokeAsync<bool>("eval", "window.matchMedia('(max-width: 767.98px)').matches");
             var expanded = !_isMobile;
             bool changed = expanded != _sidebarExpanded || !isDarkTheme;
             _sidebarExpanded = expanded;
@@ -486,6 +489,15 @@ else
             // Un único re-render del layout solo si algo visual cambió (ya no hay spinner que bloquee @Body)
             if (changed) StateHasChanged();
         }
+    }
+
+    private void OnMobileQueryChanged(bool isMobile)
+    {
+        if (isMobile == _isMobile) return;
+        _isMobile = isMobile;
+        // Móvil: menú lateral cerrado (barra inferior); escritorio: abierto, como al arrancar
+        _sidebarExpanded = !isMobile;
+        StateHasChanged();
     }
 
     private async Task ToggleThemeAsync()
