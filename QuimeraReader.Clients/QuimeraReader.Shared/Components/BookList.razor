@@ -64,9 +64,11 @@
         {
             <h4 class="rz-color-primary mt-2 mb-2 fw-bold">@TranslationService["Status_Reading"]</h4>
             <div class="netflix-row mb-4">
+                @{ var eagerReading = 0; }
                 @foreach (var book in _readingBooks)
                 {
-                    <div class="netflix-item"><BookCard Book="book" /></div>
+                    @* Las primeras portadas de la primera fila se ven al cargar: sin lazy y con prioridad alta *@
+                    <div class="netflix-item" @key="book.Id"><BookCard Book="book" Eager="@(eagerReading++ < 6)" /></div>
                 }
                 @if (_hasMoreReading)
                 {
@@ -83,7 +85,7 @@
             <div class="netflix-row mb-4">
                 @foreach (var book in _nextToReadBooks)
                 {
-                    <div class="netflix-item"><BookCard Book="book" /></div>
+                    <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
                 }
                 @if (_hasMoreNextToRead)
                 {
@@ -100,7 +102,7 @@
             <div class="netflix-row mb-4">
                 @foreach (var book in _readBooks)
                 {
-                    <div class="netflix-item"><BookCard Book="book" /></div>
+                    <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
                 }
                 @if (_hasMoreRead)
                 {
@@ -117,7 +119,7 @@
             <div class="netflix-row mb-4">
                 @foreach (var book in _recommendations)
                 {
-                    <div class="netflix-item"><BookCard Book="book" /></div>
+                    <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
                 }
             </div>
         }
@@ -128,10 +130,11 @@
     @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
        y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@
     <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4 mb-3 mb-md-4 all-books-grid">
+        @{ var eagerGrid = 0; var gridFirst = !string.IsNullOrWhiteSpace(_searchQuery) || IsCatalogPage; }
         @foreach (var book in _allBooks)
         {
             <div class="col" @key="book.Id">
-                <BookCard Book="book" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
+                <BookCard Book="book" Eager="@(gridFirst && eagerGrid++ < 6)" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
             </div>
         }
     </div>

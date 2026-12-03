@@ -19,6 +19,8 @@ public record BookDto
     
     public bool IsAvailableOffline { get; init; }
     public bool HasCover { get; init; }
+    /// <summary>Versión de la portada: va en su URL (?v=) para poder cachearla como inmutable.</summary>
+    public long CoverVersion { get; init; }
     public bool HasEpub { get; init; }
     public bool HasAudio { get; init; }
     public bool IsAligned { get; init; }

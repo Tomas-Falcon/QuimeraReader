@@ -521,6 +521,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             string coverPath = Path.Combine(bookSubDir, "cover.jpg");
             await File.WriteAllBytesAsync(coverPath, finalCoverBytes);
             book.CoverImagePath = coverPath;
+            book.MarkCoverChanged();
         }
         
         // Evaluar completitud de metadatos
@@ -684,6 +685,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                         Directory.CreateDirectory(Path.GetDirectoryName(coverPath)!);
                         await File.WriteAllBytesAsync(coverPath, imageBytes);
                         book.CoverImagePath = coverPath;
+                        book.MarkCoverChanged();
                     }
                 }
                 catch (Exception ex)

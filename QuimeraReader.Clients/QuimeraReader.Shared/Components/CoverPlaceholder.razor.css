@@ -1,0 +1,45 @@
+.cover-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5em;
+    padding: 12% 10%;
+    color: rgba(255, 255, 255, 0.92);
+    text-align: center;
+    overflow: hidden;
+    /* lomo sutil a la izquierda, como un libro */
+    box-shadow: inset 6px 0 10px -6px rgba(0, 0, 0, 0.45);
+}
+
+.cover-placeholder::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 70% at 30% 0%, rgba(255, 255, 255, 0.14), transparent 60%);
+    pointer-events: none;
+}
+
+.cover-placeholder-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 600;
+    font-size: clamp(0.8rem, 0.75rem + 0.6vw, 1.1rem);
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.cover-placeholder-author {
+    font-size: 0.75rem;
+    opacity: 0.75;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}

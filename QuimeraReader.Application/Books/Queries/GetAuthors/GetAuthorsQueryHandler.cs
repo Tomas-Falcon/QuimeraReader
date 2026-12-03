@@ -1,3 +1,4 @@
+using QuimeraReader.Application.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,16 +37,17 @@ public class GetAuthorsQueryHandler : IRequestHandler<GetAuthorsQuery, List<Auth
                     a.Id,
                     a.Name,
                     BookCount = a.Books.Count(),
-                    SampleBookId = a.Books.Select(ba => (int?)ba.BookId).FirstOrDefault()
+                    SampleBookId = a.Books.Where(ba => ba.Book.CoverImagePath != null && ba.Book.CoverImagePath != "").Select(ba => (int?)ba.BookId).FirstOrDefault()
                 })
                 .ToListAsync(cancellationToken);
 
+            var versions = await CoverUrls.VersionsAsync(_dbContext.Books, raw.Select(a => a.SampleBookId), cancellationToken);
             var authors = raw.Select(a => new AuthorDto {
                 Id = a.Id,
                 Name = a.Name ?? "Desconocido",
                 ProfileImageUrl = null,
                 BookCount = a.BookCount,
-                SampleCoverUrl = a.SampleBookId.HasValue ? $"api/media/books/{a.SampleBookId.Value}/cover" : null
+                SampleCoverUrl = CoverUrls.Sample(a.SampleBookId, versions)
             }).ToList();
 
             return authors;

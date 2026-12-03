@@ -510,6 +510,7 @@ public class BackupService
             await source.CopyToAsync(target, cancellationToken);
         }
         book.CoverImagePath = path;
+        book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
     }
 
     /// <summary>

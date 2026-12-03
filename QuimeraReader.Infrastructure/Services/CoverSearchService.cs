@@ -192,6 +192,7 @@ public class CoverSearchService
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, bytes!, cancellationToken);
         book.CoverImagePath = path;
+        book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
 
         if (request.FillMissingMetadata)
         {

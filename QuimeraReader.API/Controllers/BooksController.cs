@@ -75,12 +75,13 @@ public class BooksController : ControllerBase
                 SampleBookId = c.Books.Where(bc => bc.Book.CoverImagePath != null && bc.Book.CoverImagePath != "").OrderByDescending(bc => bc.BookId).Select(bc => (int?)bc.BookId).FirstOrDefault()
             })
             .ToListAsync();
+        var versions = await CoverUrls.VersionsAsync(_dbContext.Books, raw.Select(c => c.SampleBookId));
         var categories = raw.Select(c => new {
             c.Id,
             c.Name,
             c.IsUserGenerated,
             c.BookCount,
-            SampleCoverUrl = c.SampleBookId.HasValue ? $"api/media/books/{c.SampleBookId.Value}/cover" : null
+            SampleCoverUrl = CoverUrls.Sample(c.SampleBookId, versions)
         });
         return Ok(categories);
     }
@@ -136,12 +137,13 @@ public class BooksController : ControllerBase
                 raw = raw.OrderBy(a => a.Name).ToList();
             }
 
+            var versions = await CoverUrls.VersionsAsync(_dbContext.Books, raw.Select(a => a.SampleBookId));
             var authors = raw.Select(a => new {
                 a.Id,
                 Name = a.Name ?? "Desconocido",
                 ProfileImageUrl = (string?)null,
                 a.BookCount,
-                SampleCoverUrl = a.SampleBookId.HasValue ? $"api/media/books/{a.SampleBookId.Value}/cover" : null
+                SampleCoverUrl = CoverUrls.Sample(a.SampleBookId, versions)
             });
 
             return Ok(authors);
@@ -213,6 +215,7 @@ public class BooksController : ControllerBase
             Universe = book.Series?.Universe?.Name ?? book.Universe?.Name,
             UniverseId = book.Series?.UniverseId ?? book.UniverseId,
             HasCover = !string.IsNullOrEmpty(book.CoverImagePath),
+            CoverVersion = book.CoverVersion,
             IsAvailableOffline = book.IsAvailableOffline,
             HasEpub = !string.IsNullOrEmpty(book.EpubFilePath),
             HasAudio = book.AudioTracks.Any(),
@@ -272,6 +275,7 @@ public class BooksController : ControllerBase
                 Series = b.Series != null ? b.Series.Name : null,
                 Universe = b.Series != null && b.Series.Universe != null ? b.Series.Universe.Name : (b.Universe != null ? b.Universe.Name : null),
                 HasCover = !string.IsNullOrEmpty(b.CoverImagePath),
+                CoverVersion = b.CoverVersion,
                 IsAvailableOffline = b.IsAvailableOffline,
                 HasEpub = !string.IsNullOrEmpty(b.EpubFilePath),
                 HasAudio = b.AudioTracks.Any(),
@@ -573,6 +577,7 @@ public class BooksController : ControllerBase
                 Title = book.Title,
                 HasEpub = !string.IsNullOrEmpty(book.EpubFilePath),
                 HasCover = !string.IsNullOrEmpty(book.CoverImagePath),
+            CoverVersion = book.CoverVersion,
             IsAvailableOffline = book.IsAvailableOffline,
                 HasAudio = book.AudioTracks != null && book.AudioTracks.Any(),
             });

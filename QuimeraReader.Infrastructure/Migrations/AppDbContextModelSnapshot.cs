@@ -54,6 +54,9 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.Property<string>("CoverImagePath")
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CoverVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<double?>("CurrentAudioPosition")
                         .HasColumnType("REAL");
 
