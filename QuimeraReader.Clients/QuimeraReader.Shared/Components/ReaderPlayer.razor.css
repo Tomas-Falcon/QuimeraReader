@@ -340,9 +340,229 @@
 
 .rd-progress:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; border-radius: 6px; }
 
-/* Reproductor: solo el margen de la barra de gestos (su comportamiento no cambia) */
-.player-controls {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+/* ---------- Reproductor de audio ---------- */
+.player-controls.rd-player {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background: var(--rd-surface, #1b1b1e);
+    border-top: 1px solid var(--rd-border, #2e2e33);
+    color: var(--rd-text, #d4d4d8);
+}
+
+.player-controls.rd-player.d-none { display: none; }
+
+.rd-player-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.rd-player-row.is-buttons { justify-content: space-between; }
+
+.rd-time {
+    min-width: 48px;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--rd-muted, #9a9aa3);
+}
+
+.rd-time.is-end { text-align: right; }
+
+.rd-seek { flex: 1; min-width: 0; }
+
+.rd-player-side {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.rd-player-side.is-end { justify-content: flex-end; }
+
+.rd-player-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.rd-speed {
+    min-width: 52px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border-color: var(--rd-border, #2e2e33);
+}
+
+.rd-skip {
+    gap: 2px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.rd-skip i { font-size: 1.15rem; }
+
+/* Reproducir: círculo de 52 px con el icono centrado de verdad (los iconos de Bootstrap bajan 0,125em) */
+.rd-play {
+    width: 52px;
+    height: 52px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--rd-accent, #8ab4f8);
+    color: var(--rd-accent-contrast, #0b0f17);
+    font-size: 1.7rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px var(--rd-shadow, rgba(0, 0, 0, 0.4));
+}
+
+.rd-play i { display: inline-flex; line-height: 1; }
+.rd-play i::before { vertical-align: 0; }
+/* El triángulo de "play" parece desplazado a la izquierda si se centra su caja: se compensa ópticamente */
+.rd-play i.is-play { transform: translateX(2px); }
+.rd-play:hover { background: color-mix(in srgb, var(--rd-accent, #8ab4f8) 86%, var(--rd-text, #d4d4d8)); }
+.rd-play:focus-visible { outline: 2px solid var(--rd-text, #d4d4d8); outline-offset: 3px; }
+
+.rd-sleep-badge {
+    margin-left: -2px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.rd-btn:has(.rd-sleep-badge) { width: auto; padding: 0 8px; gap: 3px; }
+
+.rd-parts-btn {
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    border-color: var(--rd-border, #2e2e33);
+}
+
+@media (max-width: 380px) {
+    .rd-player-main { gap: 4px; }
+    .rd-time { min-width: 40px; }
+}
+
+/* ---------- Partes del audiolibro (hoja) ---------- */
+.rd-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: var(--rd-shadow, rgba(0, 0, 0, 0.55));
+}
+
+.rd-sheet {
+    position: fixed;
+    z-index: 100;
+    left: 50%;
+    bottom: calc(120px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(440px, calc(100vw - 16px));
+    max-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    background: var(--rd-surface-raised, #242428);
+    color: var(--rd-text, #d4d4d8);
+    border: 1px solid var(--rd-border, #2e2e33);
+    box-shadow: 0 10px 30px var(--rd-shadow, rgba(0, 0, 0, 0.5));
+    overflow: hidden;
+}
+
+.rd-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 4px 4px 16px;
+    border-bottom: 1px solid var(--rd-border, #2e2e33);
+}
+
+.rd-sheet-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rd-parts {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    overflow-y: auto;
+}
+
+.rd-part.is-current { background: color-mix(in srgb, var(--rd-accent, #8ab4f8) 12%, transparent); }
+
+.rd-part-main {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.rd-part-main:hover { background: var(--rd-hover, rgba(255, 255, 255, 0.07)); }
+.rd-part-main:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: -2px; }
+.rd-part.is-current .rd-part-main { font-weight: 600; }
+.rd-part.is-current .rd-part-main i { color: var(--rd-accent, #8ab4f8); }
+
+.rd-part-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rd-part-meta {
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    color: var(--rd-muted, #9a9aa3);
+    font-variant-numeric: tabular-nums;
+}
+
+.rd-variants {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 10px 42px;
+}
+
+.rd-chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-border, #2e2e33);
+    background: transparent;
+    color: var(--rd-text, #d4d4d8);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.rd-chip:hover { background: var(--rd-hover, rgba(255, 255, 255, 0.07)); }
+.rd-chip:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; }
+.rd-chip.is-selected {
+    background: var(--rd-accent, #8ab4f8);
+    border-color: var(--rd-accent, #8ab4f8);
+    color: var(--rd-accent-contrast, #0b0f17);
+    font-weight: 600;
 }
 
 /* ---------- Cápsula de selección ---------- */
