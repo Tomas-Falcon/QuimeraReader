@@ -46,19 +46,19 @@
                 
                 <RadzenTabsItem Text="@TranslationService["Settings_General"]" Icon="settings">
                     <RadzenCard class="mb-4 bg-dark text-light border-secondary shadow-sm">
-                        <h4 class="text-primary"><RadzenIcon Icon="tune" /> Preferencias del Cliente</h4>
-                        <p class="text-white-50 small mb-4">Ajustes locales de idioma y conectividad en este dispositivo.</p>
+                        <h4 class="text-primary"><RadzenIcon Icon="tune" /> @TranslationService["Settings_ClientPreferences"]</h4>
+                        <p class="text-white-50 small mb-4">@TranslationService["Settings_ClientPreferencesDesc"]</p>
 
                         <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom border-secondary gap-3">
                             <div>
-                                <h6 class="text-light fw-bold mb-1"><i class="bi bi-wifi-off me-2 text-warning"></i> Modo Sin Conexión Forzado (Offline)</h6>
-                                <p class="text-white-50 small mb-0">Trabaja únicamente con los libros y audios descargados localmente sin consultar el servidor.</p>
+                                <h6 class="text-light fw-bold mb-1"><i class="bi bi-wifi-off me-2 text-warning"></i> @TranslationService["Settings_ForceOffline"]</h6>
+                                <p class="text-white-50 small mb-0">@TranslationService["Settings_ForceOfflineDesc"]</p>
                             </div>
                             <RadzenSwitch Value="@NetworkStateService.IsForceOffline" Change="@OnForceOfflineChanged" />
                         </div>
 
                         <div class="@(IsMobileClient ? "mb-4 pb-3 border-bottom border-secondary" : "mb-2")">
-                            <RadzenLabel Text="Idioma de la interfaz" class="fw-bold mb-2 d-block" />
+                            <RadzenLabel Text="@TranslationService["Settings_InterfaceLanguage"]" class="fw-bold mb-2 d-block" />
                             <RadzenDropDown Value="@TranslationService.CurrentLanguage"
                                             Data="@_languageOptions"
                                             TextProperty="Text"

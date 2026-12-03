@@ -17,7 +17,8 @@ public static partial class DescriptionText
         var text = raw;
         // Las etiquetas de bloque se convierten en saltos de línea para no pegar párrafos
         text = BlockTagRegex().Replace(text, "\n");
-        text = AnyTagRegex().Replace(text, " ");
+        // Las etiquetas en línea (<b>, <i>, <span>) se quitan sin dejar hueco: "<b>párrafo</b>." → "párrafo."
+        text = AnyTagRegex().Replace(text, "");
 
         // Dos pasadas: algunas fuentes vienen doblemente escapadas (&amp;#160;)
         text = WebUtility.HtmlDecode(WebUtility.HtmlDecode(text));

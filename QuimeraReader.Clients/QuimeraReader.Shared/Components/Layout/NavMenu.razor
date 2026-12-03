@@ -1,4 +1,6 @@
 @namespace QuimeraReader.Shared.Components.Layout
+@* Re-renderiza al cambiar de idioma: sin parámetros, el layout no la vuelve a pintar *@
+@inherits QuimeraReader.Shared.Components.LocalizedComponentBase
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
 
