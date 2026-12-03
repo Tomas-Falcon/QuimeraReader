@@ -190,7 +190,7 @@ public class CoverCachingTests : IDisposable
     // ---- Endpoint ----
 
     private MediaController Controller(QuimeraReader.Infrastructure.AppDbContext db) =>
-        new(db, null!, new ApiKeyAuth(null)) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+        new(db, null!) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
     private CoverRepairService Repair(QuimeraReader.Infrastructure.AppDbContext db) =>
         new(db, new NoHttp(), Array.Empty<IMetadataProvider>(), NullLogger<CoverRepairService>.Instance);
@@ -241,11 +241,11 @@ public class CoverCachingTests : IDisposable
         var file = result.Should().BeOfType<PhysicalFileResult>().Subject;
         file.ContentType.Should().Be("image/webp");
         file.EntityTag.Should().NotBeNull();
-        controller.Response.Headers.CacheControl.ToString().Should().Be("public, max-age=31536000, immutable");
+        controller.Response.Headers.CacheControl.ToString().Should().Be("private, max-age=31536000, immutable");
 
         var stale = Controller(db);
         await stale.GetCover(4, book.CoverVersion - 1, null, thumbnails, new CoverRepairQueue(), Repair(db), CancellationToken.None);
-        stale.Response.Headers.CacheControl.ToString().Should().Be("public, no-cache");
+        stale.Response.Headers.CacheControl.ToString().Should().Be("private, no-cache");
     }
 
     [Fact]

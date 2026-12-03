@@ -20,6 +20,7 @@ public interface IAppDbContext
     DbSet<Series> Series { get; }
     DbSet<Category> Categories { get; }
     DbSet<BookCategory> BookCategories { get; }
+    DbSet<UserBookState> UserBookStates { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

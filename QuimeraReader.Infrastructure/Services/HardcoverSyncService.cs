@@ -83,6 +83,9 @@ public class HardcoverSyncService
 
             if (!readBooks.Any()) return 0;
 
+            // Hardcover es la cuenta del dueño: lo leído allí se marca en el estado del primer administrador
+            var ownerId = await QuimeraReader.Infrastructure.Identity.LegacyDataClaimer.FirstAdminIdAsync(_dbContext);
+            if (ownerId == null) return 0;
             var localBooks = await _dbContext.Books.ToListAsync();
 
             foreach (var hcBook in readBooks)
@@ -95,10 +98,12 @@ public class HardcoverSyncService
                     b.Title.Equals(hcBook.Title, StringComparison.OrdinalIgnoreCase)
                 );
 
-                if (match != null && !match.IsReadInHardcover)
+                if (match == null) continue;
+                var state = await QuimeraReader.Application.Common.UserBookStates.GetOrAddAsync(_dbContext, ownerId.Value, match.Id);
+                if (!state.IsReadInHardcover)
                 {
-                    match.IsReadInHardcover = true;
-                    match.PercentageCompleted = 100;
+                    state.IsReadInHardcover = true;
+                    state.PercentageCompleted = 100;
                     updatedCount++;
                 }
             }

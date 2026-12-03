@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using System.IO;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +28,7 @@ public class SettingsController : ControllerBase
     public const string SecretMask = "••••••••";
     private static readonly HashSet<string> SecretKeys = new() { "HardcoverApiKey", "GoogleBooksApiKey", "OpenAIApiKey" };
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet]
     public async Task<IActionResult> GetSettings()
     {
@@ -37,6 +40,7 @@ public class SettingsController : ControllerBase
         return Ok(settings);
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost]
     public async Task<IActionResult> SaveSetting([FromBody] SystemSetting setting)
     {
@@ -78,6 +82,7 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
         return Ok();
     }
+    [Authorize(Policy = Policies.Admin)]
         [HttpPost("whisper/download")]
     public async Task<IActionResult> DownloadWhisperModel([FromServices] QuimeraReader.Infrastructure.Services.AudioAlignmentQueue queue)
     {
@@ -153,6 +158,7 @@ public class SettingsController : ControllerBase
         return Ok(new { Message = "Modelo descargado con éxito y trabajos reanudados." });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("whisper/status")]
     public async Task<IActionResult> GetWhisperStatus()
     {
@@ -170,6 +176,7 @@ public class SettingsController : ControllerBase
         
         return Ok(new { IsDownloaded = isDownloaded });
     }
+    [Authorize(Policy = Policies.Admin)]
 [HttpPost("restart")]
     public IActionResult RestartServer([FromServices] Microsoft.Extensions.Hosting.IHostApplicationLifetime appLifetime)
     {
@@ -184,6 +191,7 @@ public class SettingsController : ControllerBase
 
         return Ok(new { Message = "Reiniciando servidor..." });
     }
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("update-container")]
     public IActionResult UpdateContainer([FromServices] Microsoft.Extensions.Hosting.IHostApplicationLifetime appLifetime, [FromServices] IConfiguration configuration)
     {

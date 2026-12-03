@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using QuimeraReader.Application.Common;
 using QuimeraReader.Application.Interfaces;
 using QuimeraReader.Domain.Entities;
 
@@ -26,14 +27,13 @@ public class UpdateMetadataCommandHandler : IRequestHandler<UpdateMetadataComman
             
         if (book == null) return Unit.Value; // Optionally throw NotFoundException
 
-        if (book.ReadingStatus != request.ReadingStatus && 
-           (request.ReadingStatus == "Reading" || request.ReadingStatus == "NextToRead" || request.ReadingStatus == "Read"))
+        if (request.UserId > 0)
         {
-            book.LastReadAt = DateTime.UtcNow;
+            var state = await UserBookStates.GetOrAddAsync(_dbContext, request.UserId, book.Id, cancellationToken);
+            UserBookStates.SetStatus(state, request.ReadingStatus, DateTime.UtcNow);
         }
-        
+
         book.Title = request.Title;
-        book.ReadingStatus = request.ReadingStatus;
         
         // Remove old categories not in new list
         var toRemove = book.Categories.Where(c => !request.Categories.Contains(c.Category.Name)).ToList();

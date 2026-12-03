@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuimeraReader.Application.Common;
@@ -29,6 +31,7 @@ public class UniversesController : ControllerBase
         public List<int> SeriesIds { get; set; } = new();
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet]
     public async Task<IActionResult> GetUniverses()
     {
@@ -65,6 +68,7 @@ public class UniversesController : ControllerBase
         }));
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetUniverse(int id)
     {
@@ -80,15 +84,16 @@ public class UniversesController : ControllerBase
         var seriesWithBooks = new List<object>();
         foreach (var s in series)
         {
-            var books = await SeriesController.ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.SeriesId == s.Id)).ToListAsync();
+            var books = await SeriesController.ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.SeriesId == s.Id), User.GetUserId()).ToListAsync();
             seriesWithBooks.Add(new { s.Id, s.Name, Books = books });
         }
 
-        var standalone = await SeriesController.ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.UniverseId == id && b.SeriesId == null)).ToListAsync();
+        var standalone = await SeriesController.ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.UniverseId == id && b.SeriesId == null), User.GetUserId()).ToListAsync();
 
         return Ok(new { universe.Id, universe.Name, universe.Description, Series = seriesWithBooks, StandaloneBooks = standalone });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] UniverseRequest request)
     {
@@ -107,6 +112,7 @@ public class UniversesController : ControllerBase
         return Ok(new { universe.Id, universe.Name });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UniverseRequest request)
     {
@@ -123,6 +129,7 @@ public class UniversesController : ControllerBase
     }
 
     /// <summary>Borra el universo; sus sagas y libros sueltos quedan sin universo (no se borra ningún libro).</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -137,6 +144,7 @@ public class UniversesController : ControllerBase
     }
 
     /// <summary>Añade un libro suelto (sin saga) al universo.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPut("{id:int}/books/{bookId:int}")]
     public async Task<IActionResult> AddBook(int id, int bookId)
     {
@@ -149,6 +157,7 @@ public class UniversesController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpDelete("{id:int}/books/{bookId:int}")]
     public async Task<IActionResult> RemoveBook(int id, int bookId)
     {
@@ -164,6 +173,7 @@ public class UniversesController : ControllerBase
     /// Sugerencias: autores con dos o más sagas sin universo (Rick Riordan -> Percy Jackson, Magnus Chase...).
     /// Es solo una pista para crear el universo de un toque; el usuario decide.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("suggestions")]
     public async Task<IActionResult> GetSuggestions([FromQuery] int limit = 30)
     {

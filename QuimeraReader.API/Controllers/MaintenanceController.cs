@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,7 @@ public class MaintenanceController : ControllerBase
     }
 
     /// <summary>Estado de la revisión de archivos que faltan y el último informe.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("missing-files")]
     public IActionResult MissingFilesStatus() => Ok(_runner.GetStatus(MissingFilesJob));
 
@@ -39,6 +42,7 @@ public class MaintenanceController : ControllerBase
     /// Lanza en segundo plano la revisión de libros cuyo EPUB o portada no existe (recorrer /media puede tardar mucho).
     /// Con apply=true guarda las rutas reencontradas por nombre de archivo.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("missing-files/run")]
     public IActionResult RunMissingFiles([FromQuery] bool apply = false)
     {
@@ -54,6 +58,7 @@ public class MaintenanceController : ControllerBase
     private const string CoversJob = "covers";
 
     /// <summary>Estado de la reparación de portadas y su último informe.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("covers")]
     public IActionResult CoversStatus() => Ok(_runner.GetStatus(CoversJob));
 
@@ -61,6 +66,7 @@ public class MaintenanceController : ControllerBase
     /// Repara las portadas que no existen en disco: del EPUB y, con online=true, de OpenLibrary/Google Books.
     /// Siempre quedan guardadas en la biblioteca.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("covers/run")]
     public IActionResult RunCovers([FromQuery] bool online = true)
     {
@@ -72,6 +78,7 @@ public class MaintenanceController : ControllerBase
     private const string RatingsJob = "ratings";
 
     /// <summary>Estado del recálculo de puntuaciones y su último informe.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("ratings")]
     public IActionResult RatingsStatus() => Ok(_runner.GetStatus(RatingsJob));
 
@@ -79,6 +86,7 @@ public class MaintenanceController : ControllerBase
     /// Recalcula las puntuaciones quedándose con la de más votos (Hardcover, por la obra original). Por defecto solo
     /// los libros sin puntuación fiable; all=true revisa todos. Va despacio a propósito (límite de peticiones de Hardcover).
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("ratings/run")]
     public IActionResult RunRatings([FromQuery] bool all = false)
     {
@@ -92,10 +100,12 @@ public class MaintenanceController : ControllerBase
     public const string ResetConfirmation = "VACIAR";
 
     /// <summary>Qué haría el vaciado de la biblioteca (no cambia nada) y su último resultado.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("reset")]
     public IActionResult ResetStatus() => Ok(new { Plan = _runner.GetStatus(ResetPlanJob), Reset = _runner.GetStatus(ResetJob) });
 
     /// <summary>Calcula el plan del vaciado en segundo plano (revisa los archivos de todos los libros).</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("reset/plan")]
     public IActionResult PlanReset()
     {
@@ -107,6 +117,7 @@ public class MaintenanceController : ControllerBase
     /// <summary>
     /// Vacía los libros para reimportar desde cero (ver <see cref="LibraryResetService"/>). Exige confirm=VACIAR.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("reset/run")]
     public IActionResult RunReset([FromQuery] string? confirm)
     {
@@ -117,6 +128,7 @@ public class MaintenanceController : ControllerBase
     }
 
     /// <summary>Estado de la limpieza de duplicados y su último informe.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("duplicates")]
     public IActionResult DuplicatesStatus() => Ok(_runner.GetStatus(DuplicatesJob));
 
@@ -124,6 +136,7 @@ public class MaintenanceController : ControllerBase
     /// Une libros repetidos (mismo hash, o sin archivo con una copia del mismo título y autor) conservando
     /// lo que hizo el usuario. Sin apply solo informa. deleteOrphans borra además los libros sin archivo, sin copia y sin datos del usuario.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("duplicates/run")]
     public IActionResult RunDuplicates([FromQuery] bool apply = false, [FromQuery] bool deleteOrphans = false)
     {
@@ -141,6 +154,7 @@ public class MaintenanceController : ControllerBase
     /// Copia de seguridad de los libros con algo del usuario. format=json: solo estado (KB). format=zip: además
     /// EPUB, audios, portadas y sincronización de esos libros, para recuperarlos aunque se pierdan los archivos.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("backup")]
     public async Task<IActionResult> Backup([FromServices] BackupService backup, [FromQuery] string format = "json", CancellationToken cancellationToken = default)
     {
@@ -169,6 +183,7 @@ public class MaintenanceController : ControllerBase
     }
 
     /// <summary>Restaura una copia (.json o .zip). Lo que ya existe se completa; con ZIP, lo que falte se importa.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("backup/restore")]
     [RequestSizeLimit(long.MaxValue)]
     [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
@@ -205,6 +220,7 @@ public class MaintenanceController : ControllerBase
     }
 
     /// <summary>Copia de la base de datos en /config/backups (se guardan las 5 últimas).</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("db-snapshot")]
     public async Task<IActionResult> DatabaseSnapshot(CancellationToken cancellationToken) =>
         Ok(new { Path = await BackupService.SnapshotDatabaseAsync(_dbContext, "manual", cancellationToken: cancellationToken) });

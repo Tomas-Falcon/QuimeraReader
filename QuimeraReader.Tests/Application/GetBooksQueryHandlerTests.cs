@@ -65,14 +65,20 @@ public class GetBooksQueryHandlerTests
         using var context = TestDbContextFactory.CreateInMemoryDbContext();
         var handler = new GetBooksQueryHandler(context, new Moq.Mock<QuimeraReader.Application.Interfaces.ISearchIndex>().Object);
 
+        // El estado de lectura es por usuario (UserBookState): el usuario 7 lee el libro 1; el 8 lee el 2
         context.Books.AddRange(
-            new Book { Id = 1, Title = "Libro En Lectura", EpubFilePath = "/books/b1.epub", ReadingStatus = "Reading" },
-            new Book { Id = 2, Title = "Libro Terminado", EpubFilePath = "/books/b2.epub", ReadingStatus = "Read" },
-            new Book { Id = 3, Title = "Libro Sin Empezar", EpubFilePath = "/books/b3.epub", ReadingStatus = "Unread" }
+            new Book { Id = 1, Title = "Libro En Lectura", EpubFilePath = "/books/b1.epub" },
+            new Book { Id = 2, Title = "Libro Terminado", EpubFilePath = "/books/b2.epub" },
+            new Book { Id = 3, Title = "Libro Sin Empezar", EpubFilePath = "/books/b3.epub" }
+        );
+        context.UserBookStates.AddRange(
+            new UserBookState { UserId = 7, BookId = 1, ReadingStatus = "Reading", PercentageCompleted = 0.4 },
+            new UserBookState { UserId = 7, BookId = 2, ReadingStatus = "Read" },
+            new UserBookState { UserId = 8, BookId = 2, ReadingStatus = "Reading" }
         );
         await context.SaveChangesAsync();
 
-        var query = new GetBooksQuery { ReadingStatus = "Reading", Page = 1, PageSize = 10 };
+        var query = new GetBooksQuery { UserId = 7, ReadingStatus = "Reading", Page = 1, PageSize = 10 };
 
         // Act
         var result = await handler.Handle(query, CancellationToken.None);
@@ -80,5 +86,26 @@ public class GetBooksQueryHandlerTests
         // Assert
         result.Total.Should().Be(1);
         result.Data.Should().ContainSingle(b => b.Title == "Libro En Lectura");
+        result.Data[0].ReadingStatus.Should().Be("Reading");
+        result.Data[0].PercentageCompleted.Should().Be(0.4);
+    }
+
+    [Fact]
+    public async Task Handle_ProjectsOnlyTheRequestingUsersState()
+    {
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var handler = new GetBooksQueryHandler(context, new Moq.Mock<QuimeraReader.Application.Interfaces.ISearchIndex>().Object);
+
+        context.Books.Add(new Book { Id = 1, Title = "Compartido", EpubFilePath = "/books/b1.epub" });
+        context.UserBookStates.Add(new UserBookState { UserId = 1, BookId = 1, ReadingStatus = "Read", IsAvailableOffline = true, PercentageCompleted = 1 });
+        await context.SaveChangesAsync();
+
+        var other = await handler.Handle(new GetBooksQuery { UserId = 2, Page = 1, PageSize = 10 }, CancellationToken.None);
+        var owner = await handler.Handle(new GetBooksQuery { UserId = 1, Page = 1, PageSize = 10 }, CancellationToken.None);
+
+        other.Data.Should().ContainSingle().Which.ReadingStatus.Should().BeNull();
+        other.Data[0].IsAvailableOffline.Should().BeFalse();
+        owner.Data[0].ReadingStatus.Should().Be("Read");
+        owner.Data[0].IsAvailableOffline.Should().BeTrue();
     }
 }

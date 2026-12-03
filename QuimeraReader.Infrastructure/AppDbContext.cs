@@ -1,11 +1,16 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using QuimeraReader.Domain.Entities;
 using QuimeraReader.Application.Interfaces;
+using QuimeraReader.Infrastructure.Identity;
 
 namespace QuimeraReader.Infrastructure;
 
-public class AppDbContext : DbContext, IAppDbContext
+public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbContext
 {
+    public DbSet<UserSession> UserSessions { get; set; } = null!;
+    public DbSet<UserBookState> UserBookStates { get; set; } = null!;
+
     public DbSet<Book> Books { get; set; } = null!;
     public DbSet<Author> Authors { get; set; } = null!;
     public DbSet<BookAuthor> BookAuthors { get; set; } = null!;
@@ -197,6 +202,33 @@ public class AppDbContext : DbContext, IAppDbContext
         // SystemSettings configuration
         modelBuilder.Entity<SystemSetting>()
             .HasKey(s => s.Key);
+
+        // Usuarios: estado de lectura por usuario y libro. Borrar un usuario o un libro borra su estado.
+        modelBuilder.Entity<UserBookState>(e =>
+        {
+            e.HasKey(s => new { s.UserId, s.BookId });
+            e.HasOne(s => s.Book).WithMany(b => b.UserStates).HasForeignKey(s => s.BookId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(s => s.BookId);
+            e.HasIndex(s => new { s.UserId, s.ReadingStatus, s.LastReadAt });
+            e.HasIndex(s => new { s.UserId, s.IsAvailableOffline });
+        });
+
+        modelBuilder.Entity<BookAnnotation>(e =>
+        {
+            e.HasOne<AppUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(a => new { a.BookId, a.UserId });
+        });
+
+        modelBuilder.Entity<UserSession>(e =>
+        {
+            e.HasIndex(s => s.TokenHash).IsUnique();
+            e.HasIndex(s => s.UserId);
+            e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(s => s.TokenHash).HasMaxLength(64);
+            e.Property(s => s.Kind).HasMaxLength(16);
+            e.Property(s => s.DeviceName).HasMaxLength(200);
+        });
     }
 }
 
