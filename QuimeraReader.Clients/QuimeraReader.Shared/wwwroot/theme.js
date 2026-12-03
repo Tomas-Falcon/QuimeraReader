@@ -96,6 +96,9 @@
     // Idioma del documento (<html lang>). Valor inicial desde la preferencia guardada; el servicio de traducciones
     // puede llamar a qrDocument.setLanguage(code) al cambiar de idioma.
     window.qrDocument = {
+        isVisible: function () {
+            return document.visibilityState !== 'hidden';
+        },
         setLanguage: function (code) {
             if (code && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(code)) root.setAttribute('lang', code);
         }

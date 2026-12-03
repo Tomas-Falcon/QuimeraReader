@@ -63,7 +63,7 @@ else if (_needsLogin)
 }
 else
 {
-    <RadzenLayout Style="grid-template-areas: 'rz-header rz-header' 'rz-sidebar rz-body';">
+    <RadzenLayout class="@(IsReadingMode ? null : "qr-layout-docscroll")" Style="grid-template-areas: 'rz-header rz-header' 'rz-sidebar rz-body';">
         @if (!IsReadingMode)
         {
             <RadzenHeader class="pt-safe qr-header">
@@ -126,7 +126,7 @@ else
                 <i class="bi bi-house-door-fill"></i>
                 <span>@TranslationService["Nav_Library"]</span>
             </a>
-            <a href="categories" class="mobile-nav-item @(IsRouteActive("categories") || IsRouteActive("authors") ? "active" : "")">
+            <a href="categories" class="mobile-nav-item @(IsRouteActive("categories") ? "active" : "")">
                 <i class="bi bi-grid-fill"></i>
                 <span>@TranslationService["Nav_Genres"]</span>
             </a>
@@ -290,7 +290,8 @@ else
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
             while (await timer.WaitForNextTickAsync(_cts.Token))
             {
-                if (!IsReadingMode && !NetworkStateService.IsOffline)
+                // El indicador de escaneo solo se ve en pantallas medianas/grandes: en móvil o con la pestaña oculta no se consulta
+                if (!IsReadingMode && !NetworkStateService.IsOffline && !_isMobile && await IsDocumentVisibleAsync())
                 {
                     var prevScanning = _scanStatus?.IsScanning;
                     var prevProcessed = _scanStatus?.FilesProcessed;
@@ -305,6 +306,18 @@ else
         catch { }
     }
     
+    private async Task<bool> IsDocumentVisibleAsync()
+    {
+        try
+        {
+            return await JSRuntime.InvokeAsync<bool>("qrDocument.isVisible");
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     public void Dispose()
     {
         NetworkStateService.OnNetworkStateChanged -= HandleNetworkChange;
