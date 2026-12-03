@@ -209,6 +209,7 @@
   "Library_NoResultsMessage": "No hay libros que coincidan con «{0}».",
   "Library_EmptyTitle": "No hay libros aquí",
   "Library_LoadError": "No se pudieron cargar los libros. Comprueba la conexión con el servidor.",
+  "Library_ChangeServer": "Cambiar servidor",
   "Sort_Recent": "Añadidos recientemente",
   "Sort_TitleAZ": "Título (A-Z)",
   "Sort_AuthorAZ": "Autor (A-Z)",

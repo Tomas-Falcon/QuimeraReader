@@ -65,6 +65,7 @@
   "Library_NoResultsMessage": "No books match “{0}”.",
   "Library_EmptyTitle": "No books here",
   "Library_LoadError": "Could not load the books. Check the connection to the server.",
+  "Library_ChangeServer": "Change server",
   "Sort_Recent": "Recently added",
   "Sort_TitleAZ": "Title (A-Z)",
   "Sort_AuthorAZ": "Author (A-Z)",
