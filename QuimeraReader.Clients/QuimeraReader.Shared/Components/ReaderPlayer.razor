@@ -2403,7 +2403,7 @@
             // Libro sin audio: la URL blob: del EPUB offline también se libera
             try
             {
-                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/QuimeraReader.Shared/playerInterop.js");
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("playerInterop.js"));
                 await module.InvokeVoidAsync("releaseOfflineUrls", BookId);
             }
             catch { }

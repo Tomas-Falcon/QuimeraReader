@@ -60,7 +60,7 @@
         {
             try
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/QuimeraReader.Shared/playerInterop.js");
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("playerInterop.js"));
                 _selfRef = DotNetObjectReference.Create(this);
                 await _module.InvokeVoidAsync("initTranscript", _container, _selfRef);
             }
