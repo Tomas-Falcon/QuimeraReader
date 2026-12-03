@@ -1,0 +1,493 @@
+/* Lector: todos los controles toman los colores del tema de lectura (--rd-*, en .reader-theme-* de app.css),
+   así se ven en Oscuro, Sepia y Claro. Áreas táctiles de 44 px y márgenes seguros (notch, barra de gestos). */
+
+/* ---------- Carga ---------- */
+.rd-loading,
+.rd-epub-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: var(--rd-text, #d4d4d8);
+    background: var(--rd-bg, #121212);
+}
+
+.rd-loading {
+    height: 100vh;
+    height: 100dvh;
+}
+
+.rd-epub-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+}
+
+.rd-loading-cover {
+    width: 140px;
+    aspect-ratio: 2 / 3;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--rd-surface, #1b1b1e);
+    box-shadow: 0 10px 30px var(--rd-shadow, rgba(0, 0, 0, 0.5));
+    margin-bottom: 8px;
+}
+
+.rd-loading-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.rd-loading-title {
+    margin: 0;
+    max-width: 32ch;
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.rd-loading-author {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--rd-muted, #9a9aa3);
+}
+
+.rd-loading-hint {
+    margin: 4px 0 0;
+    font-size: 0.85rem;
+    color: var(--rd-muted, #9a9aa3);
+}
+
+.rd-loading-error {
+    margin: 4px 0 0;
+    font-size: 0.9rem;
+    color: #e5484d;
+}
+
+.rd-skel {
+    border-radius: 6px;
+    background: var(--rd-surface, #1b1b1e);
+}
+
+.rd-skel-title { width: 200px; height: 18px; }
+.rd-skel-line { width: 140px; height: 12px; }
+
+.rd-loading-bar {
+    width: 160px;
+    height: 3px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--rd-border, #2e2e33);
+    margin-top: 6px;
+}
+
+.rd-loading-bar span {
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--rd-accent, #8ab4f8);
+    border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rd-skel { animation: rd-pulse 1.4s ease-in-out infinite; }
+    .rd-loading-bar span { animation: rd-indeterminate 1.3s ease-in-out infinite; }
+}
+
+@keyframes rd-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+@keyframes rd-indeterminate {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+/* ---------- Botones del lector ---------- */
+.rd-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--rd-text, #d4d4d8);
+    font-size: 0.92rem;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.rd-btn.rd-icon {
+    width: 44px;
+    padding: 0;
+    font-size: 1.1rem;
+}
+
+.rd-btn:hover { background: var(--rd-hover, rgba(255, 255, 255, 0.07)); }
+.rd-btn:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 1px; }
+
+.rd-btn.is-active {
+    color: var(--rd-accent, #8ab4f8);
+    background: var(--rd-hover, rgba(255, 255, 255, 0.07));
+    border-color: var(--rd-border, #2e2e33);
+}
+
+.rd-btn.is-danger { color: #e5484d; border-color: currentColor; }
+.rd-btn.is-warning { color: #d97706; border-color: currentColor; }
+
+/* ---------- Cabecera ---------- */
+.rd-header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
+    background: var(--rd-surface, #1b1b1e);
+    border-bottom: 1px solid var(--rd-border, #2e2e33);
+    color: var(--rd-text, #d4d4d8);
+}
+
+.rd-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 0.98rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--rd-text, #d4d4d8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rd-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 575.98px) {
+    /* En el móvil, "Volver" solo con la flecha: deja sitio al título */
+    .rd-back-label { display: none; }
+    .rd-back { width: 44px; padding: 0; }
+    .rd-hide-xs { display: none; }
+}
+
+/* ---------- Modo inmersivo ---------- */
+/* Barra flotante: mismos colores que el tema (antes, siempre oscura) y fuera del notch */
+.immersive-controls {
+    top: calc(8px + env(safe-area-inset-top));
+    background: color-mix(in srgb, var(--rd-surface, #1b1b1e) 94%, transparent);
+    color: var(--rd-text, #d4d4d8);
+    border-color: var(--rd-border, #2e2e33);
+    box-shadow: 0 8px 24px var(--rd-shadow, rgba(0, 0, 0, 0.5));
+    padding: 4px 6px 4px 4px;
+    gap: 4px;
+}
+
+.immersive-controls .rd-exit {
+    border-color: var(--rd-border, #2e2e33);
+    font-size: 0.85rem;
+}
+
+/* Franja superior: la barra flotante cae aquí y no tapa la primera línea del libro */
+.rd-immersive-top {
+    flex: 0 0 auto;
+    height: calc(44px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 16px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    color: var(--rd-text, #d4d4d8);
+    opacity: 0.55;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--rd-bg, #121212);
+}
+
+/* Pie inmersivo: color del tema (no blanco fijo), 12,5 px y opacidad 0,7 */
+.rd-immersive-footer {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+    padding: 4px calc(16px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    font-size: 0.78rem;
+    color: var(--rd-text, #d4d4d8);
+    opacity: 0.7;
+    background: var(--rd-bg, #121212);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+}
+
+.rd-immersive-footer-chapter {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Visor ---------- */
+.rd-viewer-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    background: var(--rd-bg, #121212);
+}
+
+/* ---------- Pie con progreso ---------- */
+.rd-footer {
+    flex: 0 0 auto;
+    padding: 6px calc(16px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    background: var(--rd-surface, #1b1b1e);
+    border-top: 1px solid var(--rd-border, #2e2e33);
+    color: var(--rd-muted, #9a9aa3);
+}
+
+.rd-footer-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.rd-footer-chapter {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--rd-text, #d4d4d8);
+    font-weight: 500;
+}
+
+.rd-footer-pos {
+    flex-shrink: 0;
+}
+
+/* Barra de progreso con la pista y el control del color del tema (antes la pista no se veía en Claro/Sepia) */
+.rd-progress {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.rd-progress::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--rd-text, #d4d4d8) 22%, transparent);
+}
+
+.rd-progress::-moz-range-track {
+    height: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--rd-text, #d4d4d8) 22%, transparent);
+}
+
+.rd-progress::-moz-range-progress {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--rd-accent, #8ab4f8);
+}
+
+.rd-progress::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    border: 2px solid var(--rd-surface, #1b1b1e);
+    background: var(--rd-accent, #8ab4f8);
+}
+
+.rd-progress::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--rd-surface, #1b1b1e);
+    background: var(--rd-accent, #8ab4f8);
+}
+
+.rd-progress:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; border-radius: 6px; }
+
+/* Reproductor: solo el margen de la barra de gestos (su comportamiento no cambia) */
+.player-controls {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+}
+
+/* ---------- Cápsula de selección ---------- */
+.rd-pill {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: calc(100vw - 16px);
+    padding: 8px 12px;
+    margin-bottom: env(safe-area-inset-bottom);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--rd-surface-raised, #242428) 96%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--rd-border, #2e2e33);
+    box-shadow: 0 10px 30px var(--rd-shadow, rgba(0, 0, 0, 0.55));
+    color: var(--rd-text, #d4d4d8);
+}
+
+.rd-swatch-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--rd-text, #d4d4d8) 25%, transparent);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--rd-text, #d4d4d8);
+}
+
+.rd-swatch-btn.is-underline {
+    background: transparent;
+    border: 1.5px dashed var(--rd-accent, #8ab4f8);
+}
+
+.rd-swatch-btn.is-large { width: 36px; height: 36px; }
+.rd-swatch-btn.is-selected { border: 3px solid var(--rd-text, #d4d4d8); }
+.rd-swatch-btn.is-underline.is-selected { border: 2px solid var(--rd-accent, #8ab4f8); }
+.rd-swatch-btn:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; }
+
+.rd-pill-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--rd-border, #2e2e33);
+}
+
+.rd-pill-btn {
+    min-height: 34px;
+    padding: 4px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-border, #2e2e33);
+    background: transparent;
+    color: var(--rd-text, #d4d4d8);
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.rd-pill-btn:hover { background: var(--rd-hover, rgba(255, 255, 255, 0.07)); }
+.rd-pill-btn:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; }
+.rd-pill-btn.is-accent { background: var(--rd-accent, #8ab4f8); border-color: var(--rd-accent, #8ab4f8); color: var(--rd-accent-contrast, #0b0f17); font-weight: 600; }
+.rd-pill-btn.is-round { width: 34px; padding: 0; justify-content: center; }
+.rd-pill-btn.is-warning { color: #d97706; border-color: #d97706; }
+.rd-pill-btn.is-ghost { border-color: transparent; color: var(--rd-muted, #9a9aa3); }
+
+/* ---------- Diálogo de anotación ---------- */
+.rd-dialog {
+    position: fixed;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    width: 92%;
+    max-width: 420px;
+    padding: 14px 16px 16px;
+    border-radius: 14px;
+    background: var(--rd-surface-raised, #242428);
+    color: var(--rd-text, #d4d4d8);
+    border: 1px solid var(--rd-border, #2e2e33);
+    box-shadow: 0 10px 30px var(--rd-shadow, rgba(0, 0, 0, 0.5));
+}
+
+.rd-dialog-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--rd-text, #d4d4d8);
+}
+
+.rd-dialog-quote {
+    margin: 0 0 12px;
+    font-size: 0.85rem;
+    font-style: italic;
+    color: var(--rd-muted, #9a9aa3);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.rd-dialog-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    color: var(--rd-muted, #9a9aa3);
+}
+
+.rd-textarea,
+.rd-textarea:focus {
+    background: var(--rd-bg, #121212);
+    color: var(--rd-text, #d4d4d8);
+    border-color: var(--rd-border, #2e2e33);
+}
+
+.rd-textarea::placeholder { color: var(--rd-muted, #9a9aa3); }
+
+/* ---------- Móvil apaisado: barras compactas para que quepa texto ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+    .rd-header {
+        padding-top: calc(2px + env(safe-area-inset-top));
+        padding-bottom: 2px;
+    }
+
+    .rd-btn,
+    .rd-btn.rd-icon {
+        min-height: 36px;
+        height: 36px;
+    }
+
+    .rd-btn.rd-icon { width: 40px; }
+
+    .rd-footer { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+    .rd-footer-meta { display: none; }
+    .rd-progress { height: 22px; }
+
+    .rd-immersive-top { height: calc(28px + env(safe-area-inset-top)); }
+    .rd-immersive-footer { min-height: 24px; padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+}

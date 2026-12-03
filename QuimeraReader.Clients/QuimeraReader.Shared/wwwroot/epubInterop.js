@@ -259,6 +259,12 @@ function computeLayout() {
     var gap = measure.gap;
     var singleWidth = textPx + gap;
     var spreadWidth = 2 * (textPx + gap);
+    // Móvil apaisado (poca altura): una sola columna a lo ancho deja líneas larguísimas y 1-2 líneas por pantalla;
+    // a dos páginas se lee como un libro abierto
+    var shortLandscape = window.innerHeight <= 500 && window.innerWidth > window.innerHeight && avail >= 640;
+    if (prefs.spread !== "none" && shortLandscape && avail < spreadWidth) {
+        spreadWidth = avail;
+    }
     var useSpread = prefs.spread !== "none" && avail >= spreadWidth;
     var width = useSpread ? spreadWidth : Math.min(avail, singleWidth);
     return {
@@ -405,6 +411,7 @@ function watchSelection(contents) {
         timer = setTimeout(function () {
             try {
                 var sel = contents.window.getSelection();
+                if (Date.now() < (window._qrPillInteractUntil || 0)) return;
                 if (!sel || sel.isCollapsed || sel.toString().trim().length === 0) {
                     notifySelectionCleared();
                 }
@@ -487,7 +494,13 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     // minSpreadWidth, que coincide con el ancho doble calculado.
     const layoutResizeHandler = () => {
         var layout = computeLayout();
-        if (layout) applyHostWidth(layout);
+        if (!layout) return;
+        applyHostWidth(layout);
+        // Umbral de dos páginas para el nuevo tamaño (lo usa epub.js al recalcular, sin repintar aquí)
+        try {
+            rendition.settings.minSpreadWidth = layout.minSpreadWidth;
+            if (rendition._layout) rendition._layout.spread(layout.spreadMode, layout.minSpreadWidth);
+        } catch (e) {}
     };
     window.addEventListener("resize", layoutResizeHandler);
     window._epubLayoutResizeHandler = layoutResizeHandler;
@@ -750,16 +763,33 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
             return;
         }
 
-        // Toques estáticos breves (clicks/taps) en los laterales o en el centro (modo inmersivo)
+        // Toques estáticos breves (clicks/taps): tercio izquierdo atrás, tercio derecho adelante, centro muestra/oculta
+        // los controles (modo inmersivo). Sin franjas muertas entre zonas (antes 22-28 % y 72-78 % no hacían nada).
         const touchDuration = Date.now() - touchStartTime;
         if (absDiffX < 15 && absDiffY < 15 && touchDuration < 350) {
             const containerWidth = getContainerWidth();
-            if (endX < containerWidth * 0.22) rendition.prev();
-            else if (endX > containerWidth * 0.78) rendition.next();
-            else if (dotNetRef && endX >= containerWidth * 0.28 && endX <= containerWidth * 0.72) {
+            if (endX < containerWidth / 3) rendition.prev();
+            else if (endX > containerWidth * 2 / 3) rendition.next();
+            else if (dotNetRef) {
                 dotNetRef.invokeMethodAsync("OnCenterTap").catch(e => {});
             }
         }
+    }
+
+    // Con la columna centrada quedan márgenes fuera del iframe: un clic en el margen izquierdo pasa atrás y en el
+    // derecho adelante (como los laterales del libro)
+    var viewerWrap = document.getElementById(elementId);
+    viewerWrap = viewerWrap ? viewerWrap.parentElement : null;
+    if (viewerWrap) {
+        const marginClickHandler = event => {
+            if (window.navigationLocked || event.target !== viewerWrap) return;
+            var host = document.getElementById(elementId);
+            if (!host) return;
+            var box = host.getBoundingClientRect();
+            if (event.clientX < box.left) rendition.prev();
+            else if (event.clientX > box.right) rendition.next();
+        };
+        viewerWrap.addEventListener("click", marginClickHandler);
     }
 
     // Esc cierra primero lo que esté abierto (cápsula de selección, nota, paneles) y si no, sale del modo inmersivo
@@ -796,7 +826,11 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     const outsidePointerHandler = event => {
         if (!window._qrSelectionUiOpen) return;
         var target = event.target;
-        if (target && target.closest && target.closest(".quick-selection-pill, .annotation-dialog")) return;
+        if (target && target.closest && target.closest(".quick-selection-pill, .annotation-dialog")) {
+            // Pulsar la cápsula puede vaciar la selección del iframe en algunos navegadores: no es "tocar fuera"
+            window._qrPillInteractUntil = Date.now() + 800;
+            return;
+        }
         notifySelectionCleared();
     };
     document.addEventListener("pointerdown", outsidePointerHandler, true);
@@ -1079,6 +1113,8 @@ export async function navigateToSegmentText(text, fallbackPercentage, spineIndex
 // Fuentes del sistema (funcionan sin conexión). "original" respeta la del libro.
 const READER_FONTS = {
     serif: 'Georgia, "Noto Serif", "Droid Serif", "Times New Roman", serif',
+    // Romana de libro clásica: Charter/Iowan (Apple), Palatino Linotype/Book Antiqua (Windows), URW Palladio (Linux)
+    classic: 'Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, serif',
     sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif'
 };
 

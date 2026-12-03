@@ -1,0 +1,110 @@
+@namespace QuimeraReader.Shared.Components.Reader
+@using QuimeraReader.Shared.Models
+@inject QuimeraReader.Shared.Interfaces.ITranslationService T
+
+@* Panel lateral del lector: índice del libro (capítulo actual resaltado) y lista de subrayados y notas *@
+<div class="rd-drawer-backdrop" @onclick="OnClose"></div>
+<aside class="rd-drawer" role="dialog" aria-modal="true" aria-label="@T["Reader_TocAndNotes"]">
+    <div class="rd-drawer-header">
+        <div class="rd-tabs" role="tablist">
+            <button type="button" role="tab" class="rd-tab @(_tab == Tab.Toc ? "is-active" : "")" aria-selected="@(_tab == Tab.Toc ? "true" : "false")" @onclick="() => _tab = Tab.Toc">
+                <i class="bi bi-list-ul" aria-hidden="true"></i> @T["Reader_Toc"]
+            </button>
+            <button type="button" role="tab" class="rd-tab @(_tab == Tab.Notes ? "is-active" : "")" aria-selected="@(_tab == Tab.Notes ? "true" : "false")" @onclick="() => _tab = Tab.Notes">
+                <i class="bi bi-bookmark" aria-hidden="true"></i> @T["Reader_Notes"]
+                @if (Annotations is { Count: > 0 })
+                {
+                    <span class="rd-count">@Annotations.Count</span>
+                }
+            </button>
+        </div>
+        <button type="button" class="rd-icon-btn" @onclick="OnClose" aria-label="@T["Reader_Close"]" title="@T["Reader_Close"]">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <div class="rd-drawer-body" role="tabpanel">
+        @if (_tab == Tab.Toc)
+        {
+            @if (Toc == null)
+            {
+                <div class="rd-empty"><span class="spinner-border spinner-border-sm" role="status"></span></div>
+            }
+            else if (Toc.Count == 0)
+            {
+                <p class="rd-empty">@T["Reader_NoToc"]</p>
+            }
+            else
+            {
+                <ol class="rd-toc">
+                    @for (int i = 0; i < Toc.Count; i++)
+                    {
+                        var entry = Toc[i];
+                        var isCurrent = i == CurrentTocIndex;
+                        <li>
+                            <button type="button" class="rd-toc-item @(isCurrent ? "is-current" : "")" style="padding-left: @(14 + Math.Min(entry.Level, 4) * 16)px" aria-current="@(isCurrent ? "location" : null)" @onclick="() => OnNavigateToc.InvokeAsync(entry)">
+                                @(string.IsNullOrWhiteSpace(entry.Label) ? T["Reader_Untitled"] : entry.Label)
+                            </button>
+                        </li>
+                    }
+                </ol>
+            }
+        }
+        else
+        {
+            @if (Annotations == null || Annotations.Count == 0)
+            {
+                <p class="rd-empty">@T["Reader_NoNotes"]</p>
+            }
+            else
+            {
+                <ul class="rd-notes">
+                    @foreach (var annotation in Annotations)
+                    {
+                        var a = annotation;
+                        var color = string.IsNullOrEmpty(a.ColorHex) ? "transparent" : a.ColorHex;
+                        <li>
+                            <button type="button" class="rd-note-item" @onclick="() => OnNavigateAnnotation.InvokeAsync(a)">
+                                <span class="rd-note-mark @(string.IsNullOrEmpty(a.ColorHex) ? "is-underline" : "")" style="--mark: @color" aria-hidden="true"></span>
+                                <span class="rd-note-text">
+                                    <span class="rd-note-quote">@Shorten(a.SelectedText, 180)</span>
+                                    @if (!string.IsNullOrWhiteSpace(a.Note))
+                                    {
+                                        <span class="rd-note-comment"><i class="bi bi-chat-left-text" aria-hidden="true"></i> @Shorten(a.Note, 140)</span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</aside>
+
+@code {
+    private enum Tab { Toc, Notes }
+    private Tab _tab = Tab.Toc;
+
+    /// <summary>Índice aplanado; null mientras se carga.</summary>
+    [Parameter] public IReadOnlyList<ReaderTocEntry>? Toc { get; set; }
+    [Parameter] public int CurrentTocIndex { get; set; } = -1;
+    [Parameter] public IReadOnlyList<AnnotationDto>? Annotations { get; set; }
+    [Parameter] public bool StartOnNotes { get; set; }
+
+    [Parameter] public EventCallback<ReaderTocEntry> OnNavigateToc { get; set; }
+    [Parameter] public EventCallback<AnnotationDto> OnNavigateAnnotation { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (StartOnNotes) _tab = Tab.Notes;
+    }
+
+    private static string Shorten(string? text, int max)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var clean = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+        return clean.Length <= max ? clean : clean.Substring(0, max).TrimEnd() + "…";
+    }
+}
