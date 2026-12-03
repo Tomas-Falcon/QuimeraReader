@@ -1,8 +1,6 @@
 ﻿@using QuimeraReader.Shared.Models
 @inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Services.IBookService BookService
-@inject QuimeraReader.Shared.Services.IScanService ScanService
-@inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @namespace QuimeraReader.Shared.Components
 
 <div class="book-card @(IsSelected ? "selected" : "")" @onclick="HandleCardClick">
@@ -13,15 +11,15 @@
         </div>
     }
     <div class="cover-container">
-        @if (!string.IsNullOrEmpty(Book?.CoverUrl ?? Book?.LocalCoverPath))
+        @* El relleno (título y autor sobre un color del libro) siempre está debajo: se ve mientras la imagen carga,
+           si no tiene portada o si falla. Nunca una caja gris. *@
+        <CoverPlaceholder Seed="@(Book?.Id ?? 0)" Title="@Book?.Title" Author="@_firstAuthor" />
+        @if (_coverSrc != null && !_imgFailed)
         {
-            <img src="@BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource((!string.IsNullOrEmpty(Book.LocalCoverPath) ? Book.LocalCoverPath : Book.CoverUrl), BookService.BaseAddress))" alt="Portada de @Book.Title" class="cover-image" loading="lazy" onerror="this.outerHTML='<div class=\'placeholder-cover\'><span>Sin Portada</span></div>'" />
-        }
-        else
-        {
-            <div class="placeholder-cover">
-                <span>Sin Portada</span>
-            </div>
+            <img src="@_coverSrc" srcset="@_coverSrcSet" sizes="@(_coverSrcSet != null ? CardSizes : null)"
+                 width="300" height="450" alt="@Book?.Title" class="cover-img @(_imgLoaded ? "loaded" : "")"
+                 loading="@(Eager ? "eager" : "lazy")" fetchpriority="@(Eager ? "high" : null)" decoding="async"
+                 @onload="OnImageLoaded" @onerror="OnImageError" />
         }
     </div>
     <div class="book-info">
@@ -61,6 +59,51 @@
 
     [Parameter]
     public EventCallback<bool> IsSelectedChanged { get; set; }
+
+    /// <summary>Tarjetas visibles al cargar (las primeras de la página): sin lazy y con prioridad alta.</summary>
+    [Parameter]
+    public bool Eager { get; set; }
+
+    // Ancho con que se pinta la tarjeta: en móvil dos columnas, en escritorio unos 200 px
+    private const string CardSizes = "(max-width: 576px) 45vw, 200px";
+
+    private string? _coverSrc;
+    private string? _coverSrcSet;
+    private string? _firstAuthor;
+    private bool _imgFailed;
+    private bool _imgLoaded;
+    private (int Id, long Version, string? Local, bool HasCover) _coverKey = (-1, -1, null, false);
+
+    protected override void OnParametersSet()
+    {
+        _firstAuthor = Book?.Authors.FirstOrDefault();
+
+        // Las URLs solo se recalculan si cambia la portada (no en cada render de la grilla)
+        var key = (Book?.Id ?? 0, Book?.CoverVersion ?? 0, Book?.LocalCoverPath, Book?.HasCover ?? false);
+        if (key == _coverKey) return;
+        _coverKey = key;
+        _imgFailed = false;
+        _imgLoaded = false;
+        _coverSrc = null;
+        _coverSrcSet = null;
+        if (Book == null) return;
+
+        if (!string.IsNullOrEmpty(Book.LocalCoverPath))
+        {
+            // Copia descargada en el dispositivo (MAUI/Desktop): ruta local o data:/blob:
+            _coverSrc = BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource(Book.LocalCoverPath, BookService.BaseAddress));
+        }
+        else if (Book.HasCover)
+        {
+            _coverSrc = BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.CardWidth));
+            _coverSrcSet = $"{_coverSrc} {CoverUrls.CardWidth}w, {BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.LargeWidth))} {CoverUrls.LargeWidth}w";
+        }
+        if (string.IsNullOrEmpty(_coverSrc)) _coverSrc = null;
+    }
+
+    private void OnImageLoaded() => _imgLoaded = true;
+
+    private void OnImageError() => _imgFailed = true;
 
     private void HandleCardClick()
     {

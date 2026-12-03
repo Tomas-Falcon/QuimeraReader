@@ -166,8 +166,8 @@ public partial class BookEditModal : ComponentBase
             {
                 try
                 {
+                    // La portada nueva cambia su versión en el servidor: al recargar el libro su URL ya es otra
                     await BookService.UpdateCoverAsync(Book.Id, cover);
-                    Book.CoverCacheBuster = DateTime.UtcNow.Ticks;
                 }
                 catch (Exception ex)
                 {
