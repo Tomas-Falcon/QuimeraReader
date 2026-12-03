@@ -224,7 +224,7 @@ public class BooksController : ControllerBase
             CurrentEpubCfi = book.CurrentEpubCfi,
             CurrentAudioPosition = book.CurrentAudioPosition,
             CurrentAudioTrackNumber = book.CurrentAudioTrackNumber,
-            AudioTracks = book.AudioTracks.Select(t => new { t.Id, t.TrackNumber, t.FileName }).ToList(),
+            AudioTracks = book.AudioTracks.Select(t => new { t.Id, t.TrackNumber, t.FileName, t.DurationSeconds }).ToList(),
             PercentageCompleted = book.PercentageCompleted,
             ReadingStatus = book.ReadingStatus,
             EpubLocationsCache = book.EpubLocationsCache,
@@ -686,6 +686,19 @@ public class BooksController : ControllerBase
         if (request.CurrentAudioTrackNumber.HasValue) book.CurrentAudioTrackNumber = request.CurrentAudioTrackNumber;
         if (request.PercentageCompleted.HasValue) book.PercentageCompleted = request.PercentageCompleted;
 
+        // Una posición de audio más reciente y distinta deja obsoleta la marca "Seguir escuchando aquí"
+        if (request.CurrentAudioPosition.HasValue)
+        {
+            var savedTrack = request.CurrentAudioTrackNumber ?? book.CurrentAudioTrackNumber;
+            var listenMarkers = await _dbContext.BookAnnotations
+                .Where(a => a.BookId == bookId && a.Kind == QuimeraReader.Domain.Entities.BookAnnotation.ListenKind)
+                .ToListAsync();
+            var obsolete = listenMarkers
+                .Where(m => ReadingProgressPolicy.SupersedesListenMarker(m.AudioPosition, m.AudioTrackNumber, request.CurrentAudioPosition, savedTrack))
+                .ToList();
+            if (obsolete.Count > 0) _dbContext.BookAnnotations.RemoveRange(obsolete);
+        }
+
         if (book.AudioTracks.Any() && 
             (string.IsNullOrEmpty(book.ProcessingStatus) || 
              (book.ProcessingStatus == "NONE" || book.ProcessingStatus == "CREATED")))
@@ -1086,7 +1099,7 @@ public class BooksController : ControllerBase
             }
         }
         
-        book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack });
+        book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack, FileName = LibraryPathUtils.SafeFileName(audio.OriginalFileName) });
         book.ProcessingStatus = "PENDING_SYNC";
         _dbContext.UnmatchedAudioTracks.Remove(audio);
         await _dbContext.SaveChangesAsync();
@@ -1097,6 +1110,7 @@ public class BooksController : ControllerBase
     }
 
     [HttpGet("unmatched-audios/{id}/stream")]
+    [HttpHead("unmatched-audios/{id}/stream")]
     public async Task<IActionResult> StreamUnmatchedAudio(int id)
     {
         var audio = await _dbContext.UnmatchedAudioTracks.FindAsync(id);
@@ -1149,7 +1163,7 @@ public class BooksController : ControllerBase
                                 }
                             }
                             
-                            book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack });
+                            book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack, FileName = LibraryPathUtils.SafeFileName(audio.OriginalFileName) });
                             book.ProcessingStatus = "PENDING_SYNC";
                             db.UnmatchedAudioTracks.Remove(audio);
                             await db.SaveChangesAsync();
