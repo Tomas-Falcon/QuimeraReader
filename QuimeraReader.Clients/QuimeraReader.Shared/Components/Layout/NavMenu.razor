@@ -2,8 +2,8 @@
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
 
-<div class="d-flex flex-column h-100 position-relative">
-    <div style="flex-grow: 1; overflow-y: auto;">
+<nav class="qr-nav" aria-label="Navegación principal">
+    <div class="qr-nav-scroll">
         <RadzenPanelMenu Style="width:100%">
             <RadzenPanelMenuItem Text="@TranslationService["Nav_Library"]" Icon="library_books" Path="" />
             <RadzenPanelMenuItem Text="@TranslationService["Nav_Authors"]" Icon="people" Path="authors" />
@@ -20,10 +20,10 @@
         </RadzenPanelMenu>
     </div>
 
-    <div class="px-3 pb-3 pt-3 text-muted mt-auto" style="font-size: 0.8rem; text-align: center; border-top: 1px solid var(--border-color); background-color: var(--bg-card); width: 100%;">
+    <div class="qr-nav-version mt-auto">
         @AppVersion
     </div>
-</div>
+</nav>
 
 @code {
     private string AppVersion = "Desconocida";

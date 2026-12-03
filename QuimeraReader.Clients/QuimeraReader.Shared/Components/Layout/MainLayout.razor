@@ -17,10 +17,10 @@
 
 @if (ServerConfig.NeedsConfiguration)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 bg-dark text-light p-3">
-        <div class="card p-4 bg-secondary shadow-lg" style="max-width: 400px; width: 100%; border-radius: 16px;">
+    <div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
+        <div class="card p-4 qr-auth-card shadow-lg">
             <h3 class="mb-3 text-center fw-bold">@(string.IsNullOrEmpty(TranslationService["Settings_WelcomeConfigTitle"]) || TranslationService["Settings_WelcomeConfigTitle"] == "Settings_WelcomeConfigTitle" ? "Bienvenido a QuimeraReader" : TranslationService["Settings_WelcomeConfigTitle"])</h3>
-            <p class="text-center small text-white-50 mb-4">@(string.IsNullOrEmpty(TranslationService["Settings_WelcomeConfigDesc"]) || TranslationService["Settings_WelcomeConfigDesc"] == "Settings_WelcomeConfigDesc" ? "Introduce la dirección de tu servidor QuimeraReader para sincronizar tu biblioteca." : TranslationService["Settings_WelcomeConfigDesc"])</p>
+            <p class="text-center small text-muted mb-4">@(string.IsNullOrEmpty(TranslationService["Settings_WelcomeConfigDesc"]) || TranslationService["Settings_WelcomeConfigDesc"] == "Settings_WelcomeConfigDesc" ? "Introduce la dirección de tu servidor QuimeraReader para sincronizar tu biblioteca." : TranslationService["Settings_WelcomeConfigDesc"])</p>
             <div class="mb-3">
                 <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" disabled="@_isTestingConfig" />
             </div>
@@ -41,10 +41,10 @@
 }
 else if (_needsLogin)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 bg-dark text-light p-3">
-        <div class="card p-4 bg-secondary shadow-lg" style="max-width: 400px; width: 100%; border-radius: 16px;">
+    <div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
+        <div class="card p-4 qr-auth-card shadow-lg">
             <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_Title"]</h3>
-            <p class="text-center small text-white-50 mb-4">@TranslationService["Auth_Desc"]</p>
+            <p class="text-center small text-muted mb-4">@TranslationService["Auth_Desc"]</p>
             <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
                 <div class="mb-3">
                     <input type="password" class="form-control" @bind="_loginKey" autocomplete="current-password" disabled="@_isLoggingIn" />
@@ -66,42 +66,49 @@ else
     <RadzenLayout Style="grid-template-areas: 'rz-header rz-header' 'rz-sidebar rz-body';">
         @if (!IsReadingMode)
         {
-            <RadzenHeader class="pt-safe" style="border-bottom: 1px solid var(--border-color); background-color: var(--bg-card); display: flex; align-items: center; justify-content: space-between; padding: 0 0.85rem; min-height: 56px;">
+            <RadzenHeader class="pt-safe qr-header">
                 <div class="d-flex align-items-center">
-                    <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" />
-                    <a href="/" class="text-decoration-none d-flex align-items-center" style="color: var(--text-main);">
-                        <span class="ms-1 fw-bold" style="font-size: 1.15rem; letter-spacing: -0.3px;">QuimeraReader</span>
-                    </a>
+                    <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" aria-label="Mostrar u ocultar el menú" />
+                    <a href="/" class="qr-brand ms-1">QuimeraReader</a>
                 </div>
-                
+
                 <div class="d-flex align-items-center gap-2">
                     @if (_scanStatus != null && _scanStatus.IsScanning)
                     {
-                        <div class="d-flex align-items-center gap-2 d-none d-md-flex text-primary fw-bold pulse-animation">
-                            <div class="spinner-grow spinner-grow-sm text-primary" role="status"></div>
-                            <span style="font-size: 0.85rem;">@(_scanStatus.TotalFilesFound > 0 ? $"{(_scanStatus.FilesProcessed * 100) / _scanStatus.TotalFilesFound}%" : "...")</span>
+                        <div class="qr-scan-progress d-none d-md-inline-flex" role="status" title="Escaneando la biblioteca">
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                            <span>@(_scanStatus.TotalFilesFound > 0 ? $"{(_scanStatus.FilesProcessed * 100) / _scanStatus.TotalFilesFound}%" : "...")</span>
                         </div>
                     }
 
-                    <!-- Botón rápido de estado Online / Modo Offline -->
-                    <button class="btn btn-sm @(NetworkStateService.IsOffline ? "btn-warning text-dark fw-bold" : "btn-outline-success") d-flex align-items-center gap-1 rounded-pill px-2 py-1"
-                            @onclick="ToggleOfflineMode"
-                            title="@(NetworkStateService.IsOffline ? "Modo Offline activo (Pulsa para conectar)" : "Conectado al servidor (Pulsa para forzar Modo Offline)")">
-                        <i class="bi @(NetworkStateService.IsOffline ? "bi-wifi-off" : "bi-wifi")"></i>
-                        <span class="small d-none d-sm-inline">@(NetworkStateService.IsOffline ? "Offline" : "Online")</span>
-                    </button>
+                    <!-- Estado de conexión: solo informa. Cambiar a sin conexión está en el menú ⋮ (antes un clic accidental te dejaba offline) -->
+                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "")" role="status"
+                          title="@(NetworkStateService.IsOffline ? (NetworkStateService.IsForceOffline ? "Trabajando sin conexión (elegido en el menú)" : "Sin conexión con el servidor") : "Conectado al servidor")">
+                        <span class="qr-status-dot" aria-hidden="true"></span>
+                        <span class="d-none d-sm-inline">@(NetworkStateService.IsOffline ? "Offline" : "Online")</span>
+                        <span class="visually-hidden d-sm-none">@(NetworkStateService.IsOffline ? "Offline" : "Online")</span>
+                    </span>
 
-                    <!-- Selector de idioma y re-escaneo solo en pantallas medianas/grandes para no saturar el móvil -->
+                    <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
                     <div class="d-none d-md-flex align-items-center gap-2">
                         <RadzenDropDown TValue="string" Value="@_currentLang" Data="@_languages" ValueProperty="Code" TextProperty="Name" Change="OnLanguageChanged" Style="width: 85px;" />
-                        <RadzenButton Icon="cloud_download" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="FetchMissingMetadata" IsBusy="@_isFetchingMetadata" title="Buscar metadatos faltantes" />
                     </div>
 
-                    <RadzenButton Icon="@(isDarkTheme ? "light_mode" : "dark_mode")" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="ToggleThemeAsync" title="Cambiar tema" />
+                    <RadzenButton Icon="@(isDarkTheme ? "light_mode" : "dark_mode")" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Medium" Click="ToggleThemeAsync"
+                                  title="@(isDarkTheme ? "Usar tema claro" : "Usar tema oscuro")" aria-label="@(isDarkTheme ? "Usar tema claro" : "Usar tema oscuro")" />
+
+                    <RadzenMenu Responsive="false" Click="OnHeaderMenuClick" class="qr-header-menu">
+                        <RadzenMenuItem Icon="more_vert" title="Más opciones" aria-label="Más opciones">
+                            <RadzenMenuItem Text="@(NetworkStateService.IsForceOffline ? "Volver a conectar con el servidor" : "Trabajar sin conexión")"
+                                            Icon="@(NetworkStateService.IsForceOffline ? "wifi" : "wifi_off")" Value="@("offline")" />
+                            <RadzenMenuItem Text="@(_isFetchingMetadata ? "Buscando metadatos…" : "Buscar metadatos que faltan")" Icon="cloud_download"
+                                            Value="@("metadata")" Disabled="@(_isFetchingMetadata || NetworkStateService.IsOffline)" />
+                        </RadzenMenuItem>
+                    </RadzenMenu>
                 </div>
             </RadzenHeader>
 
-            <RadzenSidebar @bind-Expanded="@_sidebarExpanded" style="background-color: var(--bg-card); border-right: 1px solid var(--border-color); z-index: 1050;">
+            <RadzenSidebar @bind-Expanded="@_sidebarExpanded" class="qr-sidebar">
                 <NavMenu />
             </RadzenSidebar>
         }
@@ -164,6 +171,19 @@ else
         var target = relativePath.Trim('/');
         if (exact) return string.Equals(currentPath, target, StringComparison.OrdinalIgnoreCase);
         return currentPath.StartsWith(target, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task OnHeaderMenuClick(MenuItemEventArgs args)
+    {
+        switch (args.Value as string)
+        {
+            case "offline":
+                ToggleOfflineMode();
+                break;
+            case "metadata":
+                await FetchMissingMetadata();
+                break;
+        }
     }
 
     private void ToggleOfflineMode()
@@ -441,11 +461,9 @@ else
             var storedLang = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "preferredLanguage");
             if (!string.IsNullOrEmpty(storedLang)) _currentLang = storedLang;
             
-            var theme = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "theme");
-            if (theme == "light")
-            {
-                isDarkTheme = false;
-            }
+            // theme.js ya aplicó el tema (guardado o el del sistema); se lee el que está en pantalla, no localStorage
+            var theme = await JSRuntime.InvokeAsync<string>("themeManager.getTheme");
+            isDarkTheme = theme != "light";
             
             var screenWidth = await JSRuntime.InvokeAsync<int>("eval", "window.innerWidth");
             _isMobile = screenWidth < 768;
