@@ -2,15 +2,28 @@
 @inject CollectionsService Collections
 @inject NavigationManager NavManager
 @inject ToastService ToastService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>@(_series?.Name ?? "Saga")</PageTitle>
+<AppPageTitle Text="@(_series?.Name ?? TranslationService["Nav_Series"])" />
 
 <div class="library-container">
-    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/series"))"><i class="bi bi-arrow-left me-1"></i> Sagas</button>
+    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/series"))"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> @TranslationService["Nav_Series"]</button>
 
-    @if (_series == null)
+    @if (_state == LoadState.Loading)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+    }
+    else if (_state == LoadState.NotFound)
+    {
+        <EmptyState Icon="bi-collection" Title="@TranslationService["Series_NotFoundTitle"]" Message="@TranslationService["Series_NotFoundMessage"]">
+            <a href="series" class="btn btn-outline-primary btn-sm">@TranslationService["Series_BackToList"]</a>
+        </EmptyState>
+    }
+    else if (_state == LoadState.Error || _series == null)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Series_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
     }
     else
     {
@@ -18,7 +31,7 @@
             <div>
                 <h2 class="mb-1">@_series.Name</h2>
                 <div class="collection-meta">
-                    @_series.Books.Count @(_series.Books.Count == 1 ? "libro" : "libros") · @string.Join(", ", _series.Books.SelectMany(b => b.Authors).Distinct().Take(3))
+                    @TranslationService.Count(_series.Books.Count, "Count_Books") · @string.Join(", ", _series.Books.SelectMany(b => b.Authors).Distinct().Take(3))
                 </div>
             </div>
 
@@ -72,17 +85,28 @@
     private int _selectedUniverseId;
     private string _newUniverseName = "";
 
-    protected override async Task OnParametersSetAsync()
+    private LoadState _state = LoadState.Loading;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    // Antes _series == null valía tanto para "cargando" como para "error": tras un 404 el spinner no se iba nunca
+    private async Task LoadAsync()
     {
         _series = null;
         _choosingUniverse = false;
+        _state = LoadState.Loading;
         try
         {
             _series = await Collections.GetSeriesByIdAsync(Id);
+            _state = _series == null ? LoadState.NotFound : LoadState.Loaded;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _state = LoadState.NotFound;
         }
         catch
         {
-            ToastService.ShowError("No se pudo cargar la saga.");
+            _state = LoadState.Error;
         }
     }
 

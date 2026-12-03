@@ -2,31 +2,167 @@
 @using QuimeraReader.Shared.Models
 @using QuimeraReader.Shared.Components
 @inject QuimeraReader.Shared.Services.IBookService BookService
-@inject QuimeraReader.Shared.Services.IScanService ScanService
-@inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>@AuthorName - QuimeraReader</PageTitle>
+<AppPageTitle Text="@AuthorName" />
 
-<div class="mb-4 d-flex align-items-center">
-    <button class="btn btn-outline-secondary me-3" @onclick="GoBack">
-        <i class="bi bi-arrow-left"></i> @TranslationService["Action_BackToAuthors"]
-    </button>
-    <h2 class="mb-0 text-primary"><i class="bi bi-person-badge-fill me-2"></i> @AuthorName</h2>
+<div class="library-container">
+    <div class="mb-4 d-flex flex-wrap align-items-center gap-3">
+        <button class="btn btn-outline-secondary" @onclick="GoBack">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> @TranslationService["Action_BackToAuthors"]
+        </button>
+        <div>
+            <h2 class="mb-0 text-primary"><i class="bi bi-person-badge-fill me-2" aria-hidden="true"></i> @AuthorName</h2>
+            @if (_state == LoadState.Loaded)
+            {
+                <div class="text-muted small mt-1">@TranslationService.Count(_total, "Count_Books")</div>
+            }
+        </div>
+    </div>
+
+    <hr class="border-secondary mb-4" />
+
+    @switch (_state)
+    {
+        case LoadState.Loading:
+            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+            break;
+
+        case LoadState.Error:
+            <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+            </EmptyState>
+            break;
+
+        case LoadState.Loaded when _total == 0:
+            <EmptyState Icon="bi-person-x" Title="@TranslationService["Author_EmptyTitle"]" Message="@TranslationService.Format("Author_EmptyMessage", AuthorName)">
+                <a href="authors" class="btn btn-outline-primary btn-sm">@TranslationService["Action_BackToAuthors"]</a>
+            </EmptyState>
+            break;
+
+        default:
+            @* Primero las sagas (por nombre, cada una en orden de volumen) y después los libros sueltos *@
+            @foreach (var group in _seriesGroups)
+            {
+                <section class="mb-4" @key="group.Key">
+                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                        <h4 class="rz-color-primary fw-bold mb-0">
+                            @if (group.SeriesId.HasValue)
+                            {
+                                <a href="@($"series/{group.SeriesId}")" class="text-reset text-decoration-none">@group.Name</a>
+                            }
+                            else
+                            {
+                                @group.Name
+                            }
+                        </h4>
+                        <span class="text-muted small">@TranslationService.Count(group.Books.Count, "Count_Books")</span>
+                    </div>
+                    <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4">
+                        @foreach (var book in group.Books)
+                        {
+                            <div class="col" @key="book.Id"><BookCard Book="book" /></div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (_standalone.Count > 0)
+            {
+                <section class="mb-4">
+                    @if (_seriesGroups.Count > 0)
+                    {
+                        <h4 class="rz-color-primary fw-bold mb-2">@TranslationService["Author_StandaloneBooks"]</h4>
+                    }
+                    <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4">
+                        @foreach (var book in _standalone)
+                        {
+                            <div class="col" @key="book.Id"><BookCard Book="book" /></div>
+                        }
+                    </div>
+                </section>
+            }
+            break;
+    }
 </div>
-
-<hr class="border-secondary mb-4" />
-
-<BookList FilterType="author" FilterValue="@AuthorName" />
 
 @code {
     [Parameter]
     public string AuthorName { get; set; } = "";
+
+    private sealed record SeriesGroup(string Key, string Name, int? SeriesId, List<Book> Books);
+
+    // Un autor rara vez pasa de unos cientos de libros; se piden por bloques hasta este tope
+    private const int BlockSize = 200;
+    private const int MaxBooks = 2000;
+
+    private LoadState _state = LoadState.Loading;
+    private int _total;
+    private List<SeriesGroup> _seriesGroups = new();
+    private List<Book> _standalone = new();
+    private string? _loadedAuthor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedAuthor == AuthorName) return;
+        _loadedAuthor = AuthorName;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var author = AuthorName;
+        _state = LoadState.Loading;
+        try
+        {
+            var books = new List<Book>();
+            int total;
+            do
+            {
+                var result = await BookService.GetBooksAsync(1, BlockSize, null, null, null, books.Count, BlockSize,
+                    sortBy: "Title", author: author);
+                if (author != AuthorName) return; // se navegó a otro autor mientras tanto
+                var page = result.Data ?? Array.Empty<Book>();
+                var known = books.Select(b => b.Id).ToHashSet();
+                books.AddRange(page.Where(b => known.Add(b.Id)));
+                total = result.Total;
+                if (page.Length < BlockSize) break;
+            } while (books.Count < total && books.Count < MaxBooks);
+
+            _total = Math.Max(total, books.Count);
+            Group(books);
+            _state = LoadState.Loaded;
+        }
+        catch
+        {
+            if (author == AuthorName) _state = LoadState.Error;
+        }
+    }
+
+    private void Group(List<Book> books)
+    {
+        _seriesGroups = books
+            .Where(b => !string.IsNullOrWhiteSpace(b.Series))
+            .GroupBy(b => b.SeriesId?.ToString() ?? b.Series!.Trim().ToLowerInvariant())
+            .Select(g => new SeriesGroup(
+                g.Key,
+                g.First().Series!,
+                g.First().SeriesId,
+                g.OrderBy(b => b.SeriesVolume ?? double.MaxValue)
+                 .ThenBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)
+                 .ToList()))
+            .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        _standalone = books
+            .Where(b => string.IsNullOrWhiteSpace(b.Series))
+            .OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
 
     private void GoBack()
     {
         NavManager.NavigateTo("/authors");
     }
 }
-

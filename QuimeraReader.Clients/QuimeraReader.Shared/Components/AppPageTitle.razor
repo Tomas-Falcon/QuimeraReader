@@ -1,0 +1,10 @@
+@namespace QuimeraReader.Shared.Components
+@* Título de pestaña con formato único: "Sección · QuimeraReader" *@
+
+<PageTitle>@(string.IsNullOrWhiteSpace(Text) ? AppName : $"{Text} · {AppName}")</PageTitle>
+
+@code {
+    private const string AppName = "QuimeraReader";
+
+    [Parameter] public string? Text { get; set; }
+}

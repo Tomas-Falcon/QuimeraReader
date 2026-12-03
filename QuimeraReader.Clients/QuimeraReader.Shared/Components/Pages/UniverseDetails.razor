@@ -4,15 +4,28 @@
 @inject NavigationManager NavManager
 @inject ToastService ToastService
 @inject Radzen.DialogService DialogService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>@(_universe?.Name ?? "Universo")</PageTitle>
+<AppPageTitle Text="@(_universe?.Name ?? TranslationService["Nav_Universes"])" />
 
 <div class="library-container">
-    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/universes"))"><i class="bi bi-arrow-left me-1"></i> Universos</button>
+    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/universes"))"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> @TranslationService["Nav_Universes"]</button>
 
-    @if (_universe == null)
+    @if (_state == LoadState.Loading && _universe == null)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+    }
+    else if (_state == LoadState.NotFound)
+    {
+        <EmptyState Icon="bi-globe2" Title="@TranslationService["Universe_NotFoundTitle"]" Message="@TranslationService["Universe_NotFoundMessage"]">
+            <a href="universes" class="btn btn-outline-primary btn-sm">@TranslationService["Universe_BackToList"]</a>
+        </EmptyState>
+    }
+    else if (_universe == null)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Universe_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReloadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
     }
     else
     {
@@ -36,7 +49,7 @@
                     {
                         <p class="collection-meta mb-1">@_universe.Description</p>
                     }
-                    <div class="collection-meta">@_universe.Series.Count @(_universe.Series.Count == 1 ? "saga" : "sagas") · @(_universe.Series.Sum(s => s.Books.Count) + _universe.StandaloneBooks.Count) libros</div>
+                    <div class="collection-meta">@TranslationService.Count(_universe.Series.Count, "Count_Series") · @TranslationService.Count(_universe.Series.Sum(s => s.Books.Count) + _universe.StandaloneBooks.Count, "Count_Books")</div>
                 </div>
                 <div class="d-flex gap-2 align-items-start">
                     <button class="btn btn-sm btn-outline-secondary" @onclick="StartEditing"><i class="bi bi-pencil me-1"></i> Editar</button>
@@ -85,7 +98,7 @@
                     @foreach (var s in _seriesResults)
                     {
                         <div class="d-flex justify-content-between align-items-center py-1" @key="s.Id">
-                            <span class="text-truncate">@s.Name <span class="collection-meta">· @s.BookCount libros · @string.Join(", ", s.Authors)</span></span>
+                            <span class="text-truncate">@s.Name <span class="collection-meta">· @TranslationService.Count(s.BookCount, "Count_Books") ·@string.Join(", ", s.Authors)</span></span>
                             <button class="btn btn-sm btn-outline-primary" @onclick="@(() => AddSeriesAsync(s.Id))">Añadir</button>
                         </div>
                     }
@@ -124,15 +137,33 @@
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
 
+    private LoadState _state = LoadState.Loading;
+    private int _loadedId;
+
+    // Recarga tras cada cambio sin vaciar la página; si cambia el Id (otra ruta) se vuelve a "cargando"
     private async Task ReloadAsync()
     {
+        if (_loadedId != Id)
+        {
+            _universe = null;
+            _loadedId = Id;
+        }
+        _state = LoadState.Loading;
         try
         {
             _universe = await Collections.GetUniverseAsync(Id);
+            _state = _universe == null ? LoadState.NotFound : LoadState.Loaded;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _universe = null;
+            _state = LoadState.NotFound;
         }
         catch
         {
-            ToastService.ShowError("No se pudo cargar el universo.");
+            _state = LoadState.Error;
+            // Con la página ya pintada, un fallo al refrescar se avisa sin tirar lo que había
+            if (_universe != null) ToastService.ShowError(TranslationService["Universe_LoadError"]);
         }
     }
 
