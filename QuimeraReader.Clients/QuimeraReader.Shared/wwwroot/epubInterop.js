@@ -212,7 +212,7 @@ const DEFAULT_LAYOUT_PREFS = {
     lineHeight: 1.6,
     measure: "medium",
     align: "original",   // "original" | "justify" | "left"
-    hyphens: false,
+    hyphens: true,
     spread: "auto"       // "auto" (dos páginas si caben) | "none"
 };
 
@@ -343,14 +343,17 @@ function applyTypography(contents) {
         doc.head.appendChild(style);
     }
     var lh = prefs.lineHeight || 1.6;
+    // Guionado (activado por defecto): en una columna estrecha y justificada, sin guiones una palabra larga deja huecos
+    // enormes entre las demás. Se permite además partir las palabras que aun así no caben.
     var hyph = prefs.hyphens ? "auto" : "manual";
     style.textContent =
         "html, body, body p, body div, body li, body blockquote, body dd, body dt, body td { line-height: " + lh + " !important; }" +
         "body h1, body h2, body h3, body h4, body h5, body h6 { line-height: 1.3 !important; }" +
-        "body p, body li, body blockquote, body dd { -webkit-hyphens: " + hyph + " !important; hyphens: " + hyph + " !important; }";
+        "body, body p, body li, body blockquote, body dd { -webkit-hyphens: " + hyph + " !important; hyphens: " + hyph + " !important; overflow-wrap: break-word; }";
 
-    // El guionado necesita saber el idioma del texto
-    if (prefs.hyphens && doc.documentElement && !doc.documentElement.getAttribute("lang")) {
+    // El guionado necesita saber el idioma del capítulo (si el libro no lo marca se toma el de sus metadatos)
+    var root = doc.documentElement;
+    if (prefs.hyphens && root && !root.getAttribute("lang") && !root.getAttribute("xml:lang")) {
         try {
             var lang = window.epubBook && window.epubBook.packaging && window.epubBook.packaging.metadata && window.epubBook.packaging.metadata.language;
             if (lang) doc.documentElement.setAttribute("lang", lang);
@@ -459,7 +462,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
             rendition.themes.fontSize(`${initialFontSize}%`);
         } catch (e) {}
     }
-    // Tipo de letra, tipografía y tema elegidos: se aplican a cada capítulo al cargarse
+    // Tipo de letra, tipografía (interlineado, alineación y guionado) y tema elegidos: se aplican a cada capítulo al cargarse
     rendition.hooks.content.register(function (contents) {
         applyFontFamily(contents);
         applyImageFit(contents);
@@ -1090,6 +1093,7 @@ function applyImageFit(contents) {
     style.textContent = "body img { max-width: 100% !important; }";
     doc.head.appendChild(style);
 }
+
 
 // La hoja del libro suele fijar la fuente en párrafos y títulos, así que una fuente en <html> no basta:
 // se inyecta una regla con !important en cada capítulo (sin tocar el código, que debe seguir siendo monoespaciado)
