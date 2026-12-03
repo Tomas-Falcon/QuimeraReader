@@ -67,16 +67,16 @@ public partial class SettingsPanel : ComponentBase
 
     private void HandleLanguageChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private List<OptionItem> _whisperModes = new()
+    private List<OptionItem> _whisperModes => new()
     {
-        new OptionItem { Text = "Plug & Play: Ejecutar Whisper localmente en este Servidor", Value = "LocalServer" },
-        new OptionItem { Text = "API Externa: Conectar a OpenAI o red local (Ollama / LLMStudio)", Value = "ExternalApi" }
+        new OptionItem { Text = TranslationService["Settings_WhisperModeLocal"], Value = "LocalServer" },
+        new OptionItem { Text = TranslationService["Settings_WhisperModeExternal"], Value = "ExternalApi" }
     };
 
     private void OnForceOfflineChanged(bool value)
     {
         NetworkStateService.SetForceOffline(value);
-        ToastService.ShowSuccess(value ? "Modo sin conexión activado." : "Modo en línea restaurado.");
+        ToastService.ShowSuccess(value ? TranslationService["Settings_OfflineEnabled"] : TranslationService["Settings_OnlineRestored"]);
         StateHasChanged();
     }
 
@@ -130,7 +130,7 @@ public partial class SettingsPanel : ComponentBase
         {
             if (!IsMobileClient)
             {
-                ShowMessage("Error cargando ajustes: " + ex.Message, false);
+                ShowMessage(TranslationService.Format("Settings_LoadError", ex.Message), false);
             }
         }
         finally
@@ -162,17 +162,17 @@ public partial class SettingsPanel : ComponentBase
             var response = await HttpClient.PostAsJsonAsync("api/Logs", payload);
             if (response.IsSuccessStatusCode)
             {
-                ToastService.ShowSuccess("Logs enviados correctamente al servidor (/api/Logs).");
+                ToastService.ShowSuccess(TranslationService["Settings_LogsSent"]);
             }
             else
             {
-                ToastService.ShowError($"El servidor respondió con código {(int)response.StatusCode}.");
+                ToastService.ShowError(TranslationService.Format("Settings_LogsServerStatus", (int)response.StatusCode));
             }
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error al enviar reporte de diagnóstico manual.");
-            ToastService.ShowError("No se pudo conectar al servidor para enviar los logs; se enviarán en segundo plano.");
+            ToastService.ShowError(TranslationService["Settings_LogsFailed"]);
         }
         finally
         {
@@ -210,7 +210,7 @@ public partial class SettingsPanel : ComponentBase
         // Guardar sin haber leído los ajustes del servidor pisaría las rutas y claves reales con los valores por defecto
         if (!_serverSettingsLoaded)
         {
-            ShowMessage("No se pudieron leer los ajustes del servidor; no se guarda nada para no sobrescribirlos. Recarga la página.", false);
+            ShowMessage(TranslationService["Settings_ReadBeforeSaveFailed"], false);
             return;
         }
 
@@ -231,11 +231,11 @@ public partial class SettingsPanel : ComponentBase
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "WhisperMode", Value = _whisperMode });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "OpenAIEndpoint", Value = _openAiEndpoint });
             
-            ShowMessage("Ajustes guardados correctamente.", true);
+            ShowMessage(TranslationService["Settings_Saved"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al guardar: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_SaveError", ex.Message), false);
         }
         finally
         {
@@ -311,11 +311,11 @@ public partial class SettingsPanel : ComponentBase
         {
             await SettingsService.DownloadWhisperModelAsync();
             _isWhisperDownloaded = true;
-            ShowMessage("Modelo descargado y sincronización reanudada.", true);
+            ShowMessage(TranslationService["Settings_ModelDownloaded"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al descargar: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_DownloadError", ex.Message), false);
         }
         finally
         {
@@ -333,11 +333,11 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             var response = await ScanService.TriggerScanAsync(new { FolderPath = _libraryRootPath });
-            ShowMessage("El escáner se ha iniciado en segundo plano.", true);
+            ShowMessage(TranslationService["Settings_ScanStarted"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage($"Error al iniciar escaneo: {ex.Message}", false);
+            ShowMessage(TranslationService.Format("Settings_ScanStartError", ex.Message), false);
         }
         finally
         {
@@ -351,13 +351,13 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             await ScanService.CancelScanAsync();
-            ShowMessage("Escaneo cancelado.", true);
+            ShowMessage(TranslationService["Settings_ScanCancelled"], true);
             if (_scanStatus != null) _scanStatus.IsScanning = false;
             _isScanning = false;
         }
         catch (Exception ex)
         {
-            ShowMessage("Error cancelando el escaneo: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_ScanCancelError", ex.Message), false);
         }
     }
 
@@ -366,11 +366,11 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             await ScanService.RescanMetadataAsync();
-            ShowMessage("Se ha iniciado la búsqueda de metadatos en segundo plano.", true);
+            ShowMessage(TranslationService["Settings_MetadataStarted"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al buscar metadatos: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_MetadataError", ex.Message), false);
         }
     }
 
@@ -379,11 +379,11 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             await ScanService.MergeDuplicatesAsync();
-            ShowMessage("Mantenimiento de duplicados completado exitosamente.", true);
+            ShowMessage(TranslationService["Settings_DuplicatesDone"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al fusionar duplicados: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_DuplicatesError", ex.Message), false);
         }
     }
 
@@ -408,18 +408,18 @@ public partial class SettingsPanel : ComponentBase
             var report = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             if (!response.IsSuccessStatusCode)
             {
-                ShowMessage(report.TryGetProperty("error", out var error) ? error.GetString() ?? "Error al restaurar." : "Error al restaurar.", false);
+                ShowMessage(report.TryGetProperty("error", out var error) ? error.GetString() ?? TranslationService["Settings_RestoreError"] : TranslationService["Settings_RestoreError"], false);
                 return;
             }
 
             int Get(string name) => report.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetInt32() : 0;
             int Count(string name) => report.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Array ? v.GetArrayLength() : 0;
             int found = Get("matchedByHash") + Get("matchedByIsbn") + Get("matchedByTitle");
-            ShowMessage($"Copia restaurada: {found} libros encontrados, {Get("imported")} importados, {Get("annotationsAdded")} notas y {Get("audioTracksAdded")} pistas añadidas, {Count("notFound")} no encontrados.", Count("errors") == 0);
+            ShowMessage(TranslationService.Format("Settings_Restored", found, Get("imported"), Get("annotationsAdded"), Get("audioTracksAdded"), Count("notFound")), Count("errors") == 0);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al restaurar: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_RestoreException", ex.Message), false);
         }
         finally
         {
@@ -439,7 +439,7 @@ public partial class SettingsPanel : ComponentBase
         if (!start.IsSuccessStatusCode && start.StatusCode != System.Net.HttpStatusCode.Conflict)
         {
             var body = await start.Content.ReadAsStringAsync();
-            _resetStatus = $"Error: {body}";
+            _resetStatus = TranslationService.Format("Common_Error", body);
             return null;
         }
         while (true)
@@ -450,7 +450,7 @@ public partial class SettingsPanel : ComponentBase
             var phase = status.TryGetProperty("phase", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.String ? p.GetString() : label;
             var count = status.GetProperty("progress").GetInt32();
             var elapsed = status.TryGetProperty("startedAt", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String ? DateTime.UtcNow - s.GetDateTime().ToUniversalTime() : TimeSpan.Zero;
-            _resetStatus = $"{phase}...{(count > 0 ? $" {count:N0} libros" : "")} ({(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2})";
+            _resetStatus = $"{phase}...{(count > 0 ? " " + TranslationService.Count(count, "Count_Books") : "")} ({(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2})";
             StateHasChanged();
         }
     }
@@ -459,27 +459,24 @@ public partial class SettingsPanel : ComponentBase
     {
         _resetBusy = true;
         _resetPlanReady = false;
-        _resetStatus = "Revisando la biblioteca...";
+        _resetStatus = TranslationService["Settings_ResetChecking"];
         try
         {
-            var status = await RunJobAsync("api/maintenance/reset/plan", "api/maintenance/reset", s => s.GetProperty("plan"), "Revisando");
+            var status = await RunJobAsync("api/maintenance/reset/plan", "api/maintenance/reset", s => s.GetProperty("plan"), TranslationService["Settings_ResetPhaseChecking"]);
             if (status == null) return;
-            if (status.Value.TryGetProperty("error", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.String) { _resetStatus = "Error: " + err.GetString(); return; }
+            if (status.Value.TryGetProperty("error", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.String) { _resetStatus = TranslationService.Format("Common_Error", err.GetString()); return; }
 
             var r = status.Value.GetProperty("result");
             int Get(string name) => r.GetProperty(name).GetInt32();
             var blockers = r.GetProperty("blockers").EnumerateArray().Select(b => "⚠ " + b.GetString()).ToList();
             _resetStatus =
-                $"{Get("totalBooks"):N0} libros: {Get("booksWithFile"):N0} con archivo y {Get("booksWithoutFile"):N0} sin él (no volverán).\n" +
-                $"Hashes calculados: {Get("booksWithHash"):N0} (caché de metadatos).\n" +
-                $"{Get("booksWithUserData")} libros con datos tuyos se restaurarán primero; {Get("universes")} universos se recrearán.\n" +
-                $"{Get("libraryOnlyEpubs"):N0} EPUB solo están en la biblioteca (subidos o del modo mover) y se reimportarán desde ahí.\n" +
-                $"Se conservan {Get("settingsKept")} ajustes y {Get("unmatchedAudiosKept")} audios huérfanos." +
+                TranslationService.Format("Settings_ResetPlan", Get("totalBooks"), Get("booksWithFile"), Get("booksWithoutFile"), Get("booksWithHash"),
+                    Get("booksWithUserData"), Get("universes"), Get("libraryOnlyEpubs"), Get("settingsKept"), Get("unmatchedAudiosKept")) +
                 (blockers.Count > 0 ? "\n" + string.Join("\n", blockers) : "");
             _resetPlanReady = r.GetProperty("canRun").GetBoolean();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { _resetStatus = "Error: " + ex.Message; }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
         finally
         {
             _resetBusy = false;
@@ -490,26 +487,24 @@ public partial class SettingsPanel : ComponentBase
     private async Task RunResetAsync()
     {
         _resetBusy = true;
-        _resetStatus = "Empezando...";
+        _resetStatus = TranslationService["Settings_ResetStarting"];
         try
         {
-            var status = await RunJobAsync($"api/maintenance/reset/run?confirm={_resetConfirm}", "api/maintenance/reset", s => s.GetProperty("reset"), "Vaciando");
+            var status = await RunJobAsync($"api/maintenance/reset/run?confirm={_resetConfirm}", "api/maintenance/reset", s => s.GetProperty("reset"), TranslationService["Settings_ResetPhaseEmptying"]);
             if (status == null) return;
-            if (status.Value.TryGetProperty("error", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.String) { _resetStatus = "Error: " + err.GetString(); return; }
+            if (status.Value.TryGetProperty("error", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.String) { _resetStatus = TranslationService.Format("Common_Error", err.GetString()); return; }
 
             var r = status.Value.GetProperty("result");
             var restore = r.GetProperty("restore");
             int found = restore.GetProperty("matchedByHash").GetInt32() + restore.GetProperty("imported").GetInt32();
             _resetStatus =
-                $"Hecho. {r.GetProperty("booksDeleted").GetInt32():N0} libros vaciados, {r.GetProperty("metadataCached").GetInt32():N0} metadatos en caché.\n" +
-                $"{found} libros con datos tuyos restaurados; {r.GetProperty("libraryOnlyImported").GetInt32():N0} EPUB de la biblioteca reimportados.\n" +
-                $"El escáner reimporta ahora la carpeta de entrada; el estado y los universos que falten se reaplican al terminar cada pasada.\n" +
-                $"Copia de la base de datos: {r.GetProperty("databaseSnapshot").GetString()}";
+                TranslationService.Format("Settings_ResetDone", r.GetProperty("booksDeleted").GetInt32(), r.GetProperty("metadataCached").GetInt32(),
+                    found, r.GetProperty("libraryOnlyImported").GetInt32(), r.GetProperty("databaseSnapshot").GetString());
             _resetPlanReady = false;
             _resetConfirm = "";
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { _resetStatus = "Error: " + ex.Message; }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
         finally
         {
             _resetBusy = false;
@@ -523,7 +518,7 @@ public partial class SettingsPanel : ComponentBase
     private async Task RepairCoversAsync()
     {
         _coversRunning = true;
-        _coversStatus = "Reparando portadas...";
+        _coversStatus = TranslationService["Settings_RepairingCovers"];
         try
         {
             await HttpClient.PostAsync("api/maintenance/covers/run?online=true", null);
@@ -533,23 +528,23 @@ public partial class SettingsPanel : ComponentBase
                 await Task.Delay(3000, _cts.Token);
                 status = await HttpClient.GetFromJsonAsync<System.Text.Json.JsonElement>("api/maintenance/covers", _cts.Token);
                 if (!status.GetProperty("running").GetBoolean()) break;
-                _coversStatus = $"Reparando portadas... {status.GetProperty("progress").GetInt32():N0} libros revisados";
+                _coversStatus = TranslationService.Format("Settings_RepairingCoversProgress", status.GetProperty("progress").GetInt32());
                 StateHasChanged();
             }
 
             if (status.TryGetProperty("error", out var error) && error.ValueKind == System.Text.Json.JsonValueKind.String)
             {
-                _coversStatus = "Error: " + error.GetString();
+                _coversStatus = TranslationService.Format("Common_Error", error.GetString());
                 return;
             }
             var r = status.GetProperty("result");
             int Get(string name) => r.GetProperty(name).GetInt32();
-            _coversStatus = $"Hecho: {Get("fromEpub")} del EPUB, {Get("fromOnline")} de internet, {Get("notFound")} sin encontrar. {Get("alreadyOk")} ya estaban bien; {Get("skippedMissingEpub")} libros sin EPUB no se tocaron.";
+            _coversStatus = TranslationService.Format("Settings_RepairCoversDone", Get("fromEpub"), Get("fromOnline"), Get("notFound"), Get("alreadyOk"), Get("skippedMissingEpub"));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _coversStatus = "Error: " + ex.Message;
+            _coversStatus = TranslationService.Format("Common_Error", ex.Message);
         }
         finally
         {
@@ -561,7 +556,7 @@ public partial class SettingsPanel : ComponentBase
     private async Task RunDuplicatesAsync(bool apply)
     {
         _dedupRunning = true;
-        _dedupStatus = apply ? "Uniendo libros repetidos..." : "Analizando...";
+        _dedupStatus = apply ? TranslationService["Settings_DedupJoining"] : TranslationService["Settings_DedupAnalyzing"];
         try
         {
             await HttpClient.PostAsync($"api/maintenance/duplicates/run?apply={apply.ToString().ToLowerInvariant()}", null);
@@ -574,7 +569,7 @@ public partial class SettingsPanel : ComponentBase
 
             if (status.TryGetProperty("error", out var error) && error.ValueKind == System.Text.Json.JsonValueKind.String)
             {
-                _dedupStatus = "Error: " + error.GetString();
+                _dedupStatus = TranslationService.Format("Common_Error", error.GetString());
                 return;
             }
 
@@ -583,14 +578,14 @@ public partial class SettingsPanel : ComponentBase
             int same = Get("hashDuplicates"), missing = Get("missingMergedIntoCopy");
             int kept = r.GetProperty("missingKeptWithUserData").GetArrayLength();
             _dedupStatus = apply
-                ? $"Hecho: {Get("deleted")} libros unidos en su copia ({Get("transferredUserData")} con datos tuyos). Se guardó una copia de la base de datos antes."
-                : $"{same} copias del mismo EPUB y {missing} libros sin archivo con copia ({Get("transferredUserData")} con datos tuyos que se conservarán). {Get("missingOrphans")} sin archivo ni copia, {kept} sin copia pero con datos tuyos (se mantienen). Hashes calculados: {Get("booksWithHash")} de {Get("totalBooks")}.";
+                ? TranslationService.Format("Settings_DedupApplied", Get("deleted"), Get("transferredUserData"))
+                : TranslationService.Format("Settings_DedupAnalysis", same, missing, Get("transferredUserData"), Get("missingOrphans"), kept, Get("booksWithHash"), Get("totalBooks"));
             _dedupAnalyzed = !apply;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _dedupStatus = "Error: " + ex.Message;
+            _dedupStatus = TranslationService.Format("Common_Error", ex.Message);
         }
         finally
         {
@@ -616,11 +611,11 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             await SettingsService.RestartServerAsync();
-            ShowMessage("Se ha enviado la señal de reinicio.", true);
+            ShowMessage(TranslationService["Settings_RestartSent"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al reiniciar: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_RestartError", ex.Message), false);
         }
     }
 
@@ -629,11 +624,11 @@ public partial class SettingsPanel : ComponentBase
         try
         {
             await SettingsService.UpdateContainerAsync();
-            ShowMessage("Se ha enviado la señal de actualización y reinicio.", true);
+            ShowMessage(TranslationService["Settings_UpdateSent"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage("Error al actualizar: " + ex.Message, false);
+            ShowMessage(TranslationService.Format("Settings_UpdateError", ex.Message), false);
         }
     }
 }

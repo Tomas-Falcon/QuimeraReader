@@ -11,7 +11,7 @@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <h1 class="qr-page-title mb-0"><span class="bi bi-collection-fill qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Nav_Series"]</h1>
         <div class="w-100" style="max-width: 360px;">
-            <RadzenTextBox Placeholder="Buscar saga..." Value="@_search" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
+            <RadzenTextBox Placeholder="@TranslationService["Series_SearchPlaceholder"]" Value="@_search" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
         </div>
     </div>
 
@@ -23,10 +23,10 @@
     {
         <div class="text-center py-5">
             <i class="bi bi-collection fs-1 opacity-50"></i>
-            <h4 class="mt-3">@(string.IsNullOrWhiteSpace(_search) ? "Todavía no hay sagas" : "Sin resultados")</h4>
+            <h4 class="mt-3">@(string.IsNullOrWhiteSpace(_search) ? TranslationService["Series_EmptyTitle"] : TranslationService["Library_NoResultsTitle"])</h4>
             @if (string.IsNullOrWhiteSpace(_search))
             {
-                <p class="collection-meta">Las sagas se leen de los EPUB al importarlos. Los libros ya importados se están revisando en segundo plano.</p>
+                <p class="collection-meta">@TranslationService["Series_EmptyMessage"]</p>
             }
         </div>
     }
@@ -62,7 +62,7 @@
         @if (_hasMore)
         {
             <div class="text-center my-4">
-                <RadzenButton Text="Mostrar más" Click="LoadMoreAsync" IsBusy="@_loadingMore" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                <RadzenButton Text="@TranslationService["Common_ShowMore"]" Click="LoadMoreAsync" IsBusy="@_loadingMore" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
             </div>
         }
     }
@@ -92,7 +92,7 @@
         catch
         {
             if (version == _version) _series = new();
-            ToastService.ShowError("No se pudieron cargar las sagas.");
+            ToastService.ShowError(TranslationService["Series_ListLoadError"]);
         }
     }
 

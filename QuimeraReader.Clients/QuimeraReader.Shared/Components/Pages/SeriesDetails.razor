@@ -42,27 +42,27 @@
                     <button class="btn btn-sm btn-outline-primary" @onclick="@(() => NavManager.NavigateTo($"/universe/{_series.UniverseId}"))">
                         <i class="bi bi-globe2 me-1"></i> @_series.UniverseName
                     </button>
-                    <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="Quitar del universo"><i class="bi bi-x-lg"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="@TranslationService["Universe_RemoveFromUniverse"]"><i class="bi bi-x-lg"></i></button>
                 }
                 else if (!_choosingUniverse)
                 {
-                    <button class="btn btn-sm btn-outline-primary" @onclick="StartChoosingAsync"><i class="bi bi-globe2 me-1"></i> Añadir a un universo</button>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="StartChoosingAsync"><i class="bi bi-globe2 me-1"></i> @TranslationService["Series_AddToUniverse"]</button>
                 }
 
                 @if (_choosingUniverse)
                 {
                     <select class="form-select form-select-sm" style="width: auto;" @bind="_selectedUniverseId">
-                        <option value="0">Elegir universo…</option>
+                        <option value="0">@TranslationService["Series_ChooseUniverse"]</option>
                         @foreach (var u in _universes)
                         {
                             <option value="@u.Id">@u.Name</option>
                         }
                     </select>
-                    <button class="btn btn-sm btn-primary" disabled="@(_selectedUniverseId == 0)" @onclick="@(() => AssignAsync(_selectedUniverseId))">Añadir</button>
-                    <span class="collection-meta">o</span>
-                    <input class="form-control form-control-sm" style="width: 180px;" placeholder="Nuevo universo" @bind="_newUniverseName" />
-                    <button class="btn btn-sm btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(_newUniverseName)" @onclick="CreateAndAssignAsync">Crear</button>
-                    <button class="btn btn-sm btn-link" @onclick="@(() => _choosingUniverse = false)">Cancelar</button>
+                    <button class="btn btn-sm btn-primary" disabled="@(_selectedUniverseId == 0)" @onclick="@(() => AssignAsync(_selectedUniverseId))">@TranslationService["Common_Add"]</button>
+                    <span class="collection-meta">@TranslationService["Series_Or"]</span>
+                    <input class="form-control form-control-sm" style="width: 180px;" placeholder="@TranslationService["Series_NewUniversePlaceholder"]" @bind="_newUniverseName" />
+                    <button class="btn btn-sm btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(_newUniverseName)" @onclick="CreateAndAssignAsync">@TranslationService["Common_Create"]</button>
+                    <button class="btn btn-sm btn-link" @onclick="@(() => _choosingUniverse = false)">@TranslationService["Button_Cancel"]</button>
                 }
             </div>
         </div>
@@ -128,7 +128,7 @@
         }
         catch
         {
-            ToastService.ShowError("No se pudo cambiar el universo.");
+            ToastService.ShowError(TranslationService["Series_UniverseChangeError"]);
         }
     }
 
@@ -137,7 +137,7 @@
         try
         {
             await Collections.CreateUniverseAsync(_newUniverseName, new[] { Id });
-            ToastService.ShowSuccess($"Universo \"{_newUniverseName.Trim()}\" creado.");
+            ToastService.ShowSuccess(TranslationService.Format("Series_UniverseCreated", _newUniverseName.Trim()));
             _choosingUniverse = false;
             _series = await Collections.GetSeriesByIdAsync(Id);
         }
@@ -147,7 +147,7 @@
         }
         catch
         {
-            ToastService.ShowError("No se pudo crear el universo.");
+            ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }
 }

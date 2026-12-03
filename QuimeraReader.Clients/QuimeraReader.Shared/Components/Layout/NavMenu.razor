@@ -4,7 +4,7 @@
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
 
-<nav class="qr-nav" aria-label="Navegación principal">
+<nav class="qr-nav" aria-label="@TranslationService["NavMenu_MainNavigation"]">
     <div class="qr-nav-scroll">
         <RadzenPanelMenu Style="width:100%">
             <RadzenPanelMenuItem Text="@TranslationService["Nav_Library"]" Icon="library_books" Path="" />
