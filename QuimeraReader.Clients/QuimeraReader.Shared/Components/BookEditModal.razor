@@ -3,21 +3,21 @@
 
 <RadzenTabs Change="OnTabChanged">
     <Tabs>
-        <RadzenTabsItem Text="Metadatos">
+        <RadzenTabsItem Text="@TranslationService["EditBook_Metadata"]">
             <div class="mb-3">
-                <RadzenLabel Text="Título" />
+                <RadzenLabel Text="@TranslationService["Filter_Title"]" />
                 <RadzenTextBox @bind-Value="_request.Title" class="w-100" />
             </div>
             <div class="mb-3">
-                <RadzenLabel Text="Estado de lectura" />
+                <RadzenLabel Text="@TranslationService["EditBook_ReadingStatus"]" />
                 <RadzenDropDown @bind-Value="_request.ReadingStatus" Data="@_readingStatuses" TextProperty="Label" ValueProperty="Value" class="w-100" />
             </div>
             <div class="mb-3">
-                <RadzenLabel Text="Categorías" />
+                <RadzenLabel Text="@TranslationService["EditBook_Categories"]" />
                 <RadzenDropDown @bind-Value="_request.Categories" Data="@_availableCategories" TextProperty="Name" ValueProperty="Name" Multiple="true" class="w-100" />
             </div>
         </RadzenTabsItem>
-        <RadzenTabsItem Text="Portada">
+        <RadzenTabsItem Text="@TranslationService["EditBook_Cover"]">
             @* Buscador al estilo Jellyfin: filtros editables y una grilla con todas las portadas candidatas *@
             <form class="cover-search-filters" @onsubmit="SearchCoversAsync" @onsubmit:preventDefault>
                 <div class="cover-filter cover-filter-wide">
@@ -107,6 +107,6 @@
 </RadzenTabs>
 
 <div class="mt-4 d-flex justify-content-end gap-2">
-    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="() => DialogService.Close(false)" />
-    <RadzenButton Text="Guardar" ButtonStyle="ButtonStyle.Primary" Click="SaveAsync" IsBusy="@_isSaving" />
+    <RadzenButton Text="@TranslationService["Button_Cancel"]" ButtonStyle="ButtonStyle.Light" Click="() => DialogService.Close(false)" />
+    <RadzenButton Text="@TranslationService["Button_Save"]" ButtonStyle="ButtonStyle.Primary" Click="SaveAsync" IsBusy="@_isSaving" />
 </div>
