@@ -62,7 +62,7 @@
     {
         @if (_readingBooks != null && _readingBooks.Any())
         {
-            <h4 class="rz-color-primary mt-2 mb-2 fw-bold">@TranslationService["Status_Reading"]</h4>
+            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Reading"]</h4>
             <div class="netflix-row mb-4">
                 @foreach (var book in _readingBooks)
                 {
@@ -79,7 +79,7 @@
 
         @if (_nextToReadBooks != null && _nextToReadBooks.Any())
         {
-            <h4 class="rz-color-primary mt-2 mb-2 fw-bold">@TranslationService["Status_NextToRead"]</h4>
+            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_NextToRead"]</h4>
             <div class="netflix-row mb-4">
                 @foreach (var book in _nextToReadBooks)
                 {
@@ -96,7 +96,7 @@
 
         @if (_readBooks != null && _readBooks.Any())
         {
-            <h4 class="rz-color-primary mt-2 mb-2 fw-bold">@TranslationService["Status_Read"]</h4>
+            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Read"]</h4>
             <div class="netflix-row mb-4">
                 @foreach (var book in _readBooks)
                 {
@@ -113,7 +113,7 @@
 
         @if (_recommendations != null && _recommendations.Any())
         {
-            <h4 class="rz-color-primary mt-2 mb-2 fw-bold">@TranslationService["Status_Recommended"]</h4>
+            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Recommended"]</h4>
             <div class="netflix-row mb-4">
                 @foreach (var book in _recommendations)
                 {
@@ -123,7 +123,7 @@
         }
     }
 
-    <h4 class="rz-color-primary mt-2 mb-3 fw-bold">@(string.IsNullOrWhiteSpace(_searchQuery) ? TranslationService["Library_AllBooks"] : TranslationService["Library_SearchResults"])</h4>
+    <h4 class="qr-section-title mt-2 mb-3">@(string.IsNullOrWhiteSpace(_searchQuery) ? TranslationService["Library_AllBooks"] : TranslationService["Library_SearchResults"])</h4>
     
     @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
        y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@

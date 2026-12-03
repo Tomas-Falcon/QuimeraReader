@@ -37,7 +37,7 @@ else
 
         <div class="container position-relative" style="z-index: 10; padding-top: 1.5rem; padding-bottom: 3rem;">
             <div class="mb-3 mb-md-4">
-                <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" class="text-white text-decoration-none px-0" Click="@GoBack" style="font-size: 1.05rem; opacity: 0.9;" Icon="arrow_back" Text="@Translation["BookDetails_BackToLibrary"]" />
+                <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" class="qr-hero-back text-decoration-none px-0" Click="@GoBack" style="font-size: 1.05rem; opacity: 0.9;" Icon="arrow_back" Text="@Translation["BookDetails_BackToLibrary"]" />
             </div>
 
             <div class="d-flex flex-column flex-md-row gap-4 gap-md-5 align-items-center align-items-md-start">
@@ -47,7 +47,7 @@ else
                 </div>
                 
                 <!-- Metadata -->
-                <div class="info-section text-white mt-2 mt-md-0 w-100" style="flex: 1; min-width: 0;">
+                <div class="info-section mt-2 mt-md-0 w-100" style="flex: 1; min-width: 0;">
                     <div class="d-flex align-items-start justify-content-between justify-content-md-start mb-2 gap-2">
                         <h1 class="fs-2 fw-bold mb-0 me-2" style="word-break: break-word;">@_book.Title</h1>
                         <RadzenButton Icon="edit" ButtonStyle="Radzen.ButtonStyle.Light" Size="Radzen.ButtonSize.Medium" Click="@OpenEditModal" class="flex-shrink-0" />
@@ -55,7 +55,7 @@ else
                     
                     @if (_book.Authors.Any())
                     {
-                        <h4 class="text-white-50 mb-3 fs-5">
+                        <h4 class="text-muted mb-3 fs-5">
                             @for (int i = 0; i < _book.Authors.Count; i++)
                             {
                                 var author = _book.Authors[i];
@@ -82,7 +82,7 @@ else
 
                     @if (!string.IsNullOrEmpty(_book.Isbn))
                     {
-                        <div class="mb-3 text-white-50 small">
+                        <div class="mb-3 text-muted small">
                             <i class="bi bi-upc-scan me-1"></i> <strong>ISBN:</strong> @_book.Isbn
                         </div>
                     }
@@ -93,7 +93,7 @@ else
                             @foreach(var cat in _book.Categories)
                             {
                                 <a href="@($"category/{Uri.EscapeDataString(cat)}")" class="text-decoration-none">
-                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" class="rounded-pill px-3 py-2 text-white">@cat</RadzenBadge>
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" class="rounded-pill px-3 py-2">@cat</RadzenBadge>
                                 </a>
                             }
                         </div>
@@ -126,18 +126,18 @@ else
                     
                     @if (!string.IsNullOrWhiteSpace(_book.Description))
                     {
-                        <div class="description-box p-3 p-md-4 rounded mb-4" style="background-color: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);">
+                        <div class="description-box p-3 p-md-4 rounded mb-4" style="background-color: color-mix(in srgb, var(--qr-surface) 75%, transparent); border: 1px solid var(--qr-border);">
                             <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@_book.Description</p>
                         </div>
                     }
                     else
                     {
-                        <p class="text-white-50 fst-italic mb-4">@Translation["BookDetails_NoDescription"]</p>
+                        <p class="text-muted fst-italic mb-4">@Translation["BookDetails_NoDescription"]</p>
                     }
                     
                     <div class="d-flex align-items-center gap-2 mt-4" style="max-width: 400px;">
-                        <label class="text-white-50 small fw-bold mb-0" for="book-status">@Translation["BookDetails_Status"]</label>
-                        <select id="book-status" class="form-select form-select-sm w-auto bg-dark text-light border-secondary" value="@(_book.ReadingStatus ?? "Unread")" @onchange="ChangeStatusAsync">
+                        <label class="text-muted small fw-bold mb-0" for="book-status">@Translation["BookDetails_Status"]</label>
+                        <select id="book-status" class="form-select form-select-sm w-auto" value="@(_book.ReadingStatus ?? "Unread")" @onchange="ChangeStatusAsync">
                             @foreach (var status in ReadingStatuses)
                             {
                                 <option value="@status">@StatusLabel(status)</option>
@@ -149,10 +149,10 @@ else
                         @if (_book.PercentageCompleted.HasValue && _book.PercentageCompleted.Value > 0)
                         {
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="text-white-50 small fw-bold">@Translation["BookDetails_ReadingProgress"]</span>
+                                <span class="text-muted small fw-bold">@Translation["BookDetails_ReadingProgress"]</span>
                                 <span class="text-primary fw-bold">@Math.Round(_book.PercentageCompleted.Value, 1)%</span>
                             </div>
-                            <div class="progress" style="height: 6px; background-color: rgba(255,255,255,0.1);">
+                            <div class="progress" style="height: 6px; background-color: var(--qr-surface-2);">
                                 <div class="progress-bar bg-primary" role="progressbar" style="width: @Math.Round(_book.PercentageCompleted.Value)%;" aria-valuenow="@Math.Round(_book.PercentageCompleted.Value)" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         }
@@ -193,15 +193,15 @@ else
                         </RadzenButton>
                     </div>
 
-                    <div class="mt-4 pt-4" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                    <div class="mt-4 pt-4" style="border-top: 1px solid var(--qr-border);">
                         <div class="d-flex justify-content-between align-items-center mb-4 gap-3">
                             <div>
-                                <h6 class="text-white mb-0"><i class="bi bi-cloud-arrow-down me-2"></i> @Translation["BookDetails_AvailableOffline"]</h6>
-                                <small class="text-white-50">@Translation["BookDetails_AvailableOfflineDesc"]</small>
+                                <h6 class="mb-0"><i class="bi bi-cloud-arrow-down me-2"></i> @Translation["BookDetails_AvailableOffline"]</h6>
+                                <small class="text-muted">@Translation["BookDetails_AvailableOfflineDesc"]</small>
                             </div>
                             <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" />
                         </div>
-                        <h6 class="text-white-50 mb-3"><i class="bi bi-gear me-2"></i> @Translation["BookDetails_FileManagement"]</h6>
+                        <h6 class="text-muted mb-3"><i class="bi bi-gear me-2"></i> @Translation["BookDetails_FileManagement"]</h6>
                         <div class="d-flex gap-2 flex-wrap">
                             @if (_book.HasEpub)
                             {
@@ -227,7 +227,7 @@ else
         min-height: calc(100vh - 60px);
         margin: -0.5rem;
         overflow: hidden;
-        background-color: #121212;
+        background-color: var(--qr-bg);
     }
     @@media (min-width: 768px) {
         .book-details-hero { margin: -1.5rem; }
@@ -237,13 +237,14 @@ else
         top: -5%; left: -5%; right: -5%; bottom: -5%;
         background-size: cover;
         background-position: center;
-        filter: blur(40px) brightness(0.6);
+        filter: blur(40px) saturate(1.15);
+        opacity: 0.45;
         z-index: 1;
     }
     .hero-overlay {
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
-        background: linear-gradient(to bottom, rgba(18,18,18,0.2) 0%, rgba(18,18,18,0.9) 100%);
+        background: linear-gradient(to bottom, color-mix(in srgb, var(--qr-bg) 35%, transparent) 0%, color-mix(in srgb, var(--qr-bg) 92%, transparent) 70%, var(--qr-bg) 100%);
         z-index: 2;
     }
     .btn-primary:hover {

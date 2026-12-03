@@ -9,7 +9,7 @@
 
 <div class="library-container">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <h2 class="mb-0"><span class="bi bi-globe2 text-primary me-2"></span> Universos</h2>
+        <h1 class="qr-page-title mb-0"><span class="bi bi-globe2 qr-page-title-icon" aria-hidden="true"></span>Universos</h1>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             @if (_selectionMode)
             {
@@ -82,7 +82,7 @@
 
         @if (_suggestions.Count > 0)
         {
-            <h4 class="rz-color-primary fw-bold mb-2">Sugerencias</h4>
+            <h2 class="qr-section-title mb-2">Sugerencias</h2>
             <p class="collection-meta">Autores con varias sagas que todavía no están en ningún universo.</p>
             <div class="d-flex flex-column gap-2">
                 @foreach (var s in _suggestions)
