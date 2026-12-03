@@ -18,13 +18,13 @@
         <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 align-items-stretch align-items-sm-center w-100">
             @if (_selectionMode)
             {
-                <span class="text-primary fw-bold me-2">@_selectedCategoryIds.Count seleccionadas</span>
-                <RadzenButton Text="Cancelar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="Borrar Seleccionadas" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedCategoryIds.Count == 0)" />
+                <span class="text-primary fw-bold me-2">@TranslationService.Format("Categories_Selected", _selectedCategoryIds.Count)</span>
+                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
+                <RadzenButton Text="@TranslationService["Categories_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedCategoryIds.Count == 0)" />
             }
             else
             {
-                <RadzenButton Text="Seleccionar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
             }
             <div class="search-box" style="flex: 1 1 250px;">
                 <RadzenTextBox Placeholder="@TranslationService["Categories_SearchPlaceholder"]" Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
@@ -88,7 +88,7 @@
         @if (TotalFilteredCount > _displayCount)
         {
             <div class="text-center my-4">
-                <RadzenButton Text="@($"Mostrar más ({_displayCount} de {TotalFilteredCount})")" Click="@(() => _displayCount += 100)" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                <RadzenButton Text="@TranslationService.Format("Common_ShowMoreOf", _displayCount, TotalFilteredCount)" Click="@(() => _displayCount += 100)" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
             </div>
         }
     }
@@ -177,14 +177,14 @@
         if (_selectedCategoryIds.Count == 0) return;
 
         var result = await DialogService.Confirm(
-            $"¿Estás seguro de que deseas eliminar las {_selectedCategoryIds.Count} categorías seleccionadas? (Los libros no serán borrados, solo perderán la etiqueta).", 
-            "Eliminar Categorías", 
-            new ConfirmOptions() { OkButtonText = "Sí, eliminar", CancelButtonText = "Cancelar" });
+            TranslationService.Count(_selectedCategoryIds.Count, "Categories_DeleteConfirmMessage"), 
+            TranslationService["Categories_DeleteConfirmTitle"], 
+            new ConfirmOptions() { OkButtonText = TranslationService["Common_YesDelete"], CancelButtonText = TranslationService["Button_Cancel"] });
 
         if (result == true)
         {
             await BookService.DeleteCategoriesAsync(_selectedCategoryIds.ToArray());
-            ToastService.ShowSuccess("Categorías eliminadas correctamente.");
+            ToastService.ShowSuccess(TranslationService["Categories_Deleted"]);
             _selectionMode = false;
             _selectedCategoryIds.Clear();
             await LoadDataAsync();

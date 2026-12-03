@@ -388,13 +388,13 @@
         try
         {
             await BookService.BulkUpdateStatusAsync(_selectedBookIds.ToList(), status);
-            ToastService.ShowSuccess("Libros actualizados");
+            ToastService.ShowSuccess(TranslationService["Library_BooksUpdated"]);
             ToggleSelectionMode();
             await ReloadAllBooksAsync();
         }
         catch (Exception ex)
         {
-            ToastService.ShowError("Error al actualizar: " + ex.Message);
+            ToastService.ShowError(TranslationService.Format("Library_UpdateError", ex.Message));
         }
     }
 
@@ -420,9 +420,9 @@
         if (_selectedBookIds.Count == 0) return;
         
         var result = await _dialogService.Confirm(
-            $"ATENCIÓN: Vas a borrar {_selectedBookIds.Count} libros. Esta acción ELIMINARÁ PERMANENTEMENTE los archivos físicos del servidor (EPUBs, audios, portadas).", 
-            "Eliminar Libros del Servidor", 
-            new ConfirmOptions() { OkButtonText = "Sí, ELIMINAR", CancelButtonText = "Cancelar" });
+            TranslationService.Count(_selectedBookIds.Count, "Library_DeleteConfirmMessage"), 
+            TranslationService["Library_DeleteConfirmTitle"], 
+            new ConfirmOptions() { OkButtonText = TranslationService["Library_DeleteConfirmOk"], CancelButtonText = TranslationService["Button_Cancel"] });
 
         if (result == true)
         {
@@ -431,13 +431,13 @@
                 await BookService.DeleteBooksAsync(_selectedBookIds.ToArray());
                 _selectedBookIds.Clear();
                 _selectionMode = false;
-                ToastService.ShowSuccess("Libros borrados correctamente");
+                ToastService.ShowSuccess(TranslationService["Library_BooksDeleted"]);
                 await ReloadAllBooksAsync(); 
                 StateHasChanged();
             }
             catch (Exception ex)
             {
-                ToastService.ShowError($"Error al borrar libros: {ex.Message}");
+                ToastService.ShowError(TranslationService.Format("Library_DeleteError", ex.Message));
             }
         }
     }
@@ -457,7 +457,7 @@
             {
                 if (_cts.Token.IsCancellationRequested)
                 {
-                    ToastService.ShowInfo("Subida cancelada por cambio de página.");
+                    ToastService.ShowInfo(TranslationService["Library_UploadCancelled"]);
                     break;
                 }
                 
@@ -468,19 +468,19 @@
                 }
                 catch (Exception fileEx)
                 {
-                    ToastService.ShowError($"Error subiendo '{file.Name}': {fileEx.Message}");
+                    ToastService.ShowError(TranslationService.Format("Library_UploadFileError", file.Name, fileEx.Message));
                 }
             }
             
             if (successCount > 0)
             {
-                ToastService.ShowSuccess($"{successCount} libro(s) subido(s) correctamente!");
+                ToastService.ShowSuccess(TranslationService.Count(successCount, "Library_Uploaded"));
                 await ReloadAllBooksAsync();
             }
         }
         catch (Exception ex)
         {
-            ToastService.ShowError($"Error general: {ex.Message}");
+            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
         }
         finally
         {

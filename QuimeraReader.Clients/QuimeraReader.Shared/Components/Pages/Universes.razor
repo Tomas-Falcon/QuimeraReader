@@ -14,28 +14,27 @@
         <div class="d-flex flex-wrap gap-2 align-items-center">
             @if (_selectionMode)
             {
-                <span class="text-primary fw-bold me-2">@_selectedIds.Count seleccionados</span>
-                <RadzenButton Text="Cancelar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="Borrar seleccionados" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
+                <span class="text-primary fw-bold me-2">@TranslationService.Format("Bulk_Selected", _selectedIds.Count)</span>
+                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
+                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
             }
             else
             {
                 @if (_universes?.Count > 0)
                 {
-                    <RadzenButton Text="Seleccionar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
                 }
                 <div class="d-flex gap-2" style="flex: 1 1 280px; max-width: 420px;">
-                    <input class="form-control" placeholder="Nombre del nuevo universo" @bind="_newName" @bind:event="oninput" />
+                    <input class="form-control" placeholder="@TranslationService["Universes_NewNamePlaceholder"]" @bind="_newName" @bind:event="oninput" />
                     <button class="btn btn-primary text-nowrap" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="@(() => CreateAsync(_newName, null))">
-                        <i class="bi bi-plus-lg me-1"></i> Crear
+                        <i class="bi bi-plus-lg me-1"></i> @TranslationService["Common_Create"]
                     </button>
                 </div>
             }
         </div>
     </div>
     <p class="collection-meta mb-4">
-        Un universo agrupa varias sagas que comparten mundo (por ejemplo <em>Percy Jackson</em> y <em>Magnus Chase</em>) y libros sueltos de ese mundo.
-        Los EPUB no traen este dato: créalos aquí o desde la página de una saga.
+        @((MarkupString)TranslationService.Format("Universes_Intro", "<em>Percy Jackson</em>", "<em>Magnus Chase</em>"))
     </p>
 
     @if (_universes == null)
@@ -46,7 +45,7 @@
     {
         @if (_universes.Count == 0)
         {
-            <div class="text-center py-4 collection-meta">Todavía no has creado ningún universo.</div>
+            <div class="text-center py-4 collection-meta">@TranslationService["Universes_Empty"]</div>
         }
         else
         {
@@ -83,8 +82,8 @@
 
         @if (_suggestions.Count > 0)
         {
-            <h2 class="qr-section-title mb-2">Sugerencias</h2>
-            <p class="collection-meta">Autores con varias sagas que todavía no están en ningún universo.</p>
+            <h2 class="qr-section-title mb-2">@TranslationService["Universes_Suggestions"]</h2>
+            <p class="collection-meta">@TranslationService["Universes_SuggestionsDesc"]</p>
             <div class="d-flex flex-column gap-2">
                 @foreach (var s in _suggestions)
                 {
@@ -94,8 +93,8 @@
                                 <div class="fw-semibold">@s.Author</div>
                                 <div class="collection-meta">@string.Join(" · ", s.Series.Select(x => x.Name))</div>
                             </div>
-                            <button class="btn btn-sm btn-outline-primary text-nowrap" @onclick="@(() => CreateAsync($"Universo de {s.Author}", s.Series.Select(x => x.Id)))">
-                                <i class="bi bi-plus-lg me-1"></i> Crear universo con estas sagas
+                            <button class="btn btn-sm btn-outline-primary text-nowrap" @onclick="@(() => CreateAsync(TranslationService.Format("Universes_SuggestedName", s.Author), s.Series.Select(x => x.Id)))">
+                                <i class="bi bi-plus-lg me-1"></i> @TranslationService["Universes_CreateFromSuggestion"]
                             </button>
                         </div>
                     </div>
@@ -124,7 +123,7 @@
         catch
         {
             _universes ??= new();
-            ToastService.ShowError("No se pudieron cargar los universos.");
+            ToastService.ShowError(TranslationService["Universes_LoadError"]);
         }
     }
 
@@ -155,9 +154,9 @@
         if (_selectedIds.Count == 0) return;
         var names = _universes!.Where(u => _selectedIds.Contains(u.Id)).Select(u => u.Name).ToList();
         var confirmed = await DialogService.Confirm(
-            $"{string.Join(", ", names)}. Se borran solo los universos: sus sagas y libros siguen en la biblioteca, simplemente sin universo.",
-            names.Count == 1 ? "¿Borrar 1 universo?" : $"¿Borrar {names.Count} universos?",
-            new Radzen.ConfirmOptions { OkButtonText = "Borrar", CancelButtonText = "Cancelar" });
+            TranslationService.Format("Universes_DeleteConfirmMessage", string.Join(", ", names)),
+            TranslationService.Count(names.Count, "Universes_DeleteConfirmTitle"),
+            new Radzen.ConfirmOptions { OkButtonText = TranslationService["Common_DeleteShort"], CancelButtonText = TranslationService["Button_Cancel"] });
         if (confirmed != true) return;
 
         int failed = 0;
@@ -166,7 +165,7 @@
             try { await Collections.DeleteUniverseAsync(id); }
             catch { failed++; }
         }
-        if (failed > 0) ToastService.ShowError($"No se pudieron borrar {failed} universos.");
+        if (failed > 0) ToastService.ShowError(TranslationService.Count(failed, "Universes_DeleteFailed"));
         _selectionMode = false;
         _selectedIds.Clear();
         await LoadAsync();
@@ -187,7 +186,7 @@
         }
         catch
         {
-            ToastService.ShowError("No se pudo crear el universo.");
+            ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }
 }
