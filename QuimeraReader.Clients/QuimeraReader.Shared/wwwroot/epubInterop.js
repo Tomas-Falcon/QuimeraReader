@@ -1,22 +1,51 @@
-export async function initializeEpubFromStream(elementId, streamRef, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize) {
+export async function initializeEpubFromStream(elementId, streamRef, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs) {
     var arrayBuffer = await streamRef.arrayBuffer();
     var book = ePub(arrayBuffer);
-    initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize);
+    initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs);
 }
 
-export async function initializeEpub(elementId, epubUrl, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize) {
+// Descarga anticipada del EPUB: se lanza mientras se piden los datos del libro, así la descarga (el paso más lento
+// en frío) no espera a que terminen las llamadas a la API. initializeEpub la reutiliza si la URL coincide.
+export function prefetchEpub(epubUrl) {
     try {
-        var response = await fetch(epubUrl);
-        if (!response.ok) {
-            throw new Error(`Error HTTP al descargar EPUB (${response.status} ${response.statusText})`);
+        if (!epubUrl) return;
+        if (window._epubPrefetch && window._epubPrefetch.url === epubUrl) return;
+        var promise = fetch(epubUrl).then(function (response) {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.arrayBuffer();
+        });
+        promise.catch(function () {}); // sin "unhandled rejection" si nadie la llega a usar (p. ej. libro sin EPUB)
+        window._epubPrefetch = { url: epubUrl, promise: promise };
+    } catch (e) {}
+}
+
+function takePrefetchedEpub(epubUrl) {
+    var prefetch = window._epubPrefetch;
+    window._epubPrefetch = null;
+    if (prefetch && prefetch.url === epubUrl) return prefetch.promise;
+    return null;
+}
+
+export async function initializeEpub(elementId, epubUrl, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs) {
+    try {
+        var arrayBuffer = null;
+        var prefetched = takePrefetchedEpub(epubUrl);
+        if (prefetched) {
+            try { arrayBuffer = await prefetched; } catch (e) { arrayBuffer = null; }
         }
-        var arrayBuffer = await response.arrayBuffer();
+        if (!arrayBuffer) {
+            var response = await fetch(epubUrl);
+            if (!response.ok) {
+                throw new Error(`Error HTTP al descargar EPUB (${response.status} ${response.statusText})`);
+            }
+            arrayBuffer = await response.arrayBuffer();
+        }
         var book = ePub(arrayBuffer);
-        initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize);
+        initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs);
     } catch (err) {
         console.error("Error al inicializar EPUB desde URL:", err);
         var book = ePub(epubUrl);
-        initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize);
+        initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs);
     }
 }
 
@@ -150,10 +179,11 @@ function isRangeStartVisible(content, range) {
     }
 }
 
-// Colores de cada tema de lectura (texto del libro y fondo del visor)
+/// Colores de cada tema de lectura (texto del libro y fondo del visor). Deben coincidir con .reader-theme-* de app.css.
+// El oscuro no es negro puro con blanco puro: deslumbra menos en lecturas largas.
 const READER_THEMES = {
-    dark: { background: "#09090b", color: "#f8f9fa" },
-    light: { background: "#ffffff", color: "#212529" },
+    dark: { background: "#121212", color: "#d4d4d8" },
+    light: { background: "#ffffff", color: "#1f2328" },
     sepia: { background: "#fbf0d9", color: "#5f4b32" }
 };
 
@@ -164,9 +194,229 @@ function applyReaderTheme(rendition, themeName) {
     // El contenedor que rodea al iframe también, para que no asome otro color en los márgenes
     var host = window._epubElementId ? document.getElementById(window._epubElementId) : null;
     if (host) host.style.background = theme.background;
+    if (host && host.parentElement) host.parentElement.style.background = theme.background;
+    try { rendition.getContents().forEach(applyThemeExtras); } catch (e) {}
 }
 
-function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize) {
+// ---------- Maquetación: ancho de columna, dos páginas y tipografía ----------
+
+// Ancho de línea objetivo (caracteres) y margen total entre columnas (px) para cada opción de "Ancho de columna"
+const READER_MEASURES = {
+    narrow: { ch: 55, gap: 64 },
+    medium: { ch: 66, gap: 48 },
+    wide: { ch: 80, gap: 32 }
+};
+
+const DEFAULT_LAYOUT_PREFS = {
+    fontSize: 100,
+    lineHeight: 1.6,
+    measure: "medium",
+    align: "original",   // "original" | "justify" | "left"
+    hyphens: false,
+    spread: "auto"       // "auto" (dos páginas si caben) | "none"
+};
+
+function getLayoutPrefs() {
+    if (!window._epubLayoutPrefs) window._epubLayoutPrefs = Object.assign({}, DEFAULT_LAYOUT_PREFS);
+    return window._epubLayoutPrefs;
+}
+
+function mergeLayoutPrefs(prefs) {
+    var current = getLayoutPrefs();
+    if (!prefs) return current;
+    if (typeof prefs.fontSize === "number" && prefs.fontSize > 0) current.fontSize = prefs.fontSize;
+    if (typeof prefs.lineHeight === "number" && prefs.lineHeight >= 1 && prefs.lineHeight <= 2.5) current.lineHeight = prefs.lineHeight;
+    if (prefs.measure && READER_MEASURES[prefs.measure]) current.measure = prefs.measure;
+    if (prefs.align === "original" || prefs.align === "justify" || prefs.align === "left") current.align = prefs.align;
+    if (typeof prefs.hyphens === "boolean") current.hyphens = prefs.hyphens;
+    if (prefs.spread === "auto" || prefs.spread === "none") current.spread = prefs.spread;
+    return current;
+}
+
+function isFixedLayoutBook() {
+    try {
+        var book = window.epubBook;
+        return !!(book && book.packaging && book.packaging.metadata && book.packaging.metadata.layout === "pre-paginated");
+    } catch (e) { return false; }
+}
+
+// Calcula el ancho del visor para que la línea tenga ~55/66/80 caracteres (a la letra elegida) y si caben dos páginas.
+// Con epub.js en modo paginado: una página = ancho - gap; en doble página, cada una = ancho/2 - gap.
+function computeLayout() {
+    var host = window._epubElementId ? document.getElementById(window._epubElementId) : null;
+    if (!host || !host.parentElement) return null;
+    var avail = host.parentElement.clientWidth;
+    if (!avail || avail <= 0) return null; // oculto (vista de audiolibro): se recalcula al volver a mostrarse
+
+    var prefs = getLayoutPrefs();
+    if (isFixedLayoutBook()) {
+        return { width: avail, gap: undefined, spreadMode: "auto", minSpreadWidth: 800 };
+    }
+    var measure = READER_MEASURES[prefs.measure] || READER_MEASURES.medium;
+    var fontPx = 16 * ((prefs.fontSize || 100) / 100);
+    // ~0,52 em de ancho medio por carácter en texto corrido
+    var textPx = Math.round(measure.ch * fontPx * 0.52);
+    var gap = measure.gap;
+    var singleWidth = textPx + gap;
+    var spreadWidth = 2 * (textPx + gap);
+    var useSpread = prefs.spread !== "none" && avail >= spreadWidth;
+    var width = useSpread ? spreadWidth : Math.min(avail, singleWidth);
+    return {
+        width: Math.floor(width),
+        gap: gap,
+        spreadMode: prefs.spread === "none" ? "none" : "auto",
+        // epub.js pasa a dos páginas cuando el visor mide al menos esto: solo ocurre si el visor recibe el ancho doble
+        minSpreadWidth: Math.floor(spreadWidth)
+    };
+}
+
+function applyHostWidth(layout) {
+    var host = window._epubElementId ? document.getElementById(window._epubElementId) : null;
+    if (!host || !layout) return;
+    host.style.width = layout.width + "px";
+    host.style.maxWidth = "100%";
+    host.style.marginLeft = "auto";
+    host.style.marginRight = "auto";
+    host.style.flex = "1 1 auto";
+}
+
+function getCurrentStartCfi() {
+    try {
+        var r = window.epubRendition;
+        if (!r) return null;
+        var loc = r.currentLocation();
+        if (loc && loc.start && loc.start.cfi) return loc.start.cfi;
+        if (r.location && r.location.start) return r.location.start.cfi;
+    } catch (e) {}
+    return null;
+}
+
+// Recalcula la maquetación. Con force se vuelve a pintar aunque el tamaño no cambie (otro margen, dos páginas o letra)
+// y se vuelve al mismo punto del libro (cfi), no a la misma página.
+function applyLayout(force, cfi) {
+    var r = window.epubRendition;
+    var layout = computeLayout();
+    if (!r || !layout) return;
+    var anchor = cfi || getCurrentStartCfi() || undefined;
+    applyHostWidth(layout);
+    try {
+        if (typeof layout.gap === "number") {
+            r.settings.gap = layout.gap;
+            if (r.manager && r.manager.settings) r.manager.settings.gap = layout.gap;
+        }
+        r.settings.minSpreadWidth = layout.minSpreadWidth;
+        if (r._layout) {
+            r.spread(layout.spreadMode, layout.minSpreadWidth);
+        } else {
+            r.settings.spread = layout.spreadMode;
+        }
+        if (r.manager) {
+            if (force) r.manager._stageSize = undefined;
+            r.resize(undefined, undefined, anchor);
+        }
+    } catch (e) {
+        console.error("Error applying reader layout:", e);
+    }
+}
+
+// Ejecuta un cambio que recoloca el texto (interlineado, alineación...) y vuelve al mismo punto del libro
+function keepPosition(change, delay) {
+    var r = window.epubRendition;
+    var cfi = getCurrentStartCfi();
+    change();
+    if (r && cfi) {
+        setTimeout(function () {
+            try { r.display(cfi); } catch (e) {}
+        }, delay || 120);
+    }
+}
+
+// Interlineado, guionado y alineación inyectados en cada capítulo (la hoja del libro suele fijarlos con más prioridad)
+function applyTypography(contents) {
+    var doc = contents && contents.document;
+    if (!doc || !doc.head) return;
+    var prefs = getLayoutPrefs();
+    var style = doc.getElementById("qr-typography");
+    if (!style) {
+        style = doc.createElement("style");
+        style.id = "qr-typography";
+        doc.head.appendChild(style);
+    }
+    var lh = prefs.lineHeight || 1.6;
+    var hyph = prefs.hyphens ? "auto" : "manual";
+    style.textContent =
+        "html, body, body p, body div, body li, body blockquote, body dd, body dt, body td { line-height: " + lh + " !important; }" +
+        "body h1, body h2, body h3, body h4, body h5, body h6 { line-height: 1.3 !important; }" +
+        "body p, body li, body blockquote, body dd { -webkit-hyphens: " + hyph + " !important; hyphens: " + hyph + " !important; }";
+
+    // El guionado necesita saber el idioma del texto
+    if (prefs.hyphens && doc.documentElement && !doc.documentElement.getAttribute("lang")) {
+        try {
+            var lang = window.epubBook && window.epubBook.packaging && window.epubBook.packaging.metadata && window.epubBook.packaging.metadata.language;
+            if (lang) doc.documentElement.setAttribute("lang", lang);
+        } catch (e) {}
+    }
+
+    // Alineación: solo en párrafos alineados a la izquierda o justificados (los centrados, p. ej. separadores de escena,
+    // se respetan). La alineación original se mide una vez y se guarda en el propio párrafo.
+    var paragraphs = doc.querySelectorAll("body p");
+    for (var i = 0; i < paragraphs.length; i++) {
+        var el = paragraphs[i];
+        var eligible = el.getAttribute("data-qr-align");
+        if (eligible === null) {
+            var computed = "";
+            try { computed = (contents.window.getComputedStyle(el).textAlign || "").toLowerCase(); } catch (e) {}
+            eligible = (computed === "" || computed === "left" || computed === "start" || computed === "justify") ? "1" : "0";
+            el.setAttribute("data-qr-align", eligible);
+        }
+        if (eligible !== "1") continue;
+        if (prefs.align === "justify" || prefs.align === "left") el.style.setProperty("text-align", prefs.align, "important");
+        else el.style.removeProperty("text-align");
+    }
+}
+
+// Ajustes que dependen del tema dentro del libro: en oscuro las imágenes blancas se atenúan (sin invertirlas)
+function applyThemeExtras(contents) {
+    var doc = contents && contents.document;
+    if (!doc || !doc.head) return;
+    var style = doc.getElementById("qr-theme-extras");
+    if (!style) {
+        style = doc.createElement("style");
+        style.id = "qr-theme-extras";
+        doc.head.appendChild(style);
+    }
+    style.textContent = window._epubCurrentTheme === "dark"
+        ? "img, svg image, image { filter: brightness(0.82) contrast(1.05); }"
+        : "";
+}
+
+// La selección se vació (toque fuera, deslizar...): avisar para cerrar la cápsula de selección
+function watchSelection(contents) {
+    var doc = contents && contents.document;
+    if (!doc || doc._qrSelectionWatch) return;
+    doc._qrSelectionWatch = true;
+    var timer = null;
+    doc.addEventListener("selectionchange", function () {
+        if (!window._qrSelectionUiOpen) return;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            try {
+                var sel = contents.window.getSelection();
+                if (!sel || sel.isCollapsed || sel.toString().trim().length === 0) {
+                    notifySelectionCleared();
+                }
+            } catch (e) {}
+        }, 250);
+    });
+}
+
+function notifySelectionCleared() {
+    if (!window._qrSelectionUiOpen) return;
+    window._qrSelectionUiOpen = false;
+    if (window.epubDotNetRef) window.epubDotNetRef.invokeMethodAsync("OnEpubSelectionCleared").catch(e => {});
+}
+
+function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs) {
     window._epubLocationsReady = false;
     // Abrir no es leer: hasta que el usuario pase de página (o el karaoke lo haga al sonar el audio) las
     // reubicaciones son solo de posicionamiento y no deben guardarse como progreso
@@ -174,13 +424,26 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     window._epubCurrentTheme = initialTheme || "dark";
     window._epubAnnotationsList = [];
     window._lastMarkClickedTime = 0;
+    window._qrSelectionUiOpen = false;
+    window._epubElementId = elementId;
+    window.epubBook = book;
+    window.epubDotNetRef = dotNetRef;
 
-    var rendition = book.renderTo(elementId, {
+    var prefs = mergeLayoutPrefs(layoutPrefs);
+    if (initialFontSize && initialFontSize > 0) prefs.fontSize = initialFontSize;
+    var initialLayout = computeLayout();
+    applyHostWidth(initialLayout);
+
+    var renderOptions = {
         width: "100%",
         height: "100%",
-        spread: "none",
+        spread: initialLayout ? initialLayout.spreadMode : "none",
+        minSpreadWidth: initialLayout ? initialLayout.minSpreadWidth : 800,
         allowScriptedContent: false
-    });
+    };
+    if (initialLayout && typeof initialLayout.gap === "number") renderOptions.gap = initialLayout.gap;
+    var rendition = book.renderTo(elementId, renderOptions);
+    window.epubRendition = rendition;
 
     // Un único tema base: todo el texto hereda el color del body. El color y el fondo de cada tema se aplican con
     // themes.override (estilo en línea con !important que epub.js reaplica a cada capítulo nuevo). Antes había tres
@@ -190,18 +453,41 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         "p, h1, h2, h3, h4, h5, h6, span, div, li, blockquote, em, strong, i, b, td, th, a": { "color": "inherit !important" }
     });
     rendition.themes.select("qr-base");
-    window._epubElementId = elementId;
     applyReaderTheme(rendition, window._epubCurrentTheme);
     if (initialFontSize && initialFontSize > 0) {
         try {
             rendition.themes.fontSize(`${initialFontSize}%`);
         } catch (e) {}
     }
-    // Tipo de letra elegido (setFontFamily): se aplica a cada capítulo al cargarse
-    rendition.hooks.content.register(function (contents) { applyFontFamily(contents); applyImageFit(contents); });
+    // Tipo de letra, tipografía y tema elegidos: se aplican a cada capítulo al cargarse
+    rendition.hooks.content.register(function (contents) {
+        applyFontFamily(contents);
+        applyImageFit(contents);
+        applyTypography(contents);
+        applyThemeExtras(contents);
+        watchSelection(contents);
+    });
 
     var hasValidInitialCfi = !!(lastCfi && typeof lastCfi === "string" && lastCfi.trim().length > 0);
-    rendition.display(hasValidInitialCfi ? lastCfi : undefined);
+    var firstDisplay = rendition.display(hasValidInitialCfi ? lastCfi : undefined);
+    Promise.resolve(firstDisplay).then(function () {
+        // Libros de maquetación fija: sin columna limitada (se sabe al abrir el paquete)
+        if (isFixedLayoutBook()) applyLayout(true);
+        if (dotNetRef) dotNetRef.invokeMethodAsync("OnEpubDisplayed").catch(e => {});
+    }, function (err) {
+        console.error("Error al mostrar el EPUB:", err);
+        if (dotNetRef) dotNetRef.invokeMethodAsync("OnEpubLoadFailed", (err && err.message) || String(err)).catch(e => {});
+    });
+
+    // Al cambiar el tamaño de la ventana se ajusta el ancho del visor al momento; epub.js detecta el cambio de tamaño
+    // (con su propio retardo) y vuelve a pintar en el mismo punto del libro. El paso a dos páginas lo decide
+    // minSpreadWidth, que coincide con el ancho doble calculado.
+    const layoutResizeHandler = () => {
+        var layout = computeLayout();
+        if (layout) applyHostWidth(layout);
+    };
+    window.addEventListener("resize", layoutResizeHandler);
+    window._epubLayoutResizeHandler = layoutResizeHandler;
 
     book.ready.then(function () {
         if (epubLocationsCache && epubLocationsCache.length > 10) {
@@ -284,7 +570,9 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
                     chapterPages = location.start.displayed.total || 0;
                 }
             } catch (e) {}
-            dotNetRef.invokeMethodAsync("OnEpubLocationChanged", location.start.cfi, percentage, currentPage, totalPages, chapterPage, chapterPages, !!window._epubUserNavigated).catch(e => { console.error("Interop Error OnEpubLocationChanged:", e); });
+            // Índice del capítulo en el spine: el lector marca con él el capítulo actual del índice
+            var spineIndex = typeof location.start.index === "number" ? location.start.index : -1;
+            dotNetRef.invokeMethodAsync("OnEpubLocationChanged", location.start.cfi, percentage, currentPage, totalPages, chapterPage, chapterPages, !!window._epubUserNavigated, spineIndex).catch(e => { console.error("Interop Error OnEpubLocationChanged:", e); });
         }
     }
 
@@ -292,6 +580,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         book.getRange(cfiRange).then(function (range) {
             var text = range ? range.toString() : "";
             if (text && text.trim().length > 0) {
+                window._qrSelectionUiOpen = true;
                 if (dotNetRef) {
                     dotNetRef.invokeMethodAsync("OnEpubTextSelected", cfiRange, text).catch(e => {});
                 }
@@ -470,7 +759,8 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         }
     }
 
-    // Esc sale del modo inmersivo (también con el foco dentro del iframe del libro)
+    // Esc cierra primero lo que esté abierto (cápsula de selección, nota, paneles) y si no, sale del modo inmersivo
+    // (también con el foco dentro del iframe del libro). Lo decide OnEscapeKey.
     const notifyEscape = () => {
         if (dotNetRef) dotNetRef.invokeMethodAsync("OnEscapeKey").catch(e => {});
     };
@@ -492,10 +782,29 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
 
     // Si el navegador sale de pantalla completa (Esc, F11, gesto), se sale también del modo inmersivo
     const fullscreenHandler = () => {
-        if (!document.fullscreenElement && dotNetRef) dotNetRef.invokeMethodAsync("OnFullscreenExited").catch(e => {});
+        if (!getFullscreenElement() && dotNetRef) dotNetRef.invokeMethodAsync("OnFullscreenExited").catch(e => {});
     };
     document.addEventListener("fullscreenchange", fullscreenHandler);
+    document.addEventListener("webkitfullscreenchange", fullscreenHandler);
     window._epubFullscreenHandler = fullscreenHandler;
+
+    // Un clic fuera de la cápsula de selección (cabecera, pie...) la cierra. Los toques dentro del libro los cubre
+    // watchSelection (vacían la selección).
+    const outsidePointerHandler = event => {
+        if (!window._qrSelectionUiOpen) return;
+        var target = event.target;
+        if (target && target.closest && target.closest(".quick-selection-pill, .annotation-dialog")) return;
+        notifySelectionCleared();
+    };
+    document.addEventListener("pointerdown", outsidePointerHandler, true);
+    window._epubOutsidePointerHandler = outsidePointerHandler;
+
+    // Al ocultar la pestaña o cerrar la app se guarda en el momento la posición pendiente (se guarda con retardo)
+    const visibilityHandler = () => {
+        if (document.visibilityState === "hidden" && dotNetRef) dotNetRef.invokeMethodAsync("OnPageHidden").catch(e => {});
+    };
+    document.addEventListener("visibilitychange", visibilityHandler);
+    window._epubVisibilityHandler = visibilityHandler;
 
     rendition.on("markClicked", function (cfiRange, data) {
         window._lastMarkClickedTime = Date.now();
@@ -520,6 +829,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
 }
 
 export function clearTextSelection() {
+    window._qrSelectionUiOpen = false;
     try {
         if (window.epubRendition) {
             const contents = window.epubRendition.getContents();
@@ -536,28 +846,149 @@ export function clearTextSelection() {
     } catch (e) {}
 }
 
-// Pantalla completa real donde el navegador lo permite (web y escritorio). En el WebView de Android no existe:
-// ahí el modo inmersivo solo oculta los controles.
+function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+// Pantalla completa real donde el navegador lo permite (web y escritorio). En el WebView de Android y en el iPhone
+// no existe: ahí el modo inmersivo solo oculta los controles.
+// Devuelve "ok", "unsupported" o el motivo del rechazo (antes el error se tragaba sin más: p. ej. el navegador lo
+// rechaza si ya no cuenta como gesto del usuario o si la página está en un iframe sin allowfullscreen).
 export async function enterFullscreen() {
+    if (getFullscreenElement()) return "ok";
+    var el = document.documentElement;
+    var request = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!request || document.fullscreenEnabled === false) return "unsupported";
     try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-            await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-        }
-    } catch (e) {}
+        await request.call(el, { navigationUI: "hide" });
+        return "ok";
+    } catch (e) {
+        console.warn("[Reader] No se pudo activar la pantalla completa:", e);
+        return (e && (e.message || e.name)) || "error";
+    }
 }
 
 export async function exitFullscreen() {
     try {
-        if (document.fullscreenElement) await document.exitFullscreen();
+        if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch (e) {
+        console.warn("[Reader] No se pudo salir de la pantalla completa:", e);
+    }
+}
+
+// Tras mostrar u ocultar la cabecera/pie (modo inmersivo, vista de audiolibro) el visor cambia de tamaño sin que cambie
+// la ventana: se recalcula la maquetación y se vuelve al mismo punto del libro.
+export function resizeEpub() {
+    try {
+        if (window.epubRendition) applyLayout(true);
     } catch (e) {}
 }
 
-export function resizeEpub() {
+// Opciones de maquetación del panel "Aa" (interlineado, ancho de columna, alineación, guionado, dos páginas)
+export function setLayoutPrefs(prefs) {
+    var before = Object.assign({}, getLayoutPrefs());
+    var after = mergeLayoutPrefs(prefs);
+    var r = window.epubRendition;
+    if (!r) return;
+    var layoutChanged = before.measure !== after.measure || before.spread !== after.spread;
+    var typographyChanged = before.lineHeight !== after.lineHeight || before.align !== after.align || before.hyphens !== after.hyphens;
+    var cfi = getCurrentStartCfi();
     try {
-        if (window.epubRendition) {
-            window.epubRendition.resize();
+        if (typographyChanged) r.getContents().forEach(applyTypography);
+        if (layoutChanged) {
+            applyLayout(true, cfi);
+        } else if (typographyChanged && cfi) {
+            setTimeout(function () { try { r.display(cfi); } catch (e) {} }, 120);
         }
+    } catch (e) {
+        console.error("Error setting layout prefs:", e);
+    }
+}
+
+// Índice del libro aplanado (con nivel de anidación) y el capítulo del spine al que apunta cada entrada
+export async function getToc() {
+    var book = window.epubBook;
+    if (!book) return [];
+    try {
+        await book.loaded.navigation;
+        await book.loaded.spine;
+    } catch (e) {
+        return [];
+    }
+    var items = [];
+    var walk = function (list, level) {
+        (list || []).forEach(function (item) {
+            items.push({
+                label: ((item.label || "").replace(/\s+/g, " ")).trim(),
+                href: item.href || "",
+                level: level,
+                spineIndex: resolveSpineIndex(book, item.href)
+            });
+            if (item.subitems && item.subitems.length > 0) walk(item.subitems, level + 1);
+        });
+    };
+    try { walk(book.navigation && book.navigation.toc, 0); } catch (e) {}
+    return items;
+}
+
+function resolveSpineIndex(book, href) {
+    if (!href) return -1;
+    try {
+        var section = book.spine.get(href);
+        if (section) return section.index;
     } catch (e) {}
+    // El índice puede estar en otra carpeta que el OPF: se compara por nombre de archivo
+    var file = href.split("#")[0].split("/").pop();
+    var found = -1;
+    try {
+        book.spine.each(function (s) {
+            if (found < 0 && s.href && s.href.split("/").pop() === file) found = s.index;
+        });
+    } catch (e) {}
+    return found;
+}
+
+// Ir a una entrada del índice (href) o, si epub.js no la resuelve, a su capítulo
+export async function displayHref(href, spineIndex) {
+    var r = window.epubRendition;
+    if (!r) return false;
+    window._epubUserNavigated = true;
+    try {
+        await r.display(href);
+        return true;
+    } catch (e) {
+        if (typeof spineIndex === "number" && spineIndex >= 0) {
+            try { await r.display(spineIndex); return true; } catch (e2) {}
+        }
+    }
+    return false;
+}
+
+// Ir a una marca o nota (CFI de rango o de punto)
+export async function displayCfi(cfi) {
+    var r = window.epubRendition;
+    if (!r || !cfi) return false;
+    window._epubUserNavigated = true;
+    try {
+        await r.display(cfi);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// Ordena CFIs por su posición en el libro (para listar las notas en orden de lectura)
+export function sortCfis(cfis) {
+    if (!cfis || cfis.length < 2) return cfis || [];
+    try {
+        var comparer = new ePub.CFI();
+        return cfis.slice().sort(function (a, b) {
+            try { return comparer.compare(a, b); } catch (e) { return 0; }
+        });
+    } catch (e) {
+        return cfis;
+    }
 }
 
 export function getVisiblePageText() {
@@ -700,13 +1131,19 @@ export function setFontFamily(fontKey) {
     }
 }
 
+// Otro tamaño recoloca el texto (y cambia el ancho de columna, que se mide en caracteres): se vuelve al mismo punto
+// del libro, no a la misma página. Antes se perdía la posición al cambiar la letra.
 export function setFontSize(sizePercent) {
-    if (window.epubRendition) {
-        try {
-            window.epubRendition.themes.fontSize(`${sizePercent}%`);
-        } catch (e) {
-            console.error("Error setting font size:", e);
-        }
+    var r = window.epubRendition;
+    if (!r) return;
+    var cfi = getCurrentStartCfi();
+    try {
+        getLayoutPrefs().fontSize = sizePercent;
+        r.themes.fontSize(`${sizePercent}%`);
+        applyLayout(true, cfi);
+    } catch (e) {
+        console.error("Error setting font size:", e);
+        keepPosition(function () {}, 150);
     }
 }
 
@@ -747,8 +1184,23 @@ export function destroyEpub() {
         }
         if (window._epubFullscreenHandler) {
             document.removeEventListener("fullscreenchange", window._epubFullscreenHandler);
+            document.removeEventListener("webkitfullscreenchange", window._epubFullscreenHandler);
             window._epubFullscreenHandler = null;
         }
+        if (window._epubOutsidePointerHandler) {
+            document.removeEventListener("pointerdown", window._epubOutsidePointerHandler, true);
+            window._epubOutsidePointerHandler = null;
+        }
+        if (window._epubVisibilityHandler) {
+            document.removeEventListener("visibilitychange", window._epubVisibilityHandler);
+            window._epubVisibilityHandler = null;
+        }
+        if (window._epubLayoutResizeHandler) {
+            window.removeEventListener("resize", window._epubLayoutResizeHandler);
+            window._epubLayoutResizeHandler = null;
+        }
+        window._qrSelectionUiOpen = false;
+        window._epubPrefetch = null;
         if (document.fullscreenElement) {
             try { document.exitFullscreen(); } catch (e) {}
         }
