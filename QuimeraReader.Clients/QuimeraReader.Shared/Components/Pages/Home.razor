@@ -1,12 +1,13 @@
 @page "/"
 @using QuimeraReader.Shared.Components
 @namespace QuimeraReader.Shared.Components.Pages
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>QuimeraReader - Inicio</PageTitle>
+<AppPageTitle Text="@TranslationService["Nav_Library"]" />
 
 <div class="home-header mb-4 mt-2 d-none d-md-block">
-    <h1>Tu Biblioteca</h1>
-    <p class="text-muted">Explora tus libros, continúa leyendo donde lo dejaste y descubre nuevas recomendaciones.</p>
+    <h1>@TranslationService["Home_Title"]</h1>
+    <p class="text-muted">@TranslationService["Home_Subtitle"]</p>
 </div>
 
 <BookList QueryParam="@Q" />

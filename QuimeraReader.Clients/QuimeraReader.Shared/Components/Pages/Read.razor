@@ -1,8 +1,9 @@
 @page "/read/{BookId:int}"
 @using QuimeraReader.Shared.Components
 @namespace QuimeraReader.Shared.Components.Pages
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Lector - QuimeraReader</PageTitle>
+<AppPageTitle Text="@TranslationService["Page_Reader"]" />
 
 <ReaderPlayer BookId="@BookId" FromStart="@FromStart" />
 

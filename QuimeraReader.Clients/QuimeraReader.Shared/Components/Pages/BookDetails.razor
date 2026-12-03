@@ -11,7 +11,7 @@
 @inject IServiceProvider ServiceProvider
 @inject QuimeraReader.Shared.Interfaces.ITranslationService Translation
 
-<PageTitle>@Translation["BookDetails_PageTitle"]</PageTitle>
+<AppPageTitle Text="@(string.IsNullOrWhiteSpace(_book?.Title) ? Translation["BookDetails_PageTitle"] : _book!.Title)" />
 
 @if (_isLoading)
 {
@@ -135,7 +135,7 @@ else
                     @if (!string.IsNullOrWhiteSpace(_book.Description))
                     {
                         <div class="description-box p-3 p-md-4 rounded mb-4" style="background-color: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);">
-                            <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@_book.Description</p>
+                            <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@QuimeraReader.Shared.Helpers.TextHelper.DecodeEntities(_book.Description)</p>
                         </div>
                     }
                     else

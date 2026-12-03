@@ -54,21 +54,18 @@ public partial class SettingsPanel : ComponentBase
         public string Value { get; set; } = string.Empty;
     }
 
-    private List<OptionItem> _languageOptions = new()
+    // Solo idiomas con archivo de traducción (antes se ofrecían de/fr/it/pt sin traducir); misma fuente que la cabecera
+    private List<OptionItem> _languageOptions => TranslationService.GetAvailableLanguages()
+        .Select(l => new OptionItem { Text = $"{l.Name} ({l.Code.ToUpperInvariant()})", Value = l.Code })
+        .ToList();
+
+    private List<OptionItem> _ingestionModes => new()
     {
-        new OptionItem { Text = "Español (ES)", Value = "es" },
-        new OptionItem { Text = "English (EN)", Value = "en" },
-        new OptionItem { Text = "Deutsch (DE)", Value = "de" },
-        new OptionItem { Text = "Français (FR)", Value = "fr" },
-        new OptionItem { Text = "Italiano (IT)", Value = "it" },
-        new OptionItem { Text = "Português (PT)", Value = "pt" }
+        new OptionItem { Text = TranslationService["Settings_ImportModeMove"], Value = "Move" },
+        new OptionItem { Text = TranslationService["Settings_ImportModeLeaveInPlace"], Value = "LeaveInPlace" }
     };
 
-    private List<OptionItem> _ingestionModes = new()
-    {
-        new OptionItem { Text = "Mover y Organizar (Ahorra Espacio)", Value = "Move" },
-        new OptionItem { Text = "Dejar en lugar original (Para Torrents - Crea Enlaces/Symlinks)", Value = "LeaveInPlace" }
-    };
+    private void HandleLanguageChanged() => _ = InvokeAsync(StateHasChanged);
 
     private List<OptionItem> _whisperModes = new()
     {
@@ -88,12 +85,14 @@ public partial class SettingsPanel : ComponentBase
         if (value is string lang && !string.IsNullOrEmpty(lang))
         {
             await TranslationService.LoadLanguageAsync(lang);
-            StateHasChanged();
         }
     }
 
     protected override async Task OnInitializedAsync()
     {
+        // El idioma puede cambiarse también desde la cabecera mientras esta pantalla está abierta
+        TranslationService.OnLanguageChanged += HandleLanguageChanged;
+
         if (ServerConfig?.ServerUrl != null)
         {
             _clientServerUrl = ServerConfig.ServerUrl;
@@ -201,6 +200,7 @@ public partial class SettingsPanel : ComponentBase
 
     public void Dispose()
     {
+        TranslationService.OnLanguageChanged -= HandleLanguageChanged;
         _cts.Cancel();
         _cts.Dispose();
     }

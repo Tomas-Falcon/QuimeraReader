@@ -1,0 +1,32 @@
+/* Caja de búsqueda con botón (×) para limpiar */
+.booklist-search {
+    position: relative;
+}
+
+.booklist-search ::deep input {
+    padding-right: 2.25rem;
+}
+
+.booklist-search-clear {
+    position: absolute;
+    top: 50%;
+    right: 0.35rem;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted, #a1a1aa);
+    cursor: pointer;
+}
+
+.booklist-search-clear:hover,
+.booklist-search-clear:focus-visible {
+    color: var(--text-main, #fafafa);
+    background: rgba(127, 127, 127, 0.2);
+}
