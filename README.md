@@ -1,6 +1,30 @@
-# QuimeraReader
+<p align="center">
+  <img src="docs/icon-512.png" alt="QuimeraReader logo" width="140">
+</p>
 
-QuimeraReader is a comprehensive, self-hosted platform (Homelab) designed for managing massive ebook (EPUB) and audiobook libraries. It features artificial intelligence synchronization and provides a seamless read-along experience across web and mobile platforms.
+<h1 align="center">QuimeraReader</h1>
+
+<p align="center">
+  <strong>Self-hosted ebook &amp; audiobook server with synced read-along.</strong><br>
+  Web · Android · Windows · Linux · Docker
+</p>
+
+<p align="center">
+  <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest"><img src="https://img.shields.io/github/v/release/Tomas-Falcon/QuimeraReader?color=d6a447&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
+  <a href="https://github.com/Tomas-Falcon/QuimeraReader/pkgs/container/quimerareader"><img src="https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Docker image"></a>
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10"></a>
+</p>
+
+<p align="center">
+  <a href="https://tomas-falcon.github.io/QuimeraReader/"><strong>Website</strong></a> ·
+  <a href="#docker-deployment-recommended">Install</a> ·
+  <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest">Download the apps</a>
+</p>
+
+**QuimeraReader** (Quimera Reader) is a free, open-source, self-hosted server for your ebook (EPUB) and audiobook library. Run it on your home server with Docker, read in the browser or in the Android, Windows and Linux apps, and listen to the audiobook while the text highlights itself. Alignment runs locally with Whisper, so your books never leave your server.
+
+If you currently use one app for audiobooks (such as Audiobookshelf) and another for ebooks (such as Calibre-Web or Kavita), QuimeraReader keeps both in one library and links each EPUB to its audiobook.
 
 ## Architecture Overview
 
@@ -43,6 +67,9 @@ QuimeraReader.slnx
 - **Hardcover Sync:** Automatically sync your read books with your Hardcover.app library.
 - **Maintenance Engine** (Settings → Tasks/System): missing-file audit, content-hash duplicate detection and merging, cover repair, JSON/ZIP backups and restore, database snapshots, and a full library reset that keeps user data.
 - **Global Observability:** Comprehensive request logging and global exception handling built into the API middleware.
+- **Multi-user:** Admin and Reader roles, per-user progress, status and notes, temporary guest accounts.
+- **Background audio:** lock-screen and notification controls on Android, Media Session on the web.
+- **English and Spanish UI**, switchable on the sign-in screen and in Settings.
 - **Unified C# Codebase:** UI logic is written once in Razor components and shared across Web, Android, Windows and Linux.
 
 ## Project Status
@@ -76,8 +103,8 @@ Thanks to our CI/CD pipeline (GitHub Actions), images are built automatically on
 ### 1. Configure Volumes
 
 QuimeraReader requires a strict volume separation for optimal operation:
-- `/media`: The ingest directory where raw EPUBs and MP3/M4B files are dropped. Configure this in Settings as **Directorio de Origen**.
-- `/library`: The destination directory where QuimeraReader organizes processed media and extracted metadata. Configure this in Settings as **Directorio de Salida**.
+- `/media`: The ingest directory where raw EPUBs and MP3/M4B files are dropped. Configure this in Settings as the **Source Directory**.
+- `/library`: The destination directory where QuimeraReader organizes processed media and extracted metadata. Configure this in Settings as the **Output Directory**.
 - `/config`: The directory for application data, including the SQLite database (`quimerareader.db`).
 
 ### 2. Run via Docker Compose
@@ -121,7 +148,7 @@ services:
 
 | Variable | Purpose |
 | --- | --- |
-| `QUIMERA_ADMIN_USER` / `QUIMERA_ADMIN_PASSWORD` | Optional. Create the first admin at startup when the server has no users yet (password at least 10 characters). Remove them afterwards. |
+| `QUIMERA_ADMIN_USER` / `QUIMERA_ADMIN_PASSWORD` | Optional. Create the first admin at startup when the server has no users yet (password at least 8 characters). Remove them afterwards. |
 | `QUIMERA_TRUSTED_PROXIES` | Comma-separated IPs/CIDRs whose `X-Forwarded-For`/`X-Forwarded-Proto` are trusted. Default: `127.0.0.0/8,::1/128,172.16.0.0/12,10.0.0.0/8`. |
 | `QUIMERA_LOGIN_RATE_LIMIT` | Sign-in attempts per IP per minute (default 5). Accounts are also locked for 15 minutes after 5 wrong passwords. |
 | `QUIMERA_KEYS_DIR` | Where the Data Protection keys are stored (default `<config>/keys`, next to the database). Keep it in the `/config` volume. |
@@ -129,7 +156,7 @@ services:
 #### First start (creating the admin)
 
 1. Start the container and read its log: `docker logs quimerareader`. While there are no users, the server prints a one-time **setup code**.
-2. Open the web UI: it shows the *Create the administrator* screen. Enter the code, a user name and a password (at least 10 characters).
+2. Open the web UI: it shows the *Create the administrator* screen. Enter the code, a user name and a password (at least 8 characters; a strength meter helps you pick a good one).
 3. Everything that existed before (reading progress, reading status, notes) is assigned to that first admin.
 4. Create the other accounts in **Users** (menu, admins only). Each new account gets a temporary password, shown once, that must be changed on first sign-in. Accounts can have an expiry date (temporary guests), be disabled, have their sessions closed or their password reset.
 
@@ -147,13 +174,13 @@ Execute the deployment:
 docker compose up -d
 ```
 Access the unified Web interface at `http://<your-server-ip>:5000`. 
-**Note:** On the first run, navigate to the Settings page and ensure the *Directorio de Origen* (`/media`) and *Directorio de Salida* (`/library`) are correctly configured to activate the automatic background scanner.
+**Note:** On the first run, navigate to the Settings page and ensure the Source Directory (`/media`) and Output Directory (`/library`) are correctly configured to activate the automatic background scanner.
 
 ### 3. Continuous & On-Demand Updates
 
 QuimeraReader includes automated update mechanisms out of the box:
 - **Automatic Background Updates:** The included `watchtower` service monitors the image on GHCR every 5 minutes (`--interval 300`). Whenever a new release or build is pushed, Watchtower automatically pulls the new image and recreates the container seamlessly.
-- **On-Demand Updates & Restarts:** In the Web UI under **Ajustes > Sistema** (`Settings > System`), you can trigger an immediate update and restart or simply restart the server. The backend directly communicates with Watchtower via its internal HTTP API to pull and recreate the container on demand without manual terminal commands.
+- **On-Demand Updates & Restarts:** In the Web UI under **Settings > System**, you can trigger an immediate update and restart or simply restart the server. The backend directly communicates with Watchtower via its internal HTTP API to pull and recreate the container on demand without manual terminal commands.
 
 ## Local Development Setup
 
@@ -176,3 +203,7 @@ To build and run the project locally without Docker:
 4. **Run the API (Backend & Web):**
    Set `QuimeraReader.API` as the startup project. The API will automatically host the Blazor WebAssembly frontend and create the local SQLite database.
    The database path comes from `QUIMERA_DB_PATH` (default `quimerareader.db` in the working directory). To serve the web client from a local API, publish `QuimeraReader.Web` and copy its `wwwroot` into `QuimeraReader.API/wwwroot` (git-ignored). **Publish it from Linux or Docker:** a Release publish made on Windows currently produces a WebAssembly bundle that fails at startup (`Could not load type … SemaphoreSlim`).
+
+## License
+
+QuimeraReader is released under the [MIT License](LICENSE). It bundles or depends on third-party components under their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
