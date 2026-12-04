@@ -59,7 +59,7 @@
   "Library_Books": "Books",
   "Library_SearchPlaceholder": "Search books, authors...",
   "Library_ClearSearch": "Clear search",
-  "Library_Upload": "Upload EPUB",
+  "Library_Upload": "Upload books or audio",
   "Library_Uploading": "Uploading...",
   "Library_NoResultsTitle": "No results",
   "Library_NoResultsMessage": "No books match “{0}”.",
