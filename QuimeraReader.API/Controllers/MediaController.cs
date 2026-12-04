@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
@@ -17,15 +18,14 @@ public class MediaController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
     private readonly MediaPackagerService _packagerService;
-    private readonly ApiKeyAuth _apiKeyAuth;
 
-    public MediaController(AppDbContext dbContext, MediaPackagerService packagerService, ApiKeyAuth apiKeyAuth)
+    public MediaController(AppDbContext dbContext, MediaPackagerService packagerService)
     {
         _dbContext = dbContext;
         _packagerService = packagerService;
-        _apiKeyAuth = apiKeyAuth;
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/package")]
     public async Task<IActionResult> GetPackage(int id, [FromQuery] string format)
     {
@@ -57,6 +57,7 @@ public class MediaController : ControllerBase
         _dbContext.SystemSettings.Where(s => s.Key == "LibraryRootPath").Select(s => s.Value).FirstOrDefaultAsync();
 
     /// <summary>La portada que trae el propio EPUB, para ofrecerla en el editor aunque se haya reemplazado.</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("books/{id}/epub-cover")]
     public async Task<IActionResult> GetEpubCover(int id, [FromServices] CoverSearchService coverSearch)
     {
@@ -75,6 +76,7 @@ public class MediaController : ControllerBase
     /// respuesta es inmutable (un año): una portada nueva cambia la versión y por tanto la URL.
     /// Nunca abre el EPUB dentro de la petición: si la portada no está en disco se encola su reparación y se responde 404.
     /// </summary>
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/cover")]
     public async Task<IActionResult> GetCover(int id, [FromQuery] long? v, [FromQuery] int? w,
         [FromServices] CoverThumbnailService thumbnails, [FromServices] CoverRepairQueue repairQueue,
@@ -136,9 +138,8 @@ public class MediaController : ControllerBase
 
     private IActionResult CoverFile(string path, bool immutable)
     {
-        // Con API key la respuesta solo debe guardarse en la caché del navegador, no en proxies compartidos
-        var scope = _apiKeyAuth.IsEnabled ? "private" : "public";
-        Response.Headers.CacheControl = immutable ? $"{scope}, max-age=31536000, immutable" : $"{scope}, no-cache";
+        // Contenido con sesión: solo en la caché del navegador, nunca en proxies compartidos
+        Response.Headers.CacheControl = immutable ? "private, max-age=31536000, immutable" : "private, no-cache";
         return CachedPhysicalFile(path, GetMimeType(path), enableRangeProcessing: false);
     }
 
@@ -161,6 +162,7 @@ public class MediaController : ControllerBase
         return CachedPhysicalFile(path, mimeType, enableRangeProcessing: true);
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/file.epub")]
     [HttpHead("books/{id}/file.epub")]
     public async Task<IActionResult> GetEpub(int id)
@@ -176,6 +178,7 @@ public class MediaController : ControllerBase
 
     // HEAD además de GET: los reproductores consultan tamaño y tipo antes de pedir rangos. Sin [HttpHead] la petición
     // no encontraba ruta y acababa en el fallback de la SPA (devolvía el HTML de la app con 200).
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/tracks/{trackNumber}")]
     [HttpHead("books/{id}/tracks/{trackNumber}")]
     public async Task<IActionResult> GetAudioTrack(int id, int trackNumber)
@@ -193,6 +196,7 @@ public class MediaController : ControllerBase
     }
 
     // Escucha previa de una pista ya asignada por su Id (pantalla "Administrar Audios"): no toca el progreso del libro
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("audio-tracks/{trackId}")]
     [HttpHead("audio-tracks/{trackId}")]
     public async Task<IActionResult> GetAudioTrackById(int trackId)
@@ -206,6 +210,7 @@ public class MediaController : ControllerBase
         return MediaFile(resolvedPath, GetMimeType(resolvedPath));
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/audio")]
     [HttpHead("books/{id}/audio")]
     public async Task<IActionResult> GetAudio(int id)

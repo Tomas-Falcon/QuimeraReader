@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
@@ -42,6 +44,7 @@ namespace QuimeraReader.API.Controllers
             return Path.Combine(dir, "client-android.log");
         }
 
+        [Authorize(Policy = Policies.Reader)]
         [HttpPost]
         [RequestSizeLimit(1024 * 1024)]
         public IActionResult ReceiveLogs([FromBody] List<ClientLogDto> logs)
@@ -111,6 +114,7 @@ namespace QuimeraReader.API.Controllers
             return Ok(new { received = logs.Count });
         }
 
+        [Authorize(Policy = Policies.Admin)]
         [HttpGet]
         public IActionResult GetLogs([FromQuery] int limit = 250)
         {
@@ -130,6 +134,7 @@ namespace QuimeraReader.API.Controllers
             }
         }
 
+        [Authorize(Policy = Policies.Admin)]
         [HttpGet("raw")]
         public IActionResult GetRawLogFile()
         {
@@ -145,6 +150,7 @@ namespace QuimeraReader.API.Controllers
             }
         }
 
+        [Authorize(Policy = Policies.Admin)]
         [HttpDelete]
         public IActionResult ClearLogs()
         {

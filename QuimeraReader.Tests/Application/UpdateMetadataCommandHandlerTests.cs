@@ -18,14 +18,17 @@ public class UpdateMetadataCommandHandlerTests
     {
         // Arrange
         using var dbContext = TestDbContextFactory.CreateInMemoryDbContext();
-        var book = new Book { Title = "Old Title", ReadingStatus = "Unread", Isbn = "123", Description = "Test" };
+        var book = new Book { Title = "Old Title", Isbn = "123", Description = "Test" };
         dbContext.Books.Add(book);
+        await dbContext.SaveChangesAsync();
+        dbContext.UserBookStates.Add(new UserBookState { UserId = 3, BookId = book.Id, ReadingStatus = "Unread" });
         await dbContext.SaveChangesAsync();
 
         var handler = new UpdateMetadataCommandHandler(dbContext);
         var command = new UpdateMetadataCommand
         {
             BookId = book.Id,
+            UserId = 3,
             Title = "New Title",
             ReadingStatus = "Reading",
             Categories = new System.Collections.Generic.List<string>()
@@ -37,8 +40,10 @@ public class UpdateMetadataCommandHandlerTests
         // Assert
         var updatedBook = await dbContext.Books.FindAsync(book.Id);
         updatedBook!.Title.Should().Be("New Title");
-        updatedBook.ReadingStatus.Should().Be("Reading");
-        updatedBook.LastReadAt.Should().NotBeNull();
+        // El estado de lectura es del usuario que edita, no del libro
+        var state = await dbContext.UserBookStates.SingleAsync(s => s.UserId == 3 && s.BookId == book.Id);
+        state.ReadingStatus.Should().Be("Reading");
+        state.LastReadAt.Should().NotBeNull();
     }
 
     [Fact]

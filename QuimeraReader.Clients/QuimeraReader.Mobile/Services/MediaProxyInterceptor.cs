@@ -1,4 +1,4 @@
-using QuimeraReader.Shared.Services;
+﻿using QuimeraReader.Shared.Services;
 
 namespace QuimeraReader.Mobile.Services;
 
@@ -188,8 +188,8 @@ public static class MediaProxyInterceptor
     private static HttpRequestMessage BuildRequest(Uri target, string? range)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, target);
-        var apiKey = Preferences.Default.Get(MobileServerConfigService.ApiKeyKey, "");
-        if (!string.IsNullOrWhiteSpace(apiKey)) request.Headers.TryAddWithoutValidation("X-Api-Key", apiKey);
+        var token = MobileServerConfigService.CurrentToken;
+        if (!string.IsNullOrWhiteSpace(token)) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
         if (!string.IsNullOrEmpty(range)) request.Headers.TryAddWithoutValidation("Range", range);
         return request;
     }

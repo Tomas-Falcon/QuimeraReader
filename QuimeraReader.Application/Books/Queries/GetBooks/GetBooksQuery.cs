@@ -5,6 +5,8 @@ namespace QuimeraReader.Application.Books.Queries.GetBooks;
 
 public record GetBooksQuery : IRequest<PaginatedListDto<BookDto>>
 {
+    /// <summary>Usuario que consulta: el estado de lectura, el progreso y "sin conexión" son los suyos.</summary>
+    public int UserId { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 50;
     public int? Skip { get; init; }

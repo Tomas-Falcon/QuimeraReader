@@ -8,6 +8,7 @@ namespace QuimeraReader.Shared.Components.Pages;
 public partial class UnmatchedAudios : QuimeraReader.Shared.Components.LocalizedComponentBase
 {
     [Inject] public NavigationManager Navigation { get; set; } = default!;
+    [Inject] public QuimeraReader.Shared.Services.AuthStateService Auth { get; set; } = default!;
 
     private bool _isLoading = false;
     private bool _isAutoMatching = false;
@@ -55,6 +56,8 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
 
     protected override async Task OnInitializedAsync()
     {
+        // Página de administración: a un lector no se le carga nada (el servidor respondería 403)
+        if (!Auth.IsAdmin) return;
         _filterOptions = new List<FilterOption>
         {
             new FilterOption { Text = TranslationService["AudioManagement_FilterAll"], Value = FilterAll },

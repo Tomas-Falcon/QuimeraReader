@@ -1,0 +1,26 @@
+@namespace QuimeraReader.Shared.Components
+@inherits LocalizedComponentBase
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject QuimeraReader.Shared.Services.AuthStateService Auth
+
+@* Envuelve las páginas de administración: un lector ve un aviso en vez de botones que el servidor rechazaría *@
+@if (Auth.IsAdmin)
+{
+    @ChildContent
+}
+else if (Auth.Status != QuimeraReader.Shared.Services.AuthStatus.Unknown)
+{
+    <EmptyState Icon="bi-shield-lock" Title="@TranslationService["Auth_AdminOnlyTitle"]" Message="@TranslationService["Auth_AdminOnlyDesc"]">
+        <a href="" class="btn btn-primary mt-2">@TranslationService["Nav_Library"]</a>
+    </EmptyState>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized() => Auth.Changed += HandleAuthChanged;
+
+    private void HandleAuthChanged() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing) => Auth.Changed -= HandleAuthChanged;
+}

@@ -1,0 +1,93 @@
+@page "/account"
+@namespace QuimeraReader.Shared.Components.Pages
+@using QuimeraReader.Shared.Services
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject AuthStateService Auth
+@inject ToastService ToastService
+
+<AppPageTitle Text="@TranslationService["Nav_Account"]" />
+
+<div class="m-2 m-md-4" style="max-width: 640px;">
+    <h1 class="h3 fw-bold mb-4">@TranslationService["Account_Title"]</h1>
+
+    @if (Auth.User is { } user)
+    {
+        <RadzenCard class="mb-4">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">@TranslationService["Auth_UserName"]</dt>
+                <dd class="col-sm-8">@user.UserName</dd>
+                <dt class="col-sm-4">@TranslationService["Users_Role"]</dt>
+                <dd class="col-sm-8">@RoleText(user.Role)</dd>
+                @if (user.ExpiresAt is { } expires)
+                {
+                    <dt class="col-sm-4">@TranslationService["Users_ExpiresAt"]</dt>
+                    <dd class="col-sm-8">@expires.ToLocalTime().ToString("g")</dd>
+                }
+            </dl>
+        </RadzenCard>
+
+        <RadzenCard class="mb-4">
+            <h2 class="h5 fw-bold mb-3">@TranslationService["Auth_ChangePassword"]</h2>
+            <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+                <label class="form-label small fw-bold" for="qr-acc-current">@TranslationService["Auth_CurrentPassword"]</label>
+                <input id="qr-acc-current" type="password" class="form-control mb-3" @bind="_current" autocomplete="current-password" disabled="@_busy" />
+                <label class="form-label small fw-bold" for="qr-acc-new">@TranslationService["Auth_NewPassword"]</label>
+                <input id="qr-acc-new" type="password" class="form-control mb-1" @bind="_new" autocomplete="new-password" disabled="@_busy" />
+                <div class="form-text mb-3">@TranslationService["Auth_PasswordHint"]</div>
+                <label class="form-label small fw-bold" for="qr-acc-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
+                <input id="qr-acc-confirm" type="password" class="form-control mb-3" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
+                <button type="submit" class="btn btn-primary" disabled="@_busy">@TranslationService["Auth_ChangePassword"]</button>
+            </form>
+        </RadzenCard>
+
+        <RadzenCard>
+            <h2 class="h5 fw-bold mb-2">@TranslationService["Account_Sessions"]</h2>
+            <p class="small text-muted">@TranslationService["Account_SessionsDesc"]</p>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => Auth.LogoutAsync()" disabled="@_busy">@TranslationService["Nav_Logout"]</button>
+                <button type="button" class="btn btn-outline-danger" @onclick="() => Auth.LogoutAsync(everywhere: true)" disabled="@_busy">@TranslationService["Account_LogoutEverywhere"]</button>
+            </div>
+        </RadzenCard>
+    }
+    else
+    {
+        <EmptyState Icon="bi-wifi-off" Title="@TranslationService["Account_Unavailable"]" />
+    }
+</div>
+
+@code {
+    private bool _busy;
+    private string _current = string.Empty;
+    private string _new = string.Empty;
+    private string _confirm = string.Empty;
+
+    private string RoleText(string role) => TranslationService[role == "Admin" ? "Users_RoleAdmin" : "Users_RoleReader"];
+
+    protected override void OnInitialized() => Auth.Changed += HandleAuthChanged;
+
+    private void HandleAuthChanged() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing) => Auth.Changed -= HandleAuthChanged;
+
+    private async Task ChangePasswordAsync()
+    {
+        if (_busy) return;
+        if (_new != _confirm) { ToastService.ShowError(TranslationService["Auth_PasswordsDontMatch"]); return; }
+        _busy = true;
+        try
+        {
+            var result = await Auth.ChangePasswordAsync(_current, _new);
+            if (!result.Success)
+            {
+                ToastService.ShowError(!string.IsNullOrWhiteSpace(result.ServerMessage) ? result.ServerMessage! : TranslationService[result.ErrorKey ?? "Auth_Error"]);
+                return;
+            }
+            _current = _new = _confirm = string.Empty;
+            ToastService.ShowSuccess(TranslationService["Auth_PasswordChanged"]);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

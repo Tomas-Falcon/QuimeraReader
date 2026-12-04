@@ -51,8 +51,10 @@ public static class BookDeduplicator
         public bool Present { get; set; }
         public bool HasNotes { get; set; }
         public bool HasAudio { get; set; }
+        /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión) en este libro.</summary>
+        public bool HasUserState { get; set; }
 
-        public bool HasUserData => IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
+        public bool HasUserData => HasUserState || IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
                                    || (PercentageCompleted ?? 0) > 0 || (CurrentAudioPosition ?? 0) > 0
                                    || (!string.IsNullOrEmpty(ReadingStatus) && ReadingStatus != "Unread");
 
@@ -77,12 +79,14 @@ public static class BookDeduplicator
             .GroupBy(x => x.BookId).ToDictionary(g => g.Key, g => g.Min(x => x.Name) ?? "");
         var withNotes = (await db.BookAnnotations.AsNoTracking().Select(a => a.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withAudio = (await db.BookAudioTracks.AsNoTracking().Select(t => t.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var withState = (await db.UserBookStates.AsNoTracking().Select(s => s.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
 
         foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
             row.Author = authors.GetValueOrDefault(row.Id) ?? "";
             row.HasNotes = withNotes.Contains(row.Id);
+            row.HasUserState = withState.Contains(row.Id);
             row.HasAudio = withAudio.Contains(row.Id);
             row.Present = LibraryPathResolver.Resolve(row.EpubFilePath, libraryRoot) != null;
         }
@@ -195,6 +199,7 @@ public static class BookDeduplicator
             if (string.IsNullOrEmpty(keeper.CoverImagePath)) keeper.CoverImagePath = dup.CoverImagePath;
 
             foreach (var note in dup.Annotations.ToList()) note.BookId = keeper.Id;
+            await MergeUserStatesAsync(db, dup.Id, keeper.Id, cancellationToken);
 
             if (dup.AudioTracks.Count > 0)
             {
@@ -215,5 +220,46 @@ public static class BookDeduplicator
         // Las notas y pistas ya movidas no deben borrarse en cascada con el duplicado
         await db.SaveChangesAsync(cancellationToken);
         db.Books.RemoveRange(dups);
+    }
+
+    /// <summary>
+    /// Pasa el estado de cada usuario del duplicado al libro que se queda. Si el usuario ya tenía estado en ese libro,
+    /// se combinan con la misma regla que la sincronización: el progreso más reciente gana.
+    /// </summary>
+    private static async Task MergeUserStatesAsync(AppDbContext db, int dupId, int keeperId, CancellationToken cancellationToken)
+    {
+        var dupStates = await db.UserBookStates.Where(s => s.BookId == dupId).ToListAsync(cancellationToken);
+        foreach (var dupState in dupStates)
+        {
+            var target = db.UserBookStates.Local.FirstOrDefault(s => s.UserId == dupState.UserId && s.BookId == keeperId)
+                         ?? await db.UserBookStates.FirstOrDefaultAsync(s => s.UserId == dupState.UserId && s.BookId == keeperId, cancellationToken);
+            if (target == null)
+            {
+                target = new UserBookState { UserId = dupState.UserId, BookId = keeperId };
+                db.UserBookStates.Add(target);
+            }
+
+            if (dupState.LastReadAt != null && (target.LastReadAt == null || dupState.LastReadAt > target.LastReadAt))
+            {
+                target.LastReadAt = dupState.LastReadAt;
+                target.CurrentEpubCfi = dupState.CurrentEpubCfi ?? target.CurrentEpubCfi;
+                target.PercentageCompleted = dupState.PercentageCompleted ?? target.PercentageCompleted;
+                target.CurrentAudioPosition = dupState.CurrentAudioPosition ?? target.CurrentAudioPosition;
+                target.CurrentAudioTrackNumber = dupState.CurrentAudioTrackNumber ?? target.CurrentAudioTrackNumber;
+            }
+            else if (target.LastReadAt == null && target.CurrentEpubCfi == null)
+            {
+                target.CurrentEpubCfi = dupState.CurrentEpubCfi;
+                target.PercentageCompleted ??= dupState.PercentageCompleted;
+                target.CurrentAudioPosition ??= dupState.CurrentAudioPosition;
+                target.CurrentAudioTrackNumber ??= dupState.CurrentAudioTrackNumber;
+            }
+            if ((string.IsNullOrEmpty(target.ReadingStatus) || target.ReadingStatus == "Unread") && !string.IsNullOrEmpty(dupState.ReadingStatus))
+                target.ReadingStatus = dupState.ReadingStatus;
+            target.IsAvailableOffline |= dupState.IsAvailableOffline;
+            target.IsReadInHardcover |= dupState.IsReadInHardcover;
+
+            db.UserBookStates.Remove(dupState);
+        }
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Radzen;
 #if ANDROID
 using Android.Webkit;
@@ -65,17 +65,21 @@ public static class MauiProgram
             var config = sp.GetRequiredService<QuimeraReader.Shared.Services.IServerConfigService>();
             var defaultUrl = DeviceInfo.Platform == DevicePlatform.Android ? "http://10.0.2.2:5000/" : "http://localhost:5000/";
             var url = config.ServerUrl ?? defaultUrl;
+            // La sesión va como Bearer (token en SecureStorage); el handler la lee en cada petición
 #if ANDROID
             // Servidor apagado o inalcanzable (Tailscale caído): fallar en segundos al conectar en vez de esperar los 25 s
             // del timeout total, para que la biblioteca pase pronto a las descargas offline o al error con "Reintentar"
-            var handler = new Xamarin.Android.Net.AndroidMessageHandler { ConnectTimeout = TimeSpan.FromSeconds(8) };
-            var client = new HttpClient(handler) { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(25) };
+            HttpMessageHandler inner = new Xamarin.Android.Net.AndroidMessageHandler { ConnectTimeout = TimeSpan.FromSeconds(8) };
 #else
-            var client = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(25) };
+            HttpMessageHandler inner = new HttpClientHandler();
 #endif
-            if (!string.IsNullOrEmpty(config.ApiKey)) client.DefaultRequestHeaders.Add("X-Api-Key", config.ApiKey);
-            return client;
+            return new HttpClient(new QuimeraReader.Shared.Services.AuthHeaderHandler(() => config.AuthToken, inner))
+            {
+                BaseAddress = new Uri(url),
+                Timeout = TimeSpan.FromSeconds(25)
+            };
         });
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.AuthStateService>();
 
         builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, QuimeraReader.Shared.Services.SettingsService>();

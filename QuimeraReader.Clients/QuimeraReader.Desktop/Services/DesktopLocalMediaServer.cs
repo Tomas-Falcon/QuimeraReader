@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -22,6 +24,8 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
     private readonly string _directory;
     private readonly string _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     private readonly object _startLock = new();
+    // Reenvío al servidor: sin límite de tiempo global (un audio largo se sirve en streaming)
+    private static readonly HttpClient RemoteClient = new() { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
     private HttpListener? _listener;
     private string? _baseUrl;
 
@@ -40,6 +44,19 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
 
         var baseUrl = EnsureStarted();
         return baseUrl == null ? null : baseUrl + Uri.EscapeDataString(Path.GetFileName(localFilePath));
+    }
+
+    /// <summary>
+    /// El WebView no puede mandar la cabecera Authorization en &lt;img&gt;/&lt;audio&gt;: estas URLs de loopback reenvían
+    /// la petición al servidor con el token de sesión, sin que el token aparezca nunca en una URL.
+    /// Solo se reenvía bajo api/media/.
+    /// </summary>
+    public string? GetRemoteUrl(string serverRelativePath)
+    {
+        var relative = serverRelativePath.TrimStart('/');
+        if (!relative.StartsWith("api/media/", StringComparison.OrdinalIgnoreCase)) return null;
+        var baseUrl = EnsureStarted();
+        return baseUrl == null ? null : baseUrl + "r/" + relative;
     }
 
     private string? EnsureStarted()
@@ -99,6 +116,11 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
         {
             response.AddHeader("Access-Control-Allow-Origin", "*");
             var segments = context.Request.Url?.AbsolutePath.Trim('/').Split('/') ?? Array.Empty<string>();
+            if (segments.Length > 2 && segments[0] == _token && segments[1] == "r")
+            {
+                await ForwardAsync(context, string.Join('/', segments, 2, segments.Length - 2) + context.Request.Url!.Query);
+                return;
+            }
             var path = segments.Length == 2 && segments[0] == _token ? LocalMediaFile.ResolveFile(_directory, segments[1]) : null;
             if (path == null)
             {
@@ -152,6 +174,38 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
         {
             try { response.Close(); } catch { }
         }
+    }
+
+    private static async Task ForwardAsync(HttpListenerContext context, string relative)
+    {
+        var response = context.Response;
+        var serverUrl = DesktopServerConfigService.CurrentServerUrl;
+        if (serverUrl == null || !relative.StartsWith("api/media/", StringComparison.OrdinalIgnoreCase))
+        {
+            response.StatusCode = 404;
+            return;
+        }
+
+        using var request = new HttpRequestMessage(context.Request.HttpMethod == "HEAD" ? HttpMethod.Head : HttpMethod.Get, new Uri(new Uri(serverUrl), relative));
+        var token = DesktopServerConfigService.CurrentToken;
+        if (!string.IsNullOrEmpty(token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var range = context.Request.Headers["Range"];
+        if (!string.IsNullOrEmpty(range)) request.Headers.TryAddWithoutValidation("Range", range);
+
+        using var upstream = await RemoteClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.StatusCode = (int)upstream.StatusCode;
+        foreach (var header in new[] { "Accept-Ranges", "Cache-Control", "ETag", "Last-Modified" })
+        {
+            if (upstream.Headers.TryGetValues(header, out var values)) response.AddHeader(header, string.Join(",", values));
+        }
+        if (upstream.Content.Headers.ContentType is { } contentType) response.ContentType = contentType.ToString();
+        if (upstream.Content.Headers.ContentRange is { } contentRange) response.AddHeader("Content-Range", contentRange.ToString());
+        if (upstream.Content.Headers.ContentLength is { } contentLength) response.ContentLength64 = contentLength;
+        if (upstream.Content.Headers.LastModified is { } lastModified) response.AddHeader("Last-Modified", lastModified.ToString("R"));
+        if (context.Request.HttpMethod == "HEAD") return;
+
+        await using var body = await upstream.Content.ReadAsStreamAsync();
+        await body.CopyToAsync(response.OutputStream);
     }
 
     public void Dispose()

@@ -13,7 +13,9 @@ using QuimeraReader.API.Middleware;
 using QuimeraReader.API.Security;
 using Microsoft.AspNetCore.RateLimiting;
 
-var builder = WebApplication.CreateBuilder(args);
+// "admin reset-password <usuario>": modo consola (no arranca el servidor). Sus argumentos no son configuración.
+var cliMode = AdminCli.IsCliInvocation(args);
+var builder = WebApplication.CreateBuilder(cliMode ? Array.Empty<string>() : args);
 
 // Configurar logging: JSON para producción (Docker), texto simple para desarrollo
 if (builder.Environment.IsProduction())
@@ -24,7 +26,7 @@ if (builder.Environment.IsProduction())
     });
 }
 
-var dbPath = Environment.GetEnvironmentVariable("QUIMERA_DB_PATH") ?? "quimerareader.db";
+var dbPath = builder.Configuration["QUIMERA_DB_PATH"] ?? "quimerareader.db";
 // Nota: sin Cache=Shared (en modo WAL provoca bloqueos SQLITE_LOCKED entre lectores y escritores)
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite($"Data Source={dbPath};Default Timeout=30;"));
@@ -68,7 +70,7 @@ builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<CoverRepairService>();
 builder.Services.AddScoped<CoverSearchService>();
 // Miniaturas de portada en disco: junto a la base de datos (en Docker, /config/cache/covers, ya persistido) salvo QUIMERA_CACHE_DIR
-var cacheRoot = Environment.GetEnvironmentVariable("QUIMERA_CACHE_DIR")
+var cacheRoot = builder.Configuration["QUIMERA_CACHE_DIR"]
     ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? AppContext.BaseDirectory, "cache");
 builder.Services.AddSingleton(sp => new CoverThumbnailService(Path.Combine(cacheRoot, "covers"), sp.GetRequiredService<ILogger<CoverThumbnailService>>()));
 builder.Services.AddSingleton<CoverRepairQueue>();
@@ -103,20 +105,14 @@ builder.Services.AddControllers()
 // /api/health comprueba de verdad la base de datos (antes siempre respondía "Healthy")
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 
-// Autenticación por API key (QUIMERA_API_KEY). Sin clave definida la API queda abierta, como en versiones anteriores.
-var apiKeyAuth = new ApiKeyAuth(builder.Configuration["QUIMERA_API_KEY"]);
-builder.Services.AddSingleton(apiKeyAuth);
-
-// Limitar intentos de login para evitar fuerza bruta sobre la API key
-builder.Services.AddRateLimiter(options =>
+// Usuarios y sesiones (sustituye a la antigua QUIMERA_API_KEY): toda la API exige sesión salvo health, auth y estáticos.
+// Incluye el rate limit de login por IP, forwarded headers de proxies de confianza y Data Protection persistida.
+var configDir = Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? AppContext.BaseDirectory;
+builder.Services.AddQuimeraAuth(builder.Configuration, configDir);
+if (!string.IsNullOrWhiteSpace(builder.Configuration["QUIMERA_API_KEY"]))
 {
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("login", o =>
-    {
-        o.PermitLimit = 10;
-        o.Window = TimeSpan.FromMinutes(1);
-    });
-});
+    Console.WriteLine("[Startup] QUIMERA_API_KEY ya no se usa: el acceso es con usuario y contraseña. Puedes quitarla del compose.");
+}
 
 // CORS: la web se sirve desde el mismo origen y no lo necesita. Solo se permiten los orígenes de los WebView
 // de MAUI/Photino (fetch del EPUB desde epub.js) y los que se añadan en QUIMERA_CORS_ORIGINS (separados por comas).
@@ -138,18 +134,15 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Primero: esquema e IP reales detrás del proxy (cookies Secure, rate limit por IP)
+app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseCors("Clients");
 
 // Middleware de logging y manejo de errores
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseRateLimiter();
-app.UseMiddleware<ApiKeyAuthMiddleware>();
-
-if (!apiKeyAuth.IsEnabled)
-{
-    app.Logger.LogWarning("QUIMERA_API_KEY no está definida: la API es accesible sin autenticación para cualquiera que alcance este puerto.");
-}
 
 // Asegurar que la BD se migra correctamente en cada arranque y habilitar WAL para concurrencia lectora/escritora
 using (var scope = app.Services.CreateScope())
@@ -182,6 +175,16 @@ using (var scope = app.Services.CreateScope())
     }
     try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch { }
 }
+
+if (cliMode)
+{
+    Environment.ExitCode = await AdminCli.RunAsync(app.Services, args);
+    return;
+}
+
+// Roles, primer administrador (código de un solo uso en el log o QUIMERA_ADMIN_USER) y reparto de los datos anteriores
+await app.Services.GetRequiredService<UserBootstrapper>().InitializeAsync(app.Services, app.Configuration);
+
 // Índices de búsqueda (FTS5): se crean/reconstruyen en segundo plano para no retrasar el arranque
 // (la primera vez indexa toda la biblioteca; después solo si están descuadrados con Books/Authors)
 _ = Task.Run(async () =>
@@ -215,15 +218,21 @@ var staticFileOptions = new StaticFileOptions
 };
 app.UseStaticFiles(staticFileOptions); // Servir wwwroot (Blazor WebAssembly)
 
+app.UseAuthentication();
+app.UseMiddleware<CsrfProtectionMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/api/health");
+app.MapHealthChecks("/api/health").AllowAnonymous();
 
 // SPA Fallback para enrutamiento Blazor: mismas cabeceras que index.html, o el navegador
-// reutiliza heurísticamente un shell viejo tras un redeploy al entrar por una ruta profunda
-app.MapFallbackToFile("index.html", staticFileOptions);
+// reutiliza heurísticamente un shell viejo tras un redeploy al entrar por una ruta profunda.
+// Público: la propia app muestra el login.
+app.MapFallbackToFile("index.html", staticFileOptions).AllowAnonymous();
 
 app.Run();
+
+/// <summary>Punto de entrada visible para WebApplicationFactory en los tests de integración.</summary>
+public partial class Program { }
 
 // Política de caché de la app web: los archivos con huella en _framework no cambian nunca;
 // todo lo demás (shell, _content/*, css/js sin huella) se revalida siempre con ETag (304 barato).

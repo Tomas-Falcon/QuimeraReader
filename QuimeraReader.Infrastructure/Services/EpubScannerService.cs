@@ -498,7 +498,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         // --- MANEJO DE COLA DE SINCRONIZACIÓN (Just-In-Time) ---
         if (hasAudio)
         {
-            if (book.LastReadAt != null)
+            if (book.Id != 0 && await _dbContext.UserBookStates.AnyAsync(s => s.BookId == book.Id && s.LastReadAt != null))
             {
                 // El libro ya estaba activo, encolar automáticamente
                 book.ProcessingStatus = "PENDING_SYNC";

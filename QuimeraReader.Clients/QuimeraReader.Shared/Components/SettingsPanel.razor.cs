@@ -23,7 +23,7 @@ public partial class SettingsPanel : ComponentBase
     private bool _isSendingLogs = false;
     private string _message = string.Empty;
     private string _clientServerUrl = string.Empty;
-    private string _clientApiKey = string.Empty;
+
     private bool _isSuccess = false;
     private bool _isScanning = false;
     private ScanStatus? _scanStatus;
@@ -96,7 +96,7 @@ public partial class SettingsPanel : ComponentBase
         if (ServerConfig?.ServerUrl != null)
         {
             _clientServerUrl = ServerConfig.ServerUrl;
-            _clientApiKey = ServerConfig.ApiKey ?? string.Empty;
+
         }
 
         // En móvil, mostrar las preferencias del cliente de inmediato sin esperar al servidor
@@ -285,8 +285,9 @@ public partial class SettingsPanel : ComponentBase
             _isTestingClientConnection = false;
         }
 
+        // El token es de la sesión en el servidor anterior: con otro servidor hay que volver a entrar
+        if (!string.Equals(ServerConfig.ServerUrl, rawUrl, StringComparison.OrdinalIgnoreCase)) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(rawUrl);
-        ServerConfig.SaveApiKey(_clientApiKey);
 
         if (canConnect)
         {
@@ -403,7 +404,7 @@ public partial class SettingsPanel : ComponentBase
             content.Add(new StreamContent(stream), "file", e.File.Name);
             // El cliente general corta a los 25 s: subir y restaurar un ZIP grande lleva más
             using var uploadClient = new HttpClient { BaseAddress = HttpClient.BaseAddress, Timeout = Timeout.InfiniteTimeSpan };
-            if (!string.IsNullOrEmpty(ServerConfig.ApiKey)) uploadClient.DefaultRequestHeaders.Add("X-Api-Key", ServerConfig.ApiKey);
+            if (!string.IsNullOrEmpty(ServerConfig.AuthToken)) uploadClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServerConfig.AuthToken);
             var response = await uploadClient.PostAsync("api/maintenance/backup/restore", content);
             var report = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             if (!response.IsSuccessStatusCode)

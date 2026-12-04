@@ -13,8 +13,14 @@ services:
       - TZ=Europe/Madrid
       # Ruta de la base de datos dentro del contenedor
       - QUIMERA_DB_PATH=/config/quimerareader.db
-      # Clave de acceso a la API y a la web (recomendado). Sin ella cualquiera que alcance el puerto controla la biblioteca.
-      - QUIMERA_API_KEY=${QUIMERA_API_KEY:-}
+      # Usuarios: el primer administrador se crea en la web con el código que se imprime en `docker logs quimerareader`.
+      # Opcional, sin pantalla: crearlo al arrancar (solo si todavía no hay usuarios). Quita la contraseña después.
+      # - QUIMERA_ADMIN_USER=admin
+      # - QUIMERA_ADMIN_PASSWORD=una-frase-larga-y-secreta
+      # Proxies inversos de confianza (X-Forwarded-For/Proto). Por defecto: loopback y redes privadas de Docker/LAN.
+      # - QUIMERA_TRUSTED_PROXIES=127.0.0.0/8,::1/128,172.16.0.0/12,10.0.0.0/8
+      # Intentos de login por IP y minuto (por defecto 5)
+      # - QUIMERA_LOGIN_RATE_LIMIT=5
       # Debe coincidir con --http-api-token de Watchtower (botón "Actualizar" de Ajustes)
       - WATCHTOWER_TOKEN=${WATCHTOWER_TOKEN:-quimera}
     volumes:

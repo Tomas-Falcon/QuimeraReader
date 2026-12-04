@@ -102,9 +102,19 @@ public class MaintenanceBackgroundService : BackgroundService
             // - Primero los que se están leyendo, del más reciente al más antiguo.
             // - Luego los que tengan serie y no se hayan leído (posibles siguientes libros) ordenados por volumen.
             // - Por último el resto.
+            // Última lectura de cualquier usuario
+            var pendingIds = pendingAudioBooks.Select(b => b.Id).ToList();
+            var lastRead = (await dbContext.UserBookStates.AsNoTracking()
+                    .Where(s => pendingIds.Contains(s.BookId) && s.LastReadAt != null)
+                    .Select(s => new { s.BookId, s.LastReadAt })
+                    .ToListAsync(stoppingToken))
+                .GroupBy(s => s.BookId)
+                .ToDictionary(g => g.Key, g => g.Max(s => s.LastReadAt));
+            DateTime? LastReadOf(QuimeraReader.Domain.Entities.Book b) => lastRead.GetValueOrDefault(b.Id);
+
             var orderedBooks = pendingAudioBooks
-                .OrderByDescending(b => b.LastReadAt.HasValue) // Los leídos primero
-                .ThenByDescending(b => b.LastReadAt) // Los leídos más recientemente
+                .OrderByDescending(b => LastReadOf(b).HasValue) // Los leídos primero
+                .ThenByDescending(b => LastReadOf(b)) // Los leídos más recientemente
                 .ThenBy(b => b.SeriesId.HasValue ? 0 : 1) // Los que pertenecen a series primero
                 .ThenBy(b => b.SeriesId) // Agrupados por serie
                 .ThenBy(b => b.SeriesVolume) // Ordenados lógicamente por volumen
@@ -115,7 +125,7 @@ public class MaintenanceBackgroundService : BackgroundService
                 book.ProcessingStatus = "PENDING_SYNC";
                 await audioQueue.EnqueueAsync(book.Id, stoppingToken);
                 _logger.LogInformation("Libro encolado para Whisper: {Title} (Prioridad de lectura: {LastReadAt})", 
-                    book.Title, book.LastReadAt?.ToString("g") ?? "Nunca leído");
+                    book.Title, LastReadOf(book)?.ToString("g") ?? "Nunca leído");
             }
             await dbContext.SaveChangesAsync(stoppingToken);
         }
