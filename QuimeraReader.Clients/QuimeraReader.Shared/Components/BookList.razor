@@ -51,7 +51,7 @@
                         <label class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;"
                                title="@TranslationService["Library_Upload"]" aria-label="@TranslationService["Library_Upload"]">
                             <RadzenIcon Icon="cloud_upload" /> <span class="d-none d-sm-inline">@TranslationService["Library_Upload"]</span>
-                            <InputFile @key='"fileUploadInput"' id="qr-upload-input" OnChange="HandleFileUpload" accept=".epub,.mp3,.m4b,.m4a,.wav,.ogg" class="d-none" multiple />
+                            <InputFile @key='"fileUploadInput"' id="qr-upload-input" OnChange="HandleFileUpload" accept="@UploadAccept" class="d-none" multiple />
                         </label>
                     </div>
                     <RadzenDropDown Multiple="true"
@@ -457,9 +457,20 @@
         }
     }
 
+    private static readonly string[] UploadExtensions = { ".epub", ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
+
+    // Android (WebView) solo usa el PRIMER valor de accept como tipo MIME: ".epub" no lo es y el selector dejaba
+    // todos los archivos en gris. Allí se abre sin filtro y la extensión se comprueba aquí; el navegador sí filtra.
+    private static string UploadAccept => OperatingSystem.IsAndroid() ? "*/*" : string.Join(",", UploadExtensions);
+
     private async Task HandleFileUpload(InputFileChangeEventArgs e)
     {
-        var files = e.GetMultipleFiles(maximumFileCount: 50);
+        var allFiles = e.GetMultipleFiles(maximumFileCount: 50);
+        var files = allFiles.Where(f => UploadExtensions.Contains(Path.GetExtension(f.Name), StringComparer.OrdinalIgnoreCase)).ToList();
+        foreach (var rejected in allFiles.Except(files))
+        {
+            ToastService.ShowError(TranslationService.Format("Library_UploadUnsupported", rejected.Name));
+        }
         if (!files.Any()) return;
 
         _isUploading = true;

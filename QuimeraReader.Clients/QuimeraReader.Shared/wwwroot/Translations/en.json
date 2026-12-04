@@ -60,6 +60,7 @@
   "Library_SearchPlaceholder": "Search books, authors...",
   "Library_ClearSearch": "Clear search",
   "Library_Upload": "Upload books or audio",
+  "Library_UploadUnsupported": "{0}: unsupported format. Upload EPUB, MP3, M4B, M4A, WAV or OGG.",
   "Library_Uploading": "Uploading...",
   "Library_NoResultsTitle": "No results",
   "Library_NoResultsMessage": "No books match “{0}”.",
