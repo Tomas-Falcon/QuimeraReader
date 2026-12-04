@@ -19,7 +19,7 @@ available at the linked project pages (and inside each NuGet package).
 | Component | License |
 | --- | --- |
 | .NET, ASP.NET Core, EF Core, .NET MAUI, `Microsoft.Extensions.*` | MIT |
-| [MediatR](https://github.com/LuckyPennySoftware/MediatR) 14.x | RPL-1.5 or commercial license (see note below) |
+| [MediatR](https://github.com/LuckyPennySoftware/MediatR) 12.5.0 | Apache-2.0 |
 | [Whisper.net](https://github.com/sandrohanea/whisper.net) / whisper.cpp | MIT |
 | OpenAI Whisper models (ggml format, downloaded at runtime) | MIT |
 | [VersOne.Epub](https://github.com/vers-one/EpubReader) | Unlicense |
@@ -41,9 +41,8 @@ available at the linked project pages (and inside each NuGet package).
 
 ## Note on MediatR
 
-Since version 13, MediatR is dual-licensed under the Reciprocal Public License 1.5 (RPL-1.5)
-and a commercial license from Lucky Penny Software, which offers a free Community edition
-for individuals and small organisations. MediatR 12.x and earlier are Apache-2.0.
+MediatR is pinned to 12.5.0, the last Apache-2.0 release. Versions 13 and later are dual-licensed
+under RPL-1.5 and a commercial license, so do not upgrade it without reviewing that change.
 
 ## External services
 
