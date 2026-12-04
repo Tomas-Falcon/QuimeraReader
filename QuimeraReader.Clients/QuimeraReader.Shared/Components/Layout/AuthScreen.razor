@@ -1,0 +1,114 @@
+@namespace QuimeraReader.Shared.Components.Layout
+@inherits QuimeraReader.Shared.Components.LocalizedComponentBase
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject AuthStateService Auth
+@inject IServerConfigService ServerConfig
+@inject ToastService ToastService
+
+@* Pantallas sin sesión: configuración inicial (primer admin), inicio de sesión y cambio obligatorio de contraseña *@
+<div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
+    <div class="card p-4 qr-auth-card shadow-lg">
+        @if (Auth.Status == AuthStatus.SetupRequired)
+        {
+            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_SetupTitle"]</h3>
+            <p class="text-center small text-muted mb-4">@TranslationService["Auth_SetupDesc"]</p>
+            <form @onsubmit="SetupAsync" @onsubmit:preventDefault>
+                <label class="form-label small fw-bold" for="qr-setup-code">@TranslationService["Auth_SetupCode"]</label>
+                <input id="qr-setup-code" class="form-control mb-3" @bind="_code" autocomplete="one-time-code" disabled="@_busy" />
+                <label class="form-label small fw-bold" for="qr-setup-user">@TranslationService["Auth_UserName"]</label>
+                <input id="qr-setup-user" class="form-control mb-3" @bind="_userName" autocomplete="username" disabled="@_busy" />
+                <label class="form-label small fw-bold" for="qr-setup-pass">@TranslationService["Auth_Password"]</label>
+                <input id="qr-setup-pass" type="password" class="form-control mb-1" @bind="_password" autocomplete="new-password" disabled="@_busy" />
+                <div class="form-text mb-3">@TranslationService["Auth_PasswordHint"]</div>
+                <label class="form-label small fw-bold" for="qr-setup-pass2">@TranslationService["Auth_ConfirmPassword"]</label>
+                <input id="qr-setup-pass2" type="password" class="form-control mb-4" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
+                @Submit(TranslationService["Auth_SetupCreate"])
+            </form>
+        }
+        else if (Auth.Status == AuthStatus.MustChangePassword)
+        {
+            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_ChangePasswordTitle"]</h3>
+            <p class="text-center small text-muted mb-4">@TranslationService["Auth_ChangePasswordDesc"]</p>
+            <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+                <label class="form-label small fw-bold" for="qr-cp-current">@TranslationService["Auth_CurrentPassword"]</label>
+                <input id="qr-cp-current" type="password" class="form-control mb-3" @bind="_password" autocomplete="current-password" disabled="@_busy" />
+                <label class="form-label small fw-bold" for="qr-cp-new">@TranslationService["Auth_NewPassword"]</label>
+                <input id="qr-cp-new" type="password" class="form-control mb-1" @bind="_newPassword" autocomplete="new-password" disabled="@_busy" />
+                <div class="form-text mb-3">@TranslationService["Auth_PasswordHint"]</div>
+                <label class="form-label small fw-bold" for="qr-cp-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
+                <input id="qr-cp-confirm" type="password" class="form-control mb-4" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
+                @Submit(TranslationService["Auth_ChangePassword"])
+            </form>
+            <button type="button" class="btn btn-link w-100 mt-2 small" @onclick="() => Auth.LogoutAsync()">@TranslationService["Auth_Logout"]</button>
+        }
+        else
+        {
+            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_Title"]</h3>
+            <p class="text-center small text-muted mb-4">@TranslationService["Auth_Desc"]</p>
+            <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
+                <label class="form-label small fw-bold" for="qr-login-user">@TranslationService["Auth_UserName"]</label>
+                <input id="qr-login-user" class="form-control mb-3" @bind="_userName" autocomplete="username" disabled="@_busy" />
+                <label class="form-label small fw-bold" for="qr-login-pass">@TranslationService["Auth_Password"]</label>
+                <input id="qr-login-pass" type="password" class="form-control mb-4" @bind="_password" autocomplete="current-password" disabled="@_busy" />
+                @Submit(TranslationService["Auth_Login"])
+            </form>
+            @if (ServerConfig.UsesBearerToken && OnChangeServer.HasDelegate)
+            {
+                <button type="button" class="btn btn-link w-100 mt-2 small" @onclick="OnChangeServer">@TranslationService["Auth_ChangeServer"]</button>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Solo en las apps: volver a la pantalla de la dirección del servidor.</summary>
+    [Parameter] public EventCallback OnChangeServer { get; set; }
+
+    private bool _busy;
+    private string _code = string.Empty;
+    private string _userName = string.Empty;
+    private string _password = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirm = string.Empty;
+
+    private void ShowError(AuthResult result) =>
+        ToastService.ShowError(!string.IsNullOrWhiteSpace(result.ServerMessage) ? result.ServerMessage! : TranslationService[result.ErrorKey ?? "Auth_Error"]);
+
+    private async Task RunAsync(Func<Task<AuthResult>> action, string? successKey = null)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var result = await action();
+            if (!result.Success) { ShowError(result); return; }
+            _password = _newPassword = _confirm = _code = string.Empty;
+            if (successKey != null) ToastService.ShowSuccess(TranslationService[successKey]);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task LoginAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_userName) || string.IsNullOrEmpty(_password)) return Task.CompletedTask;
+        return RunAsync(() => Auth.LoginAsync(_userName, _password));
+    }
+
+    private Task SetupAsync()
+    {
+        if (_password != _confirm) { ToastService.ShowError(TranslationService["Auth_PasswordsDontMatch"]); return Task.CompletedTask; }
+        if (_password.Length < AuthStateService.MinPasswordLength) { ToastService.ShowError(TranslationService["Auth_PasswordTooShort"]); return Task.CompletedTask; }
+        return RunAsync(() => Auth.SetupAsync(_code, _userName, _password));
+    }
+
+    private Task ChangePasswordAsync()
+    {
+        if (_newPassword != _confirm) { ToastService.ShowError(TranslationService["Auth_PasswordsDontMatch"]); return Task.CompletedTask; }
+        return RunAsync(() => Auth.ChangePasswordAsync(_password, _newPassword), "Auth_PasswordChanged");
+    }
+
+    private RenderFragment Submit(string text) => @<button type="submit" class="btn btn-primary w-100 fw-bold" disabled="@_busy">@if (_busy) {<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>}@text</button>;
+}

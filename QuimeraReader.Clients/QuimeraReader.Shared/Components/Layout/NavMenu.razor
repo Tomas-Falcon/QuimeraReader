@@ -3,6 +3,7 @@
 @inherits QuimeraReader.Shared.Components.LocalizedComponentBase
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
+@inject QuimeraReader.Shared.Services.AuthStateService Auth
 
 <nav class="qr-nav" aria-label="@TranslationService["NavMenu_MainNavigation"]">
     <div class="qr-nav-scroll">
@@ -17,8 +18,17 @@
             {
                 <RadzenPanelMenuItem Text="@TranslationService["Nav_OfflineLibrary"]" Icon="cloud_download" Path="offline-library" />
             }
-            <RadzenPanelMenuItem Text="@TranslationService["Nav_ManageAudios"]" Path="unmatched-audios" Icon="audio_file" />
-            <RadzenPanelMenuItem Text="@TranslationService["Nav_Settings"]" Icon="settings" Path="settings" />
+            @* La administración se oculta a los lectores (el servidor la deniega igualmente) *@
+            @if (Auth.IsAdmin)
+            {
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_ManageAudios"]" Path="unmatched-audios" Icon="audio_file" />
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Users"]" Icon="manage_accounts" Path="admin/users" />
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Settings"]" Icon="settings" Path="settings" />
+            }
+            @if (Auth.User != null)
+            {
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Account"]" Icon="person" Path="account" />
+            }
         </RadzenPanelMenu>
     </div>
 
@@ -30,8 +40,14 @@
 @code {
     private string AppVersion = "Desconocida";
 
+    private void HandleAuthChanged() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing) => Auth.Changed -= HandleAuthChanged;
+
     protected override void OnInitialized()
     {
+        Auth.Changed += HandleAuthChanged;
+
         // En Blazor WebAssembly, GetEntryAssembly() puede ser nulo o diferir del ensamblado host.
         // Inspeccionamos los ensamblados cargados para encontrar la versión generada por MinVer.
         var candidateAssemblies = new[]

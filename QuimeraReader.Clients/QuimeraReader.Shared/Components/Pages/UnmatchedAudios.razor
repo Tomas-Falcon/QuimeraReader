@@ -10,6 +10,7 @@
 
 <AppPageTitle Text="@TranslationService["Nav_ManageAudios"]" />
 
+<AdminOnly>
 <RadzenCard class="m-2 m-md-4 qr-audios">
     <div class="qr-audios-header">
         <h1 class="qr-audios-title">@TranslationService["AudioManagement_Title"]</h1>
@@ -91,6 +92,7 @@
         </ul>
     }
 </RadzenCard>
+</AdminOnly>
 
 @code {
     // Escucha previa: preload="none" no descarga nada hasta pulsar play, y al empezar una se pausan las demás

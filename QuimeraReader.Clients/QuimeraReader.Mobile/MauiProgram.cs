@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Radzen;
 #if ANDROID
 using Android.Webkit;
@@ -49,10 +49,14 @@ public static class MauiProgram
             var config = sp.GetRequiredService<QuimeraReader.Shared.Services.IServerConfigService>();
             var defaultUrl = DeviceInfo.Platform == DevicePlatform.Android ? "http://10.0.2.2:5000/" : "http://localhost:5000/";
             var url = config.ServerUrl ?? defaultUrl;
-            var client = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(25) };
-            if (!string.IsNullOrEmpty(config.ApiKey)) client.DefaultRequestHeaders.Add("X-Api-Key", config.ApiKey);
-            return client;
+            // La sesión va como Bearer (token en SecureStorage); el handler la lee en cada petición
+            return new HttpClient(new QuimeraReader.Shared.Services.AuthHeaderHandler(() => config.AuthToken, new HttpClientHandler()))
+            {
+                BaseAddress = new Uri(url),
+                Timeout = TimeSpan.FromSeconds(25)
+            };
         });
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.AuthStateService>();
 
         builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, QuimeraReader.Shared.Services.SettingsService>();

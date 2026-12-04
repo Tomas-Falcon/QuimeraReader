@@ -10,6 +10,7 @@
 @inject Radzen.DialogService _dialogService
 @inject IJSRuntime JSRuntime
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject AuthStateService Auth
 @namespace QuimeraReader.Shared.Components
 
 <div class="library-container">
@@ -30,7 +31,10 @@
                 <span class="text-primary fw-bold me-1 small">@TranslationService.Format("Bulk_Selected", _selectedBookIds.Count)</span>
                 <RadzenDropDown TValue="string" Placeholder="@TranslationService["Bulk_MarkAs"]" Data="@BulkActions" ValueProperty="Value" TextProperty="Text" Change="OnBulkActionSelected" Style="width: 165px;" />
                 <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="@TranslationService["Common_Delete"]" Click="DeleteSelected" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedBookIds.Count == 0)" />
+                @if (Auth.IsAdmin)
+                {
+                    <RadzenButton Text="@TranslationService["Common_Delete"]" Click="DeleteSelected" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedBookIds.Count == 0)" />
+                }
             }
             else
             {
@@ -38,7 +42,7 @@
                 @* En páginas de autor/género no se sube nada ni se filtra por género: ya están filtradas *@
                 @if (!IsFilteredCatalog)
                 {
-                    <div class="d-none d-sm-flex align-items-center gap-2">
+                    <div class="@(Auth.IsAdmin ? "d-none d-sm-flex" : "d-none") align-items-center gap-2">
                         @if (_isUploading)
                         {
                             <span class="text-muted small me-2"><RadzenIcon Icon="refresh" class="rz-spin" /> @TranslationService["Library_Uploading"]</span>
