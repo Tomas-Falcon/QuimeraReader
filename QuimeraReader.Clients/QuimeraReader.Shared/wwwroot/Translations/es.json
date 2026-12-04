@@ -204,6 +204,7 @@
   "Library_SearchPlaceholder": "Buscar libros, autores...",
   "Library_ClearSearch": "Limpiar búsqueda",
   "Library_Upload": "Subir libros o audios",
+  "Library_UploadUnsupported": "{0}: formato no admitido. Sube EPUB, MP3, M4B, M4A, WAV u OGG.",
   "Library_Uploading": "Subiendo...",
   "Library_NoResultsTitle": "Sin resultados",
   "Library_NoResultsMessage": "No hay libros que coincidan con «{0}».",
