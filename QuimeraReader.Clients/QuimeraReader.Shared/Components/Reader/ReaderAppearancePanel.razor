@@ -1,0 +1,134 @@
+@namespace QuimeraReader.Shared.Components.Reader
+@using System.Globalization
+@inject QuimeraReader.Shared.Interfaces.ITranslationService T
+
+@* Panel "Aa" del lector: tema, letra, tamaño, interlineado, ancho de columna, alineación, guionado y dos páginas.
+   Todos los colores salen de las variables del tema de lectura (--rd-*), así se ve en Oscuro, Sepia y Claro. *@
+<div class="rd-panel" role="dialog" aria-modal="false" aria-labelledby="rd-appearance-title">
+    <div class="rd-panel-header">
+        <h2 id="rd-appearance-title" class="rd-panel-title"><i class="bi bi-sliders" aria-hidden="true"></i> @T["Reader_Appearance"]</h2>
+        <button type="button" class="rd-icon-btn" @onclick="OnClose" aria-label="@T["Reader_Close"]" title="@T["Reader_Close"]">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <div class="rd-panel-body">
+        <fieldset class="rd-group">
+            <legend class="rd-label">@T["Reader_Theme"]</legend>
+            <div class="rd-segmented rd-cols-3">
+                <button type="button" class="rd-seg rd-swatch rd-swatch-dark @Active(Theme == "dark")" aria-pressed="@(Theme == "dark" ? "true" : "false")" @onclick='() => ThemeChanged.InvokeAsync("dark")'>@T["Reader_ThemeDark"]</button>
+                <button type="button" class="rd-seg rd-swatch rd-swatch-sepia @Active(Theme == "sepia")" aria-pressed="@(Theme == "sepia" ? "true" : "false")" @onclick='() => ThemeChanged.InvokeAsync("sepia")'>@T["Reader_ThemeSepia"]</button>
+                <button type="button" class="rd-seg rd-swatch rd-swatch-light @Active(Theme == "light")" aria-pressed="@(Theme == "light" ? "true" : "false")" @onclick='() => ThemeChanged.InvokeAsync("light")'>@T["Reader_ThemeLight"]</button>
+            </div>
+        </fieldset>
+
+        <fieldset class="rd-group">
+            <legend class="rd-label">@T["Reader_Font"]</legend>
+            <div class="rd-segmented rd-cols-2">
+                <button type="button" class="rd-seg @Active(FontFamily == "original")" aria-pressed="@(FontFamily == "original" ? "true" : "false")" @onclick='() => FontFamilyChanged.InvokeAsync("original")'>@T["Reader_FontOriginal"]</button>
+                <button type="button" class="rd-seg @Active(FontFamily == "serif")" aria-pressed="@(FontFamily == "serif" ? "true" : "false")" style="font-family: Georgia, 'Noto Serif', serif;" @onclick='() => FontFamilyChanged.InvokeAsync("serif")'>@T["Reader_FontSerif"]</button>
+                <button type="button" class="rd-seg @Active(FontFamily == "classic")" aria-pressed="@(FontFamily == "classic" ? "true" : "false")" style="font-family: Charter, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif;" @onclick='() => FontFamilyChanged.InvokeAsync("classic")'>@T["Reader_FontClassic"]</button>
+                <button type="button" class="rd-seg @Active(FontFamily == "sans")" aria-pressed="@(FontFamily == "sans" ? "true" : "false")" style="font-family: system-ui, Roboto, sans-serif;" @onclick='() => FontFamilyChanged.InvokeAsync("sans")'>@T["Reader_FontSans"]</button>
+            </div>
+        </fieldset>
+
+        <div class="rd-group">
+            <div class="rd-row-between">
+                <label class="rd-label" for="rd-font-size">@T["Reader_FontSize"]</label>
+                <span class="rd-value">@FontSize %</span>
+            </div>
+            <div class="rd-stepper">
+                <button type="button" class="rd-step-btn" @onclick="() => FontSizeChanged.InvokeAsync(Math.Max(MinFontSize, FontSize - FontStep))" disabled="@(FontSize <= MinFontSize)" aria-label="@T["Reader_FontSmaller"]" title="@T["Reader_FontSmaller"]">
+                    <span aria-hidden="true" style="font-size: 0.8rem;">A</span>
+                </button>
+                <input id="rd-font-size" type="range" class="rd-range" min="@MinFontSize" max="@MaxFontSize" step="@FontStep" value="@FontSize" @onchange="OnFontSliderChanged" />
+                <button type="button" class="rd-step-btn" @onclick="() => FontSizeChanged.InvokeAsync(Math.Min(MaxFontSize, FontSize + FontStep))" disabled="@(FontSize >= MaxFontSize)" aria-label="@T["Reader_FontLarger"]" title="@T["Reader_FontLarger"]">
+                    <span aria-hidden="true" style="font-size: 1.15rem;">A</span>
+                </button>
+            </div>
+        </div>
+
+        <fieldset class="rd-group">
+            <legend class="rd-label">@T["Reader_LineHeight"]</legend>
+            <div class="rd-segmented rd-cols-3">
+                @foreach (var lh in ReaderLayoutPrefs.LineHeights)
+                {
+                    var value = lh;
+                    var selected = Math.Abs(Prefs.LineHeight - value) < 0.01;
+                    <button type="button" class="rd-seg @Active(selected)" aria-pressed="@(selected ? "true" : "false")" @onclick="() => Change(p => p.LineHeight = value)">
+                        <span class="rd-lh-icon" style="--lh-gap: @((value - 1) * 6)px" aria-hidden="true"><i></i><i></i><i></i></span>
+                        @value.ToString("0.0", CultureInfo.CurrentCulture)
+                    </button>
+                }
+            </div>
+        </fieldset>
+
+        <fieldset class="rd-group">
+            <legend class="rd-label">@T["Reader_ColumnWidth"]</legend>
+            <div class="rd-segmented rd-cols-3">
+                <button type="button" class="rd-seg @Active(Prefs.Measure == "narrow")" aria-pressed="@(Prefs.Measure == "narrow" ? "true" : "false")" @onclick='() => Change(p => p.Measure = "narrow")'>@T["Reader_ColumnNarrow"]</button>
+                <button type="button" class="rd-seg @Active(Prefs.Measure == "medium")" aria-pressed="@(Prefs.Measure == "medium" ? "true" : "false")" @onclick='() => Change(p => p.Measure = "medium")'>@T["Reader_ColumnMedium"]</button>
+                <button type="button" class="rd-seg @Active(Prefs.Measure == "wide")" aria-pressed="@(Prefs.Measure == "wide" ? "true" : "false")" @onclick='() => Change(p => p.Measure = "wide")'>@T["Reader_ColumnWide"]</button>
+            </div>
+        </fieldset>
+
+        <fieldset class="rd-group">
+            <legend class="rd-label">@T["Reader_Align"]</legend>
+            <div class="rd-segmented rd-cols-3">
+                <button type="button" class="rd-seg @Active(Prefs.Align == "original")" aria-pressed="@(Prefs.Align == "original" ? "true" : "false")" @onclick='() => Change(p => p.Align = "original")'>@T["Reader_AlignOriginal"]</button>
+                <button type="button" class="rd-seg @Active(Prefs.Align == "justify")" aria-pressed="@(Prefs.Align == "justify" ? "true" : "false")" @onclick='() => Change(p => p.Align = "justify")' title="@T["Reader_AlignJustify"]">
+                    <i class="bi bi-justify" aria-hidden="true"></i> @T["Reader_AlignJustify"]
+                </button>
+                <button type="button" class="rd-seg @Active(Prefs.Align == "left")" aria-pressed="@(Prefs.Align == "left" ? "true" : "false")" @onclick='() => Change(p => p.Align = "left")' title="@T["Reader_AlignLeft"]">
+                    <i class="bi bi-text-left" aria-hidden="true"></i> @T["Reader_AlignLeft"]
+                </button>
+            </div>
+        </fieldset>
+
+        <div class="rd-group rd-switches">
+            <label class="rd-switch">
+                <input type="checkbox" checked="@Prefs.Hyphens" @onchange="e => Change(p => p.Hyphens = e.Value is true)" />
+                <span>@T["Reader_Hyphens"]</span>
+            </label>
+            <label class="rd-switch">
+                <input type="checkbox" checked="@(Prefs.Spread != "none")" @onchange='e => Change(p => p.Spread = e.Value is true ? "auto" : "none")' />
+                <span>@T["Reader_TwoPages"]</span>
+            </label>
+        </div>
+    </div>
+</div>
+
+@code {
+    public const int MinFontSize = 70;
+    public const int MaxFontSize = 200;
+    public const int FontStep = 5;
+
+    [Parameter] public string Theme { get; set; } = "dark";
+    [Parameter] public string FontFamily { get; set; } = "original";
+    [Parameter] public int FontSize { get; set; } = 100;
+    [Parameter] public ReaderLayoutPrefs Prefs { get; set; } = new();
+
+    [Parameter] public EventCallback<string> ThemeChanged { get; set; }
+    [Parameter] public EventCallback<string> FontFamilyChanged { get; set; }
+    [Parameter] public EventCallback<int> FontSizeChanged { get; set; }
+    [Parameter] public EventCallback<ReaderLayoutPrefs> PrefsChanged { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string Active(bool on) => on ? "is-active" : "";
+
+    private Task Change(Action<ReaderLayoutPrefs> apply)
+    {
+        var next = Prefs.Clone();
+        apply(next);
+        return PrefsChanged.InvokeAsync(next);
+    }
+
+    private Task OnFontSliderChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var size))
+        {
+            return FontSizeChanged.InvokeAsync(Math.Clamp(size, MinFontSize, MaxFontSize));
+        }
+        return Task.CompletedTask;
+    }
+}

@@ -1,9 +1,12 @@
 @namespace QuimeraReader.Shared.Components.Layout
+@* Re-renderiza al cambiar de idioma: sin parámetros, el layout no la vuelve a pintar *@
+@inherits QuimeraReader.Shared.Components.LocalizedComponentBase
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
+@inject QuimeraReader.Shared.Services.AuthStateService Auth
 
-<div class="d-flex flex-column h-100 position-relative">
-    <div style="flex-grow: 1; overflow-y: auto;">
+<nav class="qr-nav" aria-label="@TranslationService["NavMenu_MainNavigation"]">
+    <div class="qr-nav-scroll">
         <RadzenPanelMenu Style="width:100%">
             <RadzenPanelMenuItem Text="@TranslationService["Nav_Library"]" Icon="library_books" Path="" />
             <RadzenPanelMenuItem Text="@TranslationService["Nav_Authors"]" Icon="people" Path="authors" />
@@ -15,21 +18,36 @@
             {
                 <RadzenPanelMenuItem Text="@TranslationService["Nav_OfflineLibrary"]" Icon="cloud_download" Path="offline-library" />
             }
-            <RadzenPanelMenuItem Text="@TranslationService["Nav_ManageAudios"]" Path="unmatched-audios" Icon="audio_file" />
-            <RadzenPanelMenuItem Text="@TranslationService["Nav_Settings"]" Icon="settings" Path="settings" />
+            @* La administración se oculta a los lectores (el servidor la deniega igualmente) *@
+            @if (Auth.IsAdmin)
+            {
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_ManageAudios"]" Path="unmatched-audios" Icon="audio_file" />
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Users"]" Icon="manage_accounts" Path="admin/users" />
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Settings"]" Icon="settings" Path="settings" />
+            }
+            @if (Auth.User != null)
+            {
+                <RadzenPanelMenuItem Text="@TranslationService["Nav_Account"]" Icon="person" Path="account" />
+            }
         </RadzenPanelMenu>
     </div>
 
-    <div class="px-3 pb-3 pt-3 text-muted mt-auto" style="font-size: 0.8rem; text-align: center; border-top: 1px solid var(--border-color); background-color: var(--bg-card); width: 100%;">
+    <div class="qr-nav-version mt-auto">
         @AppVersion
     </div>
-</div>
+</nav>
 
 @code {
     private string AppVersion = "Desconocida";
 
+    private void HandleAuthChanged() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing) => Auth.Changed -= HandleAuthChanged;
+
     protected override void OnInitialized()
     {
+        Auth.Changed += HandleAuthChanged;
+
         // En Blazor WebAssembly, GetEntryAssembly() puede ser nulo o diferir del ensamblado host.
         // Inspeccionamos los ensamblados cargados para encontrar la versión generada por MinVer.
         var candidateAssemblies = new[]

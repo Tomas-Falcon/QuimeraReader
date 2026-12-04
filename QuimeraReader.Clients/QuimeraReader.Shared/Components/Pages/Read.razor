@@ -1,10 +1,11 @@
 @page "/read/{BookId:int}"
 @using QuimeraReader.Shared.Components
 @namespace QuimeraReader.Shared.Components.Pages
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Lector - QuimeraReader</PageTitle>
+<AppPageTitle Text="@TranslationService["Page_Reader"]" />
 
-<ReaderPlayer BookId="@BookId" FromStart="@FromStart" />
+<ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" />
 
 @code {
     [Parameter]
@@ -13,4 +14,8 @@
     // /read/{id}?fromStart=true: "Volver a leer" abre desde la primera página
     [SupplyParameterFromQuery]
     public bool FromStart { get; set; }
+
+    // /read/{id}?listen=true: "Escuchar" abre la vista de audiolibro
+    [SupplyParameterFromQuery]
+    public bool Listen { get; set; }
 }

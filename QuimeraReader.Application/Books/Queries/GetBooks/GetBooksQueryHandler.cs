@@ -47,9 +47,11 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
         // Ocultar libros "fantasma" que no tienen archivo asociado (ni EPUB ni Audio)
         query = query.Where(b => (b.EpubFilePath != null && b.EpubFilePath != "") || b.AudioTracks.Any());
 
+        var userId = request.UserId;
         if (!string.IsNullOrWhiteSpace(request.ReadingStatus))
         {
-            query = query.Where(b => b.ReadingStatus == request.ReadingStatus);
+            var status = request.ReadingStatus;
+            query = query.Where(b => b.UserStates.Any(s => s.UserId == userId && s.ReadingStatus == status));
         }
 
         if (!string.IsNullOrWhiteSpace(request.AuthorName))
@@ -84,11 +86,11 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
 
         if (request.IsAvailableOffline == true)
         {
-            query = query.Where(b => b.IsAvailableOffline == true);
+            query = query.Where(b => b.UserStates.Any(s => s.UserId == userId && s.IsAvailableOffline));
         }
 
-        // Total (cacheado por firma de filtros)
-        var countKey = string.Join("|",
+        // Total (cacheado por firma de filtros). Incluye al usuario: los filtros de estado y "sin conexión" son suyos.
+        var countKey = string.Join("|", userId,
             request.ReadingStatus ?? "", request.AuthorName ?? "", request.CategoryName ?? "", request.Search ?? "",
             request.CategoryIds != null ? string.Join(",", request.CategoryIds.OrderBy(x => x)) : "",
             request.IsAvailableOffline?.ToString() ?? "");
@@ -115,7 +117,7 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
                 break;
             default:
                 ordered = !string.IsNullOrWhiteSpace(request.ReadingStatus)
-                    ? query.OrderByDescending(b => b.LastReadAt).ThenByDescending(b => b.Id)
+                    ? query.OrderByDescending(b => b.UserStates.Where(s => s.UserId == userId).Select(s => s.LastReadAt).FirstOrDefault()).ThenByDescending(b => b.Id)
                     : query.OrderByDescending(b => b.Id);
                 break;
         }
@@ -154,17 +156,20 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
                 Categories = b.Categories.Where(c => c.Category != null).Select(c => c.Category!.Name).ToList(),
                 Series = b.Series != null ? b.Series.Name : null,
                 Universe = b.Series != null && b.Series.Universe != null ? b.Series.Universe.Name : (b.Universe != null ? b.Universe.Name : null),
-                IsAvailableOffline = b.IsAvailableOffline,
+                // Estado del usuario: subconsultas escalares sobre (UserId, BookId), que es clave primaria
+                // (SQLite no admite APPLY, así que no se puede proyectar la fila entera de un LEFT JOIN)
+                IsAvailableOffline = b.UserStates.Any(s => s.UserId == userId && s.IsAvailableOffline),
                 HasCover = b.CoverImagePath != null && b.CoverImagePath != "",
+                CoverVersion = b.CoverVersion,
                 HasEpub = b.EpubFilePath != null && b.EpubFilePath != "",
                 HasAudio = b.AudioTracks.Any(),
                 IsAligned = b.ProcessingStatus == "SYNCED",
-                LastReadAt = b.LastReadAt,
-                CurrentEpubCfi = b.CurrentEpubCfi,
-                CurrentAudioPosition = b.CurrentAudioPosition,
-                CurrentAudioTrackNumber = b.CurrentAudioTrackNumber,
-                PercentageCompleted = b.PercentageCompleted,
-                ReadingStatus = b.ReadingStatus,
+                LastReadAt = b.UserStates.Where(s => s.UserId == userId).Select(s => s.LastReadAt).FirstOrDefault(),
+                CurrentEpubCfi = b.UserStates.Where(s => s.UserId == userId).Select(s => s.CurrentEpubCfi).FirstOrDefault(),
+                CurrentAudioPosition = b.UserStates.Where(s => s.UserId == userId).Select(s => s.CurrentAudioPosition).FirstOrDefault(),
+                CurrentAudioTrackNumber = b.UserStates.Where(s => s.UserId == userId).Select(s => s.CurrentAudioTrackNumber).FirstOrDefault(),
+                PercentageCompleted = b.UserStates.Where(s => s.UserId == userId).Select(s => s.PercentageCompleted).FirstOrDefault(),
+                ReadingStatus = b.UserStates.Where(s => s.UserId == userId).Select(s => s.ReadingStatus).FirstOrDefault(),
                 EpubLocationsCache = null,
                 TotalPages = b.TotalPages
             })

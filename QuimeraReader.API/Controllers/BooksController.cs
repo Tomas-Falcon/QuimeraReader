@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuimeraReader.Infrastructure;
@@ -15,6 +17,7 @@ namespace QuimeraReader.API.Controllers;
 [Route("api/[controller]")]
 public class BooksController : ControllerBase
 {
+    [Authorize(Policy = Policies.Admin)]
             [HttpDelete]
     public async Task<IActionResult> DeleteBooks([FromQuery] int[] ids)
     {
@@ -22,6 +25,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
         [HttpDelete("authors")]
     public async Task<IActionResult> DeleteAuthors([FromQuery] int[] ids)
     {
@@ -29,6 +33,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
         [HttpDelete("categories")]
     public async Task<IActionResult> DeleteCategories([FromQuery] int[] ids)
     {
@@ -60,6 +65,7 @@ public class BooksController : ControllerBase
         _metadataProviders = metadataProviders;
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories()
     {
@@ -75,16 +81,18 @@ public class BooksController : ControllerBase
                 SampleBookId = c.Books.Where(bc => bc.Book.CoverImagePath != null && bc.Book.CoverImagePath != "").OrderByDescending(bc => bc.BookId).Select(bc => (int?)bc.BookId).FirstOrDefault()
             })
             .ToListAsync();
+        var versions = await CoverUrls.VersionsAsync(_dbContext.Books, raw.Select(c => c.SampleBookId));
         var categories = raw.Select(c => new {
             c.Id,
             c.Name,
             c.IsUserGenerated,
             c.BookCount,
-            SampleCoverUrl = c.SampleBookId.HasValue ? $"api/media/books/{c.SampleBookId.Value}/cover" : null
+            SampleCoverUrl = CoverUrls.Sample(c.SampleBookId, versions)
         });
         return Ok(categories);
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("authors")]
     public async Task<IActionResult> GetAuthors([FromServices] QuimeraReader.Application.Interfaces.ISearchIndex searchIndex,
         [FromQuery] string? search = null, [FromQuery] int limit = 5000, [FromQuery] int offset = 0)
@@ -136,12 +144,13 @@ public class BooksController : ControllerBase
                 raw = raw.OrderBy(a => a.Name).ToList();
             }
 
+            var versions = await CoverUrls.VersionsAsync(_dbContext.Books, raw.Select(a => a.SampleBookId));
             var authors = raw.Select(a => new {
                 a.Id,
                 Name = a.Name ?? "Desconocido",
                 ProfileImageUrl = (string?)null,
                 a.BookCount,
-                SampleCoverUrl = a.SampleBookId.HasValue ? $"api/media/books/{a.SampleBookId.Value}/cover" : null
+                SampleCoverUrl = CoverUrls.Sample(a.SampleBookId, versions)
             });
 
             return Ok(authors);
@@ -153,6 +162,7 @@ public class BooksController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet]
     public async Task<IActionResult> GetBooks([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] int[]? categoryIds = null, [FromQuery] string? readingStatus = null, [FromQuery] int? skip = null, [FromQuery] int? take = null, [FromQuery] bool? isAvailableOffline = null, [FromQuery] string? sortBy = null, [FromQuery] string? author = null, [FromQuery] string? category = null)
     {
@@ -160,7 +170,8 @@ public class BooksController : ControllerBase
         {
             var mediator = HttpContext.RequestServices.GetRequiredService<MediatR.IMediator>();
             var result = await mediator.Send(new QuimeraReader.Application.Books.Queries.GetBooks.GetBooksQuery 
-            { 
+            {
+                UserId = User.GetUserId(),
                 SortBy = sortBy,
                 AuthorName = author,
                 CategoryName = category,
@@ -182,6 +193,7 @@ public class BooksController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id}")]
     public async Task<IActionResult> GetBook(int id)
     {
@@ -195,7 +207,11 @@ public class BooksController : ControllerBase
 
         if (book == null) return NotFound();
 
-        return Ok(new 
+        var userId = User.GetUserId();
+        var state = await _dbContext.UserBookStates.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId && s.BookId == id)
+                    ?? new UserBookState();
+
+        return Ok(new
         {
             Id = book.Id,
             Title = book.Title,
@@ -213,29 +229,32 @@ public class BooksController : ControllerBase
             Universe = book.Series?.Universe?.Name ?? book.Universe?.Name,
             UniverseId = book.Series?.UniverseId ?? book.UniverseId,
             HasCover = !string.IsNullOrEmpty(book.CoverImagePath),
-            IsAvailableOffline = book.IsAvailableOffline,
+            CoverVersion = book.CoverVersion,
+            IsAvailableOffline = state.IsAvailableOffline,
             HasEpub = !string.IsNullOrEmpty(book.EpubFilePath),
             HasAudio = book.AudioTracks.Any(),
             IsAligned = book.ProcessingStatus == "SYNCED",
-            LastReadAt = book.LastReadAt,
-            CurrentEpubCfi = book.CurrentEpubCfi,
-            CurrentAudioPosition = book.CurrentAudioPosition,
-            CurrentAudioTrackNumber = book.CurrentAudioTrackNumber,
-            AudioTracks = book.AudioTracks.Select(t => new { t.Id, t.TrackNumber, t.FileName }).ToList(),
-            PercentageCompleted = book.PercentageCompleted,
-            ReadingStatus = book.ReadingStatus,
+            LastReadAt = state.LastReadAt,
+            CurrentEpubCfi = state.CurrentEpubCfi,
+            CurrentAudioPosition = state.CurrentAudioPosition,
+            CurrentAudioTrackNumber = state.CurrentAudioTrackNumber,
+            AudioTracks = book.AudioTracks.Select(t => new { t.Id, t.TrackNumber, t.FileName, t.DurationSeconds }).ToList(),
+            PercentageCompleted = state.PercentageCompleted,
+            ReadingStatus = state.ReadingStatus,
             EpubLocationsCache = book.EpubLocationsCache,
             TotalPages = book.TotalPages
         });
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("recommendations")]
     public async Task<IActionResult> GetRecommendations()
     {
-        // 1. Get categories from recently read books
+        // 1. Get categories from recently read books (de este usuario)
+        var userId = User.GetUserId();
         var readBooksCategories = await _dbContext.Books
             .AsNoTracking()
-            .Where(b => b.LastReadAt != null)
+            .Where(b => b.UserStates.Any(s => s.UserId == userId && s.LastReadAt != null))
             .SelectMany(b => b.Categories.Select(c => c.CategoryId))
             .Distinct()
             .Take(50)
@@ -248,13 +267,13 @@ public class BooksController : ControllerBase
         // 2. Prioritize unread books from those categories
         if (readBooksCategories.Any())
         {
-            query = query.Where(b => b.LastReadAt == null && b.Categories.Any(c => readBooksCategories.Contains(c.CategoryId)))
+            query = query.Where(b => !b.UserStates.Any(s => s.UserId == userId && s.LastReadAt != null) && b.Categories.Any(c => readBooksCategories.Contains(c.CategoryId)))
                          .OrderByDescending(b => b.AverageRating).ThenByDescending(b => b.Id);
         }
         else
         {
             // Fallback: Highest rated unread books
-            query = query.Where(b => b.LastReadAt == null).OrderByDescending(b => b.AverageRating);
+            query = query.Where(b => !b.UserStates.Any(s => s.UserId == userId && s.LastReadAt != null)).OrderByDescending(b => b.AverageRating);
         }
 
         var recommendations = await query
@@ -272,15 +291,17 @@ public class BooksController : ControllerBase
                 Series = b.Series != null ? b.Series.Name : null,
                 Universe = b.Series != null && b.Series.Universe != null ? b.Series.Universe.Name : (b.Universe != null ? b.Universe.Name : null),
                 HasCover = !string.IsNullOrEmpty(b.CoverImagePath),
-                IsAvailableOffline = b.IsAvailableOffline,
+                CoverVersion = b.CoverVersion,
+                // Son libros que el usuario no ha leído: solo pueden tener "sin conexión", estado o progreso sin fecha
+                IsAvailableOffline = b.UserStates.Any(s => s.UserId == userId && s.IsAvailableOffline),
                 HasEpub = !string.IsNullOrEmpty(b.EpubFilePath),
                 HasAudio = b.AudioTracks.Any(),
                 IsAligned = b.ProcessingStatus == "SYNCED",
-                LastReadAt = b.LastReadAt,
-                CurrentEpubCfi = b.CurrentEpubCfi,
-                CurrentAudioPosition = b.CurrentAudioPosition,
-                PercentageCompleted = b.PercentageCompleted,
-                ReadingStatus = b.ReadingStatus,
+                LastReadAt = (DateTime?)null,
+                CurrentEpubCfi = b.UserStates.Where(s => s.UserId == userId).Select(s => s.CurrentEpubCfi).FirstOrDefault(),
+                CurrentAudioPosition = b.UserStates.Where(s => s.UserId == userId).Select(s => s.CurrentAudioPosition).FirstOrDefault(),
+                PercentageCompleted = b.UserStates.Where(s => s.UserId == userId).Select(s => s.PercentageCompleted).FirstOrDefault(),
+                ReadingStatus = b.UserStates.Where(s => s.UserId == userId).Select(s => s.ReadingStatus).FirstOrDefault(),
                 EpubLocationsCache = (string?)null,
                 TotalPages = b.TotalPages
             })
@@ -289,6 +310,7 @@ public class BooksController : ControllerBase
         return Ok(recommendations);
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("scan/status")]
     public IActionResult GetScanStatus()
     {
@@ -301,6 +323,7 @@ public class BooksController : ControllerBase
         });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("scan")]
     public async Task<IActionResult> ScanFolder([FromBody] ScanRequest request)
     {
@@ -321,6 +344,7 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Escaneo programado." });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("scan/cancel")]
     public async Task<IActionResult> CancelScan()
     {
@@ -334,6 +358,7 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Escaneo cancelado." });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("scan/metadata")]
     public IActionResult RescanMetadata([FromServices] IServiceScopeFactory scopeFactory, [FromServices] LibraryScanState scanState)
     {
@@ -423,6 +448,7 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Escaneo de metadatos iniciado en segundo plano." });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("{id}/scan/metadata")]
     public async Task<IActionResult> RescanSingleBookMetadata(int id)
     {
@@ -448,6 +474,7 @@ public class BooksController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("maintenance/merge-duplicates")]
     public async Task<IActionResult> MergeDuplicates()
     {
@@ -464,6 +491,7 @@ public class BooksController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("{bookId}/categories")]
     public async Task<IActionResult> AddCustomCategory(int bookId, [FromBody] string categoryName)
     {
@@ -489,6 +517,7 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Categoría añadida exitosamente." });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("upload")]
     [RequestSizeLimit(1073741824)]
     [RequestFormLimits(MultipartBodyLengthLimit = 1073741824)]
@@ -573,6 +602,7 @@ public class BooksController : ControllerBase
                 Title = book.Title,
                 HasEpub = !string.IsNullOrEmpty(book.EpubFilePath),
                 HasCover = !string.IsNullOrEmpty(book.CoverImagePath),
+            CoverVersion = book.CoverVersion,
             IsAvailableOffline = book.IsAvailableOffline,
                 HasAudio = book.AudioTracks != null && book.AudioTracks.Any(),
             });
@@ -596,6 +626,7 @@ public class BooksController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("{id}/audio")]
     [RequestSizeLimit(1073741824)]
     [RequestFormLimits(MultipartBodyLengthLimit = 1073741824)]
@@ -660,26 +691,43 @@ public class BooksController : ControllerBase
         public DateTime? ReadAt { get; set; }
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPost("{bookId}/positions")]
     public async Task<IActionResult> UpdatePosition(int bookId, [FromBody] UpdatePositionRequest request)
     {
         var book = await _dbContext.Books.Include(b => b.AudioTracks).FirstOrDefaultAsync(b => b.Id == bookId);
         if (book == null) return NotFound();
 
+        var userId = User.GetUserId();
+        var state = await UserBookStates.GetOrAddAsync(_dbContext, userId, bookId);
+
         // Un progreso leído antes que el ya guardado (p. ej. sincronización offline tardía) no pisa el más reciente
         var readAt = ReadingProgressPolicy.ResolveReadAt(request.ReadAt, DateTime.UtcNow);
-        if (ReadingProgressPolicy.IsStale(book.LastReadAt, readAt))
+        if (ReadingProgressPolicy.IsStale(state.LastReadAt, readAt))
         {
-            _logger.LogInformation("Progreso descartado para el libro {BookId}: leído {ReadAt:o}, el guardado es de {LastReadAt:o}", bookId, readAt, book.LastReadAt);
+            _logger.LogInformation("Progreso descartado para el libro {BookId}: leído {ReadAt:o}, el guardado es de {LastReadAt:o}", bookId, readAt, state.LastReadAt);
             return Ok(new { Applied = false });
         }
 
-        book.LastReadAt = readAt;
-        book.ReadingStatus = ReadingProgressPolicy.StatusAfterProgress(book.ReadingStatus, request.PercentageCompleted);
-        if (request.CurrentEpubCfi != null) book.CurrentEpubCfi = request.CurrentEpubCfi;
-        if (request.CurrentAudioPosition.HasValue) book.CurrentAudioPosition = request.CurrentAudioPosition;
-        if (request.CurrentAudioTrackNumber.HasValue) book.CurrentAudioTrackNumber = request.CurrentAudioTrackNumber;
-        if (request.PercentageCompleted.HasValue) book.PercentageCompleted = request.PercentageCompleted;
+        state.LastReadAt = readAt;
+        state.ReadingStatus = ReadingProgressPolicy.StatusAfterProgress(state.ReadingStatus, request.PercentageCompleted);
+        if (request.CurrentEpubCfi != null) state.CurrentEpubCfi = request.CurrentEpubCfi;
+        if (request.CurrentAudioPosition.HasValue) state.CurrentAudioPosition = request.CurrentAudioPosition;
+        if (request.CurrentAudioTrackNumber.HasValue) state.CurrentAudioTrackNumber = request.CurrentAudioTrackNumber;
+        if (request.PercentageCompleted.HasValue) state.PercentageCompleted = request.PercentageCompleted;
+
+        // Una posición de audio más reciente y distinta deja obsoleta la marca "Seguir escuchando aquí" (la de este usuario)
+        if (request.CurrentAudioPosition.HasValue)
+        {
+            var savedTrack = request.CurrentAudioTrackNumber ?? state.CurrentAudioTrackNumber;
+            var listenMarkers = await _dbContext.BookAnnotations
+                .Where(a => a.BookId == bookId && a.UserId == userId && a.Kind == QuimeraReader.Domain.Entities.BookAnnotation.ListenKind)
+                .ToListAsync();
+            var obsolete = listenMarkers
+                .Where(m => ReadingProgressPolicy.SupersedesListenMarker(m.AudioPosition, m.AudioTrackNumber, request.CurrentAudioPosition, savedTrack))
+                .ToList();
+            if (obsolete.Count > 0) _dbContext.BookAnnotations.RemoveRange(obsolete);
+        }
 
         if (book.AudioTracks.Any() && 
             (string.IsNullOrEmpty(book.ProcessingStatus) || 
@@ -693,6 +741,7 @@ public class BooksController : ControllerBase
         return Ok(new { Applied = true });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("sync-batch")]
     public async Task<IActionResult> SyncBatch([FromBody] int[] bookIds)
     {
@@ -721,6 +770,7 @@ public class BooksController : ControllerBase
         return Ok(new { Message = $"Se agregaron {queuedCount} libros a la cola de sincronización." });
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id}/syncmap")]
     public async Task<IActionResult> GetSyncMap(int id)
     {
@@ -734,6 +784,7 @@ public class BooksController : ControllerBase
         return Content(book.SyncMap.SyncMapJson, "application/json");
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpDelete("{id}/epub")]
     public async Task<IActionResult> DeleteEpub(int id)
     {
@@ -757,6 +808,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpDelete("{id}/audio")]
     public async Task<IActionResult> DeleteAudio(int id)
     {
@@ -783,6 +835,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("audio-tracks/{id}/unmatch")]
     public async Task<IActionResult> UnmatchAudioTrack(int id)
     {
@@ -809,6 +862,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("audio-tracks/{id}/reassign/{bookId}")]
     public async Task<IActionResult> ReassignAudioTrack(int id, int bookId)
     {
@@ -855,25 +909,31 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPut("bulk/status")]
     public async Task<IActionResult> BulkUpdateStatus([FromBody] BulkStatusUpdateRequest request)
     {
-        var books = await _dbContext.Books.Where(b => request.BookIds.Contains(b.Id)).ToListAsync();
-        foreach (var book in books)
+        var userId = User.GetUserId();
+        var bookIds = await _dbContext.Books.Where(b => request.BookIds.Contains(b.Id)).Select(b => b.Id).ToListAsync();
+        foreach (var bookId in bookIds)
         {
-            book.ReadingStatus = request.Status;
+            var state = await UserBookStates.GetOrAddAsync(_dbContext, userId, bookId);
+            // Como antes, cambiar el estado en bloque no toca la fecha de lectura
+            state.ReadingStatus = request.Status;
         }
         await _dbContext.SaveChangesAsync();
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
         [HttpPut("{bookId}/metadata")]
     public async Task<IActionResult> UpdateMetadata(int bookId, [FromBody] UpdateMetadataRequest request)
     {
         await _mediator.Send(new QuimeraReader.Application.Books.Commands.UpdateMetadata.UpdateMetadataCommand 
         { 
-            BookId = bookId, 
-            Title = request.Title, 
+            BookId = bookId,
+            UserId = User.GetUserId(),
+            Title = request.Title,
             ReadingStatus = request.ReadingStatus, 
             Categories = request.Categories 
         });
@@ -884,6 +944,7 @@ public class BooksController : ControllerBase
     /// Portadas candidatas: la del propio EPUB y las de todos los proveedores, con su tamaño real y los datos del libro
     /// al que pertenecen. Título y autor son editables (búsqueda aproximada); <paramref name="provider"/> filtra por origen.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("{bookId}/cover/search")]
     public async Task<IActionResult> SearchCovers(int bookId, [FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? provider,
         [FromServices] CoverSearchService coverSearch, CancellationToken cancellationToken)
@@ -897,6 +958,7 @@ public class BooksController : ControllerBase
     /// Aplica una portada: se descarga y se guarda junto al libro (antes se guardaba la URL tal cual y la portada
     /// dependía de que el servicio externo siguiera ahí). Opcionalmente completa sinopsis, puntuación y categorías.
     /// </summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpPut("{bookId}/cover")]
     public async Task<IActionResult> UpdateCover(int bookId, [FromBody] CoverSearchService.ApplyRequest request,
         [FromServices] CoverSearchService coverSearch, CancellationToken cancellationToken)
@@ -910,6 +972,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPost("{bookId}/epub-locations")]
     public async Task<IActionResult> SaveEpubLocations(int bookId, [FromBody] string locationsJson)
     {
@@ -921,34 +984,38 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPut("{id}/offline")]
     public async Task<IActionResult> ToggleOfflineAvailability(int id, [FromQuery] bool isAvailable)
     {
-        var book = await _dbContext.Books.FindAsync(id);
-        if (book == null) return NotFound();
+        if (!await _dbContext.Books.AnyAsync(b => b.Id == id)) return NotFound();
 
-        book.IsAvailableOffline = isAvailable;
+        var state = await UserBookStates.GetOrAddAsync(_dbContext, User.GetUserId(), id);
+        state.IsAvailableOffline = isAvailable;
         await _dbContext.SaveChangesAsync();
 
-        return Ok(new { book.Id, book.IsAvailableOffline });
+        return Ok(new { Id = id, state.IsAvailableOffline });
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPost("{id}/annotations")]
     public async Task<IActionResult> CreateAnnotation(int id, [FromBody] QuimeraReader.Domain.Entities.BookAnnotation annotation)
     {
-        var book = await _dbContext.Books.FindAsync(id);
-        if (book == null) return NotFound();
+        if (!await _dbContext.Books.AnyAsync(b => b.Id == id)) return NotFound();
 
+        var userId = User.GetUserId();
         annotation.Id = 0;
         annotation.BookId = id;
+        annotation.UserId = userId;
+        annotation.Book = null;
         annotation.CreatedAt = DateTime.UtcNow;
         annotation.UpdatedAt = DateTime.UtcNow;
 
-        // "Seguir escuchando aquí": una por libro, la nueva sustituye a la anterior
+        // "Seguir escuchando aquí": una por libro y usuario, la nueva sustituye a la anterior
         if (annotation.Kind == QuimeraReader.Domain.Entities.BookAnnotation.ListenKind)
         {
             var previous = await _dbContext.BookAnnotations
-                .Where(a => a.BookId == id && a.Kind == QuimeraReader.Domain.Entities.BookAnnotation.ListenKind)
+                .Where(a => a.BookId == id && a.UserId == userId && a.Kind == QuimeraReader.Domain.Entities.BookAnnotation.ListenKind)
                 .ToListAsync();
             _dbContext.BookAnnotations.RemoveRange(previous);
         }
@@ -959,11 +1026,13 @@ public class BooksController : ControllerBase
         return Ok(annotation);
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id}/annotations")]
     public async Task<IActionResult> GetAnnotations(int id)
     {
+        var userId = User.GetUserId();
         var annotations = await _dbContext.BookAnnotations
-            .Where(a => a.BookId == id)
+            .Where(a => a.BookId == id && a.UserId == userId)
             .OrderBy(a => a.CreatedAt)
             .Select(a => new
             {
@@ -982,10 +1051,12 @@ public class BooksController : ControllerBase
         return Ok(annotations);
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpPut("{id}/annotations/{annotationId}")]
     public async Task<IActionResult> UpdateAnnotation(int id, int annotationId, [FromBody] QuimeraReader.Domain.Entities.BookAnnotation updatedAnnotation)
     {
-        var annotation = await _dbContext.BookAnnotations.FirstOrDefaultAsync(a => a.Id == annotationId && a.BookId == id);
+        var userId = User.GetUserId();
+        var annotation = await _dbContext.BookAnnotations.FirstOrDefaultAsync(a => a.Id == annotationId && a.BookId == id && a.UserId == userId);
         if (annotation == null) return NotFound();
 
         annotation.Note = updatedAnnotation.Note;
@@ -996,10 +1067,12 @@ public class BooksController : ControllerBase
         return Ok(annotation);
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpDelete("{id}/annotations/{annotationId}")]
     public async Task<IActionResult> DeleteAnnotation(int id, int annotationId)
     {
-        var annotation = await _dbContext.BookAnnotations.FirstOrDefaultAsync(a => a.Id == annotationId && a.BookId == id);
+        var userId = User.GetUserId();
+        var annotation = await _dbContext.BookAnnotations.FirstOrDefaultAsync(a => a.Id == annotationId && a.BookId == id && a.UserId == userId);
         if (annotation == null) return NotFound();
 
         _dbContext.BookAnnotations.Remove(annotation);
@@ -1008,6 +1081,7 @@ public class BooksController : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("all-audios")]
     public async Task<ActionResult<IEnumerable<QuimeraReader.Application.Books.DTOs.ManagedAudioDto>>> GetAllAudios()
     {
@@ -1040,12 +1114,14 @@ public class BooksController : ControllerBase
         return Ok(unmatched.Concat(matched).OrderBy(x => x.IsMatched).ThenBy(x => x.FileName));
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("unmatched-audios")]
     public async Task<ActionResult<IEnumerable<QuimeraReader.Domain.Entities.UnmatchedAudioTrack>>> GetUnmatchedAudios()
     {
         return await _dbContext.UnmatchedAudioTracks.OrderByDescending(u => u.UploadedAt).ToListAsync();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpDelete("unmatched-audios/{id}")]
     public async Task<IActionResult> DeleteUnmatchedAudio(int id)
     {
@@ -1057,6 +1133,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("unmatched-audios/{id}/match/{bookId}")]
     public async Task<IActionResult> MatchUnmatchedAudio(int id, int bookId)
     {
@@ -1081,7 +1158,7 @@ public class BooksController : ControllerBase
             }
         }
         
-        book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack });
+        book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack, FileName = LibraryPathUtils.SafeFileName(audio.OriginalFileName) });
         book.ProcessingStatus = "PENDING_SYNC";
         _dbContext.UnmatchedAudioTracks.Remove(audio);
         await _dbContext.SaveChangesAsync();
@@ -1091,7 +1168,9 @@ public class BooksController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("unmatched-audios/{id}/stream")]
+    [HttpHead("unmatched-audios/{id}/stream")]
     public async Task<IActionResult> StreamUnmatchedAudio(int id)
     {
         var audio = await _dbContext.UnmatchedAudioTracks.FindAsync(id);
@@ -1109,6 +1188,7 @@ public class BooksController : ControllerBase
         return PhysicalFile(audio.PhysicalPath, mimeType, enableRangeProcessing: true);
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPost("unmatched-audios/auto-match")]
     public IActionResult AutoMatchUnmatchedAudios([FromServices] Microsoft.Extensions.DependencyInjection.IServiceScopeFactory scopeFactory)
     {
@@ -1144,7 +1224,7 @@ public class BooksController : ControllerBase
                                 }
                             }
                             
-                            book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack });
+                            book.AudioTracks.Add(new QuimeraReader.Domain.Entities.BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack, FileName = LibraryPathUtils.SafeFileName(audio.OriginalFileName) });
                             book.ProcessingStatus = "PENDING_SYNC";
                             db.UnmatchedAudioTracks.Remove(audio);
                             await db.SaveChangesAsync();

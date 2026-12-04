@@ -91,7 +91,52 @@ public class CoverRepairService
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, bytes, cancellationToken);
         book.CoverImagePath = path;
+        book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
         return source;
+    }
+
+    /// <summary>
+    /// Portada externa (CoverImagePath = http...): se descarga una vez y se guarda en la biblioteca, para servirla
+    /// desde el propio servidor en vez de redirigir al servicio externo. No guarda en la base de datos.
+    /// </summary>
+    public async Task<bool> CacheExternalAsync(Book book, string? libraryRoot, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(book.CoverImagePath) || !book.CoverImagePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return false;
+
+        var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(10);
+        var bytes = await TryDownloadAnyAsync(client, new[] { book.CoverImagePath.Replace("http://", "https://"), book.CoverImagePath }.Distinct(), cancellationToken);
+        if (bytes == null) return false;
+
+        var epubPath = LibraryPathResolver.Resolve(book.EpubFilePath, libraryRoot);
+        var path = CoverPathFor(book, epubPath, libraryRoot, ImageExtension(bytes));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, bytes, cancellationToken);
+        book.CoverImagePath = path;
+        book.MarkCoverChanged();
+        return true;
+    }
+
+    /// <summary>
+    /// Reparación en segundo plano de una portada que se pidió y no estaba en disco: del EPUB, si no de su URL externa.
+    /// Si el EPUB está y no trae portada, y la ruta guardada apunta a un archivo local que ya no existe, se borra la
+    /// ruta: el libro pasa a "sin portada" y los clientes dejan de pedirla (y de recibir 404). No guarda en la BD.
+    /// </summary>
+    public async Task<Source> RepairMissingAsync(Book book, string? libraryRoot, CancellationToken cancellationToken = default)
+    {
+        if (HasLocalCover(book, libraryRoot)) return Source.None;
+
+        var source = await RepairAsync(book, libraryRoot, online: false, cancellationToken: cancellationToken);
+        if (source != Source.None) return source;
+
+        if (await CacheExternalAsync(book, libraryRoot, cancellationToken)) return Source.Online;
+
+        bool isExternal = book.CoverImagePath?.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true;
+        if (!isExternal && !string.IsNullOrEmpty(book.CoverImagePath) && LibraryPathResolver.Resolve(book.EpubFilePath, libraryRoot) != null)
+        {
+            book.CoverImagePath = null;
+        }
+        return Source.None;
     }
 
     /// <summary>

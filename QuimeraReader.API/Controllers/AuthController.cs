@@ -1,54 +1,215 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using QuimeraReader.API.Security;
+using QuimeraReader.Infrastructure;
+using QuimeraReader.Infrastructure.Identity;
 
 namespace QuimeraReader.API.Controllers;
 
+/// <summary>Inicio y cierre de sesión, configuración inicial y "Mi cuenta".</summary>
 [ApiController]
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly ApiKeyAuth _auth;
+    // Un único mensaje para todo fallo de login: no revela si el usuario existe, está bloqueado o caducado
+    private const string GenericLoginError = "Usuario o contraseña incorrectos.";
 
-    public AuthController(ApiKeyAuth auth)
+    // Hash de una contraseña cualquiera: se verifica contra él cuando el usuario no existe, para tardar lo mismo
+    private static readonly Lazy<string> DummyHash = new(() => new PasswordHasher<AppUser>().HashPassword(new AppUser(), Guid.NewGuid().ToString()));
+
+    private readonly UserManager<AppUser> _users;
+    private readonly SessionService _sessions;
+    private readonly UserBootstrapper _bootstrapper;
+    private readonly AppDbContext _db;
+    private readonly ILogger<AuthController> _logger;
+
+    public AuthController(UserManager<AppUser> users, SessionService sessions, UserBootstrapper bootstrapper, AppDbContext db, ILogger<AuthController> logger)
     {
-        _auth = auth;
+        _users = users;
+        _sessions = sessions;
+        _bootstrapper = bootstrapper;
+        _db = db;
+        _logger = logger;
     }
 
     public class LoginRequest
     {
-        public string ApiKey { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        /// <summary>"web" (cookie HttpOnly) o "native" (el token vuelve en la respuesta para usarlo como Bearer).</summary>
+        public string? Client { get; set; }
+        public string? DeviceName { get; set; }
     }
 
+    public class SetupRequest : LoginRequest
+    {
+        public string Code { get; set; } = string.Empty;
+    }
+
+    public class ChangePasswordRequest
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
+    public record UserInfo(int Id, string UserName, string Role, bool MustChangePassword, DateTime? ExpiresAt);
+
+    private UserInfo CurrentUserInfo() => new(
+        User.GetUserId(),
+        User.Identity?.Name ?? string.Empty,
+        User.IsAdmin() ? AppRoles.Admin : AppRoles.Reader,
+        User.HasClaim(c => c.Type == AuthConstants.MustChangePasswordClaim),
+        null);
+
     [HttpGet("status")]
+    [AllowAnonymous]
     public IActionResult GetStatus()
     {
-        return Ok(new { AuthRequired = _auth.IsEnabled, Authenticated = _auth.IsAuthenticated(HttpContext) });
+        var authenticated = User.Identity?.IsAuthenticated == true;
+        return Ok(new
+        {
+            SetupRequired = _bootstrapper.SetupPending,
+            Authenticated = authenticated,
+            User = authenticated ? CurrentUserInfo() : null,
+            // El cliente lo usa para no ofrecer la administración por el túnel público
+            PublicAccess = PublicTunnel.IsPublic(Request)
+        });
+    }
+
+    [HttpGet("me")]
+    [Authorize(Policy = Policies.Session)]
+    public async Task<IActionResult> Me()
+    {
+        var user = await _users.FindByIdAsync(User.GetUserId().ToString());
+        if (user == null) return Unauthorized();
+        var roles = await _users.GetRolesAsync(user);
+        return Ok(new UserInfo(user.Id, user.UserName ?? string.Empty, roles.FirstOrDefault() ?? AppRoles.Reader, user.MustChangePassword, user.ExpiresAt));
     }
 
     [HttpPost("login")]
-    [EnableRateLimiting("login")]
-    public IActionResult Login([FromBody] LoginRequest request)
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthSetup.LoginRateLimitPolicy)]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        if (!_auth.IsEnabled) return Ok(new { AuthRequired = false });
-        if (!_auth.IsValidKey(request.ApiKey)) return Unauthorized(new { error = "Clave de acceso incorrecta." });
-
-        // Cookie HttpOnly para el cliente web (mismo origen): cubre también <img>, <audio> y epub.js
-        Response.Cookies.Append(ApiKeyAuth.CookieName, _auth.CookieValue, new CookieOptions
+        var user = string.IsNullOrWhiteSpace(request.UserName) ? null : await _users.FindByNameAsync(request.UserName.Trim());
+        if (user == null)
         {
-            HttpOnly = true,
-            Secure = Request.IsHttps,
-            SameSite = SameSiteMode.Lax,
-            Expires = DateTimeOffset.UtcNow.AddYears(1),
-            Path = "/"
-        });
-        return Ok(new { AuthRequired = true });
+            new PasswordHasher<AppUser>().VerifyHashedPassword(new AppUser(), DummyHash.Value, request.Password ?? string.Empty);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
+        if (await _users.IsLockedOutAsync(user))
+        {
+            new PasswordHasher<AppUser>().VerifyHashedPassword(user, DummyHash.Value, request.Password ?? string.Empty);
+            _logger.LogWarning("Login rechazado para {User}: cuenta bloqueada temporalmente", user.UserName);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
+        if (!await _users.CheckPasswordAsync(user, request.Password ?? string.Empty))
+        {
+            await _users.AccessFailedAsync(user);
+            _logger.LogWarning("Contraseña incorrecta para {User} desde {Ip}", user.UserName, HttpContext.Connection.RemoteIpAddress);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
+        var now = DateTime.UtcNow;
+        if (!user.CanSignIn(now))
+        {
+            _logger.LogWarning("Login rechazado para {User}: cuenta deshabilitada o caducada", user.UserName);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
+        var role = (await _users.GetRolesAsync(user)).FirstOrDefault();
+        if (!AppRoles.IsValid(role)) return Unauthorized(new { error = GenericLoginError });
+        if (role == AppRoles.Admin && PublicTunnel.IsPublic(Request))
+        {
+            _logger.LogWarning("Login de administrador {User} rechazado: llegó por el túnel público", user.UserName);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
+        await _users.ResetAccessFailedCountAsync(user);
+        user.LastLoginAt = now;
+        await _users.UpdateAsync(user);
+
+        return await IssueSessionAsync(user, role!, request.Client, request.DeviceName, cancellationToken);
+    }
+
+    /// <summary>Configuración inicial: crea el primer administrador con el código de un solo uso del log.</summary>
+    [HttpPost("setup")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthSetup.LoginRateLimitPolicy)]
+    public async Task<IActionResult> Setup([FromBody] SetupRequest request, CancellationToken cancellationToken)
+    {
+        if (!_bootstrapper.SetupPending) return Conflict(new { error = "La configuración inicial ya está hecha." });
+        if (PublicTunnel.IsPublic(Request)) return StatusCode(StatusCodes.Status403Forbidden, new { error = "No disponible por acceso público." });
+        if (string.IsNullOrWhiteSpace(request.UserName)) return BadRequest(new { error = "Falta el nombre de usuario." });
+
+        var (user, errors) = await _bootstrapper.CompleteSetupAsync(_db, _users, request.Code, request.UserName, request.Password ?? string.Empty, cancellationToken);
+        if (user == null) return BadRequest(new { error = string.Join(" ", errors) });
+
+        user.LastLoginAt = DateTime.UtcNow;
+        await _users.UpdateAsync(user);
+        return await IssueSessionAsync(user, AppRoles.Admin, request.Client, request.DeviceName, cancellationToken);
+    }
+
+    private async Task<IActionResult> IssueSessionAsync(AppUser user, string role, string? client, string? deviceName, CancellationToken cancellationToken)
+    {
+        var native = string.Equals(client, UserSession.KindNative, StringComparison.OrdinalIgnoreCase);
+        var (token, session) = await _sessions.CreateAsync(user, native ? UserSession.KindNative : UserSession.KindWeb,
+            deviceName ?? Request.Headers.UserAgent.ToString(), cancellationToken);
+
+        var info = new UserInfo(user.Id, user.UserName ?? string.Empty, role, user.MustChangePassword, user.ExpiresAt);
+        if (native)
+        {
+            // Las apps guardan el token cifrado (SecureStorage / DPAPI) y lo mandan como Bearer
+            return Ok(new { User = info, Token = token, session.ExpiresAt });
+        }
+
+        SessionCookies.Append(HttpContext, token, session.ExpiresAt);
+        return Ok(new { User = info, session.ExpiresAt });
     }
 
     [HttpPost("logout")]
-    public IActionResult Logout()
+    [AllowAnonymous]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        Response.Cookies.Delete(ApiKeyAuth.CookieName, new CookieOptions { Path = "/" });
+        var sessionId = User.GetSessionId();
+        if (sessionId.HasValue) await _sessions.RevokeAsync(sessionId.Value, cancellationToken);
+        SessionCookies.Delete(HttpContext);
+        return Ok();
+    }
+
+    /// <summary>Cierra todas las sesiones del usuario en todos sus dispositivos (también esta).</summary>
+    [HttpPost("logout-all")]
+    [Authorize(Policy = Policies.Session)]
+    public async Task<IActionResult> LogoutEverywhere(CancellationToken cancellationToken)
+    {
+        await _sessions.RevokeAllAsync(User.GetUserId(), null, cancellationToken);
+        SessionCookies.Delete(HttpContext);
+        return Ok();
+    }
+
+    [HttpPost("change-password")]
+    [Authorize(Policy = Policies.Session)]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        var user = await _users.FindByIdAsync(User.GetUserId().ToString());
+        if (user == null) return Unauthorized();
+
+        var result = await _users.ChangePasswordAsync(user, request.CurrentPassword ?? string.Empty, request.NewPassword ?? string.Empty);
+        if (!result.Succeeded)
+        {
+            var wrongPassword = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch));
+            return BadRequest(new { error = wrongPassword ? "La contraseña actual no es correcta." : string.Join(" ", result.Errors.Select(e => e.Description)) });
+        }
+
+        user.MustChangePassword = false;
+        await _users.UpdateAsync(user);
+        // Las demás sesiones (posibles robos de la contraseña anterior) dejan de valer; esta sigue
+        await _sessions.RevokeAllAsync(user.Id, User.GetSessionId(), cancellationToken);
         return Ok();
     }
 }

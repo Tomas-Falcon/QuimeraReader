@@ -7,10 +7,14 @@ public interface IServerConfigService
     void SaveServerUrl(string url);
 
     /// <summary>
-    /// Clave de acceso a la API (QUIMERA_API_KEY del servidor). En la web es null: allí la sesión va en una cookie HttpOnly.
+    /// true en las apps nativas (MAUI/Desktop): la sesión es un token que se manda como <c>Authorization: Bearer</c>.
+    /// false en la web: allí la sesión va en una cookie HttpOnly que el navegador gestiona solo.
     /// </summary>
-    string? ApiKey { get; }
-    void SaveApiKey(string? apiKey);
+    bool UsesBearerToken { get; }
+
+    /// <summary>Token de sesión guardado de forma segura (SecureStorage / DPAPI). Siempre null en la web.</summary>
+    string? AuthToken { get; }
+    void SaveAuthToken(string? token);
 
     /// <summary>
     /// true si los medios (portadas, audio, EPUB) deben pedirse a través de <see cref="MediaProxy"/> en lugar de

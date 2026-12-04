@@ -1,0 +1,34 @@
+@* Portada de relleno: título y autor sobre un degradado cuyo color sale del id del libro (siempre el mismo para
+   cada libro). Se pinta debajo de la imagen mientras carga y se queda si el libro no tiene portada o falla. *@
+@namespace QuimeraReader.Shared.Components
+
+<div class="cover-placeholder @Class" style="@Style" aria-hidden="@(Decorative ? "true" : null)">
+    @if (!Compact)
+    {
+        <span class="cover-placeholder-title">@Title</span>
+        @if (!string.IsNullOrWhiteSpace(Author))
+        {
+            <span class="cover-placeholder-author">@Author</span>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Seed { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Author { get; set; }
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Solo el color (p. ej. detrás de una imagen que está cargando y que ya tiene su propio alt).</summary>
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool Decorative { get; set; } = true;
+
+    private string Style => GradientFor(Seed);
+
+    /// <summary>Degradado estable por libro: tono a partir del id (proporción áurea para que ids seguidos no se parezcan).</summary>
+    public static string GradientFor(int seed)
+    {
+        var hue = (int)(Math.Abs(seed * 137.508) % 360);
+        var hue2 = (hue + 35) % 360;
+        return $"background: linear-gradient(155deg, hsl({hue} 42% 34%) 0%, hsl({hue2} 48% 18%) 100%);";
+    }
+}

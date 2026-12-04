@@ -40,11 +40,12 @@ public interface IBookService
     Task UpdateCoverAsync(int bookId, UpdateCoverRequest request);
     Task SaveEpubLocationsAsync(int bookId, string locationsJson);
     void InvalidateCache();
+    void ClearAllCaches();
     string BaseAddress { get; }
 
     /// <summary>
-    /// URL absoluta para recursos que carga el navegador/WebView directamente (img, audio, epub.js).
-    /// Si el cliente usa API key (MAUI/Desktop) se añade como access_token, porque esas peticiones no llevan cabeceras.
+    /// URL para recursos que carga el navegador/WebView directamente (img, audio, epub.js). Nunca lleva la credencial:
+    /// en la web va la cookie y en las apps un proxy local añade la cabecera Authorization.
     /// </summary>
     string GetMediaUrl(string? url);
 }
@@ -88,19 +89,24 @@ public class BookService : IBookService
         bool isAbsolute = url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || url.StartsWith("data:") || url.StartsWith("blob:");
         var resolved = isAbsolute ? url : $"{baseAddress}/{url.TrimStart('/')}";
 
-        // MAUI Android: los recursos del servidor se piden por una ruta del propio origen que el host intercepta
-        // (añade la API key en cabecera, así que no hace falta access_token en la URL)
-        if (_serverConfig.UseNativeMediaProxy && baseAddress.Length > 0 && resolved.StartsWith(baseAddress + "/", StringComparison.OrdinalIgnoreCase))
+        bool fromServer = baseAddress.Length > 0 && resolved.StartsWith(baseAddress + "/", StringComparison.OrdinalIgnoreCase);
+        if (!fromServer) return resolved;
+
+        // MAUI Android/Windows: los recursos del servidor se piden por una ruta del propio origen que el host intercepta
+        // y reenvía con la cabecera Authorization. La credencial nunca va en la URL.
+        if (_serverConfig.UseNativeMediaProxy)
         {
             return MediaProxy.PathPrefix + resolved.Substring(baseAddress.Length + 1);
         }
 
-        // Solo se añade el token a URLs del propio servidor (no a portadas externas, data: ni blob:)
-        var apiKey = _serverConfig.ApiKey;
-        if (string.IsNullOrEmpty(apiKey) || baseAddress.Length == 0 || !resolved.StartsWith(baseAddress, StringComparison.OrdinalIgnoreCase)) return resolved;
+        // Desktop (Photino): el servidor local de loopback hace de proxy y añade el Bearer
+        if (_serverConfig.UsesBearerToken && _serviceProvider.GetService<ILocalMediaServer>()?.GetRemoteUrl(resolved.Substring(baseAddress.Length + 1)) is string proxied)
+        {
+            return proxied;
+        }
 
-        var separator = resolved.Contains('?') ? "&" : "?";
-        return $"{resolved}{separator}access_token={Uri.EscapeDataString(apiKey)}";
+        // Web: la cookie de sesión acompaña a <img>, <audio> y epub.js
+        return resolved;
     }
 
     public Book? GetCachedBook(int id) => _bookCache.TryGetValue(id, out var b) ? b : null;
@@ -111,6 +117,16 @@ public class BookService : IBookService
     public List<Book>? GetCachedRecommendations() => _recommendationsCache;
 
     public IEnumerable<Category>? GetCachedCategories() => _categoriesCache;
+
+    /// <summary>Al cambiar de usuario: nada de lo cacheado (estado, progreso) le pertenece al nuevo.</summary>
+    public void ClearAllCaches()
+    {
+        InvalidateCache();
+        _bookCache.Clear();
+        _categoriesCache = null;
+        _authorsCache = null;
+        _recommendationsCache = null;
+    }
 
     public void InvalidateCache()
     {
@@ -204,18 +220,19 @@ public class BookService : IBookService
 
             if (_queryCache.TryGetValue(cacheKey, out var staleCache))
             {
-                return staleCache.Result;
+                return staleCache.Result with { ServerUnreachable = true };
             }
 
             if (localRepo != null)
             {
-                try 
+                try
                 {
-                    return await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
+                    var local = await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
+                    return local with { ServerUnreachable = true };
                 }
                 catch { }
             }
-            return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = 0, Data = [] };
+            return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = 0, Data = [], ServerUnreachable = true };
         }
     }
 

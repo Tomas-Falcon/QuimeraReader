@@ -37,10 +37,14 @@ public class Program
             var config = sp.GetRequiredService<IServerConfigService>();
             var defaultUrl = "http://localhost:5000/";
             var url = config.ServerUrl ?? defaultUrl;
-            var client = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(60) };
-            if (!string.IsNullOrEmpty(config.ApiKey)) client.DefaultRequestHeaders.Add("X-Api-Key", config.ApiKey);
-            return client;
+            // La sesión va como Bearer (token protegido con DPAPI); el handler la lee en cada petición
+            return new HttpClient(new AuthHeaderHandler(() => config.AuthToken, new HttpClientHandler()))
+            {
+                BaseAddress = new Uri(url),
+                Timeout = TimeSpan.FromSeconds(60)
+            };
         });
+        appBuilder.Services.AddScoped<AuthStateService>();
 
         // Core Shared Services
         appBuilder.Services.AddScoped<IBookService, BookService>();
@@ -70,6 +74,14 @@ public class Program
             .SetSize(1280, 800)
             .SetUseOsDefaultSize(false)
             .Center();
+
+        // Icono de la ventana (X11 y Windows). En Wayland el icono sale del archivo .desktop: ver linux/install.sh
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "favicon.png");
+        if (File.Exists(iconPath))
+        {
+            try { app.MainWindow.SetIconFile(iconPath); }
+            catch (Exception ex) { Console.WriteLine($"[Icon] {ex.Message}"); }
+        }
 
         AppDomain.CurrentDomain.UnhandledException += (sender, error) =>
         {

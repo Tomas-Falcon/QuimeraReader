@@ -1,3 +1,5 @@
+using QuimeraReader.API.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuimeraReader.Application.Common;
@@ -29,7 +31,7 @@ public class SeriesController : ControllerBase
     }
 
     // Libro dentro de una saga o universo (lo justo para pintar la tarjeta)
-    internal static IQueryable<object> ProjectBooks(IQueryable<Book> books) => books
+    internal static IQueryable<object> ProjectBooks(IQueryable<Book> books, int userId) => books
         .OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesVolume).ThenBy(b => b.Title)
         .Select(b => new
         {
@@ -38,12 +40,15 @@ public class SeriesController : ControllerBase
             b.SeriesVolume,
             Authors = b.Authors.Where(a => a.Author != null).Select(a => a.Author!.Name).ToList(),
             HasCover = b.CoverImagePath != null && b.CoverImagePath != "",
+            b.CoverVersion,
             HasEpub = b.EpubFilePath != null && b.EpubFilePath != "",
             HasAudio = b.AudioTracks.Any(),
-            b.PercentageCompleted,
-            b.ReadingStatus
+            // Progreso y estado del usuario que consulta
+            PercentageCompleted = b.UserStates.Where(s => s.UserId == userId).Select(s => s.PercentageCompleted).FirstOrDefault(),
+            ReadingStatus = b.UserStates.Where(s => s.UserId == userId).Select(s => s.ReadingStatus).FirstOrDefault()
         });
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet]
     public async Task<IActionResult> GetSeries([FromQuery] string? search = null, [FromQuery] int? universeId = null,
         [FromQuery] bool withoutUniverse = false, [FromQuery] int offset = 0, [FromQuery] int limit = 60)
@@ -88,6 +93,7 @@ public class SeriesController : ControllerBase
             .ToListAsync();
         var authorsBySeries = authorPairs.GroupBy(p => p.SeriesId).ToDictionary(g => g.Key, g => g.Select(p => p.Name).OrderBy(n => n).Take(2).ToList());
 
+        var versions = await CoverUrls.VersionsAsync(_dbContext.Books, rows.Select(r => r.SampleBookId));
         var position = pageIds.Select((id, idx) => (id, idx)).ToDictionary(x => x.id, x => x.idx);
         return Ok(rows.OrderBy(r => position[r.Id]).Select(r => new
         {
@@ -97,10 +103,11 @@ public class SeriesController : ControllerBase
             r.UniverseName,
             r.BookCount,
             Authors = authorsBySeries.GetValueOrDefault(r.Id) ?? new List<string>(),
-            SampleCoverUrl = r.SampleBookId.HasValue ? $"api/media/books/{r.SampleBookId}/cover" : null
+            SampleCoverUrl = CoverUrls.Sample(r.SampleBookId, versions)
         }));
     }
 
+    [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetSeriesById(int id)
     {
@@ -110,10 +117,11 @@ public class SeriesController : ControllerBase
             .FirstOrDefaultAsync();
         if (series == null) return NotFound();
 
-        var books = await ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.SeriesId == id)).ToListAsync();
+        var books = await ProjectBooks(_dbContext.Books.AsNoTracking().Where(b => b.SeriesId == id), User.GetUserId()).ToListAsync();
         return Ok(new { series.Id, series.Name, series.UniverseId, series.UniverseName, Books = books });
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPut("{id:int}/universe")]
     public async Task<IActionResult> AssignUniverse(int id, [FromBody] AssignUniverseRequest request)
     {
@@ -126,6 +134,7 @@ public class SeriesController : ControllerBase
         return Ok();
     }
 
+    [Authorize(Policy = Policies.Admin)]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Rename(int id, [FromBody] RenameRequest request)
     {
@@ -140,6 +149,7 @@ public class SeriesController : ControllerBase
     }
 
     /// <summary>Estado del relleno de sagas de los libros ya importados (se ejecuta una vez en segundo plano).</summary>
+    [Authorize(Policy = Policies.Admin)]
     [HttpGet("backfill-status")]
     public async Task<IActionResult> GetBackfillStatus()
     {

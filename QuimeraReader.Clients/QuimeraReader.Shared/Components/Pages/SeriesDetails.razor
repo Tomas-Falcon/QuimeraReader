@@ -2,15 +2,28 @@
 @inject CollectionsService Collections
 @inject NavigationManager NavManager
 @inject ToastService ToastService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>@(_series?.Name ?? "Saga")</PageTitle>
+<AppPageTitle Text="@(_series?.Name ?? TranslationService["Nav_Series"])" />
 
 <div class="library-container">
-    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/series"))"><i class="bi bi-arrow-left me-1"></i> Sagas</button>
+    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/series"))"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> @TranslationService["Nav_Series"]</button>
 
-    @if (_series == null)
+    @if (_state == LoadState.Loading)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+    }
+    else if (_state == LoadState.NotFound)
+    {
+        <EmptyState Icon="bi-collection" Title="@TranslationService["Series_NotFoundTitle"]" Message="@TranslationService["Series_NotFoundMessage"]">
+            <a href="series" class="btn btn-outline-primary btn-sm">@TranslationService["Series_BackToList"]</a>
+        </EmptyState>
+    }
+    else if (_state == LoadState.Error || _series == null)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Series_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
     }
     else
     {
@@ -18,7 +31,7 @@
             <div>
                 <h2 class="mb-1">@_series.Name</h2>
                 <div class="collection-meta">
-                    @_series.Books.Count @(_series.Books.Count == 1 ? "libro" : "libros") · @string.Join(", ", _series.Books.SelectMany(b => b.Authors).Distinct().Take(3))
+                    @TranslationService.Count(_series.Books.Count, "Count_Books") · @string.Join(", ", _series.Books.SelectMany(b => b.Authors).Distinct().Take(3))
                 </div>
             </div>
 
@@ -29,27 +42,27 @@
                     <button class="btn btn-sm btn-outline-primary" @onclick="@(() => NavManager.NavigateTo($"/universe/{_series.UniverseId}"))">
                         <i class="bi bi-globe2 me-1"></i> @_series.UniverseName
                     </button>
-                    <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="Quitar del universo"><i class="bi bi-x-lg"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="@TranslationService["Universe_RemoveFromUniverse"]"><i class="bi bi-x-lg"></i></button>
                 }
                 else if (!_choosingUniverse)
                 {
-                    <button class="btn btn-sm btn-outline-primary" @onclick="StartChoosingAsync"><i class="bi bi-globe2 me-1"></i> Añadir a un universo</button>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="StartChoosingAsync"><i class="bi bi-globe2 me-1"></i> @TranslationService["Series_AddToUniverse"]</button>
                 }
 
                 @if (_choosingUniverse)
                 {
                     <select class="form-select form-select-sm" style="width: auto;" @bind="_selectedUniverseId">
-                        <option value="0">Elegir universo…</option>
+                        <option value="0">@TranslationService["Series_ChooseUniverse"]</option>
                         @foreach (var u in _universes)
                         {
                             <option value="@u.Id">@u.Name</option>
                         }
                     </select>
-                    <button class="btn btn-sm btn-primary" disabled="@(_selectedUniverseId == 0)" @onclick="@(() => AssignAsync(_selectedUniverseId))">Añadir</button>
-                    <span class="collection-meta">o</span>
-                    <input class="form-control form-control-sm" style="width: 180px;" placeholder="Nuevo universo" @bind="_newUniverseName" />
-                    <button class="btn btn-sm btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(_newUniverseName)" @onclick="CreateAndAssignAsync">Crear</button>
-                    <button class="btn btn-sm btn-link" @onclick="@(() => _choosingUniverse = false)">Cancelar</button>
+                    <button class="btn btn-sm btn-primary" disabled="@(_selectedUniverseId == 0)" @onclick="@(() => AssignAsync(_selectedUniverseId))">@TranslationService["Common_Add"]</button>
+                    <span class="collection-meta">@TranslationService["Series_Or"]</span>
+                    <input class="form-control form-control-sm" style="width: 180px;" placeholder="@TranslationService["Series_NewUniversePlaceholder"]" @bind="_newUniverseName" />
+                    <button class="btn btn-sm btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(_newUniverseName)" @onclick="CreateAndAssignAsync">@TranslationService["Common_Create"]</button>
+                    <button class="btn btn-sm btn-link" @onclick="@(() => _choosingUniverse = false)">@TranslationService["Button_Cancel"]</button>
                 }
             </div>
         </div>
@@ -72,17 +85,28 @@
     private int _selectedUniverseId;
     private string _newUniverseName = "";
 
-    protected override async Task OnParametersSetAsync()
+    private LoadState _state = LoadState.Loading;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    // Antes _series == null valía tanto para "cargando" como para "error": tras un 404 el spinner no se iba nunca
+    private async Task LoadAsync()
     {
         _series = null;
         _choosingUniverse = false;
+        _state = LoadState.Loading;
         try
         {
             _series = await Collections.GetSeriesByIdAsync(Id);
+            _state = _series == null ? LoadState.NotFound : LoadState.Loaded;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _state = LoadState.NotFound;
         }
         catch
         {
-            ToastService.ShowError("No se pudo cargar la saga.");
+            _state = LoadState.Error;
         }
     }
 
@@ -104,7 +128,7 @@
         }
         catch
         {
-            ToastService.ShowError("No se pudo cambiar el universo.");
+            ToastService.ShowError(TranslationService["Series_UniverseChangeError"]);
         }
     }
 
@@ -113,7 +137,7 @@
         try
         {
             await Collections.CreateUniverseAsync(_newUniverseName, new[] { Id });
-            ToastService.ShowSuccess($"Universo \"{_newUniverseName.Trim()}\" creado.");
+            ToastService.ShowSuccess(TranslationService.Format("Series_UniverseCreated", _newUniverseName.Trim()));
             _choosingUniverse = false;
             _series = await Collections.GetSeriesByIdAsync(Id);
         }
@@ -123,7 +147,7 @@
         }
         catch
         {
-            ToastService.ShowError("No se pudo crear el universo.");
+            ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }
 }

@@ -34,13 +34,17 @@ public record Book
     public string? EpubLocationsCache { get; set; }
     public int? TotalPages { get; set; }
     
+    /// <summary>Versión de la portada en el servidor: cambia con cada portada nueva, así que la URL cambia sola.</summary>
+    public long CoverVersion { get; init; }
+
     // Virtual URLs para el frontend (generadas por MediaController)
-    public long CoverCacheBuster { get; set; } = 0;
     public string? LocalEpubPath { get; set; }
     public string? LocalCoverPath { get; set; }
     public string? LocalAudioPath { get; set; }
 
-    public string CoverUrl => string.IsNullOrEmpty(LocalCoverPath) ? ($"api/media/books/{Id}/cover" + (CoverCacheBuster > 0 ? $"?t={CoverCacheBuster}" : "")) : LocalCoverPath;
+    public string CoverUrl => string.IsNullOrEmpty(LocalCoverPath) ? CoverUrls.For(Id, CoverVersion) : LocalCoverPath;
+    /// <summary>Miniatura del servidor (200, 300 o 600 px de ancho); la copia local si el libro está descargado.</summary>
+    public string ThumbnailUrl(int width) => string.IsNullOrEmpty(LocalCoverPath) ? CoverUrls.For(Id, CoverVersion, width) : LocalCoverPath;
     public string EpubUrl => string.IsNullOrEmpty(LocalEpubPath) ? $"api/media/books/{Id}/file.epub" : LocalEpubPath;
     public string AudioUrl => string.IsNullOrEmpty(LocalAudioPath) ? $"api/media/books/{Id}/audio" : LocalAudioPath;
     public string PackageUrl => $"api/media/books/{Id}/package?format=audiobook";
@@ -53,6 +57,8 @@ public class AudioTrackDto
     public string FileName { get; set; } = "";
     // Copia offline de la pista en este dispositivo (ruta local o marcador blob: de IndexedDB); null si no se descargó
     public string? LocalPath { get; set; }
+    // Duración en segundos si el servidor la conoce (se calcula al sincronizar el texto); null si no
+    public double? DurationSeconds { get; set; }
 }
 
 public class UpdatePositionRequest
@@ -77,6 +83,13 @@ public record PaginatedResult<T>
     public int PageSize { get; init; }
     public T[] Data { get; init; } = [];
     public T[] Items => Data;
+
+    /// <summary>
+    /// Solo cliente: el servidor no respondió y el resultado sale de la caché o de las descargas offline (puede venir
+    /// vacío). Permite mostrar un error con "Reintentar" en vez de una biblioteca vacía.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ServerUnreachable { get; init; }
 }
 
 public record SystemSetting
@@ -181,6 +194,8 @@ public class ManagedAudioDto
     public bool IsMatched { get; set; }
     public int? BookId { get; set; }
     public string BookTitle { get; set; } = string.Empty;
+    public int? TrackNumber { get; set; }
+    public double? DurationSeconds { get; set; }
 }
 
 
@@ -208,7 +223,9 @@ public class SeriesBook
     public bool HasAudio { get; set; }
     public double? PercentageCompleted { get; set; }
     public string? ReadingStatus { get; set; }
-    public string CoverUrl => $"api/media/books/{Id}/cover";
+    public long CoverVersion { get; set; }
+    public string CoverUrl => CoverUrls.For(Id, CoverVersion);
+    public string ThumbnailUrl(int width) => CoverUrls.For(Id, CoverVersion, width);
 }
 
 public class SeriesDetail
@@ -244,4 +261,17 @@ public class UniverseSuggestion
 {
     public string Author { get; set; } = string.Empty;
     public List<SeriesSummary> Series { get; set; } = new();
+}
+
+/// <summary>
+/// URLs de portada con la misma forma que las construye el servidor (Application/Common/CoverUrls.cs):
+/// la versión (?v=) permite cachearlas como inmutables y una portada nueva es otra URL.
+/// </summary>
+public static class CoverUrls
+{
+    public const int CardWidth = 300;
+    public const int LargeWidth = 600;
+
+    public static string For(int bookId, long version, int? width = null) =>
+        width is int w ? $"api/media/books/{bookId}/cover?v={version}&w={w}" : $"api/media/books/{bookId}/cover?v={version}";
 }

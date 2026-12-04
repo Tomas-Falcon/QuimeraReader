@@ -12,15 +12,17 @@
 @inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @inject QuimeraReader.Shared.Services.ToastService ToastService
 @inject HttpClient Http
+@inject QuimeraReader.Shared.Services.AuthStateService Auth
+@using QuimeraReader.Shared.Services
 @using System.Net.Http.Json
 @namespace QuimeraReader.Shared.Components.Layout
 
-@if (ServerConfig.NeedsConfiguration)
+@if (ServerConfig.NeedsConfiguration || _changingServer)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 bg-dark text-light p-3">
-        <div class="card p-4 bg-secondary shadow-lg" style="max-width: 400px; width: 100%; border-radius: 16px;">
-            <h3 class="mb-3 text-center fw-bold">@(string.IsNullOrEmpty(TranslationService["Settings_WelcomeConfigTitle"]) || TranslationService["Settings_WelcomeConfigTitle"] == "Settings_WelcomeConfigTitle" ? "Bienvenido a QuimeraReader" : TranslationService["Settings_WelcomeConfigTitle"])</h3>
-            <p class="text-center small text-white-50 mb-4">@(string.IsNullOrEmpty(TranslationService["Settings_WelcomeConfigDesc"]) || TranslationService["Settings_WelcomeConfigDesc"] == "Settings_WelcomeConfigDesc" ? "Introduce la dirección de tu servidor QuimeraReader para sincronizar tu biblioteca." : TranslationService["Settings_WelcomeConfigDesc"])</p>
+    <div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
+        <div class="card p-4 qr-auth-card shadow-lg">
+            <h3 class="mb-3 text-center fw-bold">@TranslationService["Settings_WelcomeConfigTitle"]</h3>
+            <p class="text-center small text-muted mb-4">@TranslationService["Settings_WelcomeConfigDesc"]</p>
             <div class="mb-3">
                 <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" disabled="@_isTestingConfig" />
             </div>
@@ -28,80 +30,86 @@
                 @if (_isTestingConfig)
                 {
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    <span>Conectando...</span>
+                    <span>@TranslationService["Setup_Connecting"]</span>
                 }
                 else
                 {
-                    <span>Conectar</span>
+                    <span>@TranslationService["Settings_Connect"]</span>
                 }
             </button>
         </div>
     </div>
     <QuimeraReader.Shared.Components.ToastContainer />
 }
-else if (_needsLogin)
+else if (Auth.Status is AuthStatus.SetupRequired or AuthStatus.LoggedOut or AuthStatus.MustChangePassword)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 bg-dark text-light p-3">
-        <div class="card p-4 bg-secondary shadow-lg" style="max-width: 400px; width: 100%; border-radius: 16px;">
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_Title"]</h3>
-            <p class="text-center small text-white-50 mb-4">@TranslationService["Auth_Desc"]</p>
-            <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
-                <div class="mb-3">
-                    <input type="password" class="form-control" @bind="_loginKey" autocomplete="current-password" disabled="@_isLoggingIn" />
-                </div>
-                <button type="submit" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" disabled="@_isLoggingIn">
-                    @if (_isLoggingIn)
-                    {
-                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    }
-                    <span>@TranslationService["Auth_Login"]</span>
-                </button>
-            </form>
-        </div>
-    </div>
+    <AuthScreen OnChangeServer="ChangeServer" />
     <QuimeraReader.Shared.Components.ToastContainer />
+}
+else if (Auth.Status == AuthStatus.Unknown && !ServerConfig.UsesBearerToken)
+{
+    @* Web: hasta saber si hay sesión no se pinta la biblioteca (evita un parpadeo de contenido antes del login) *@
+    <div class="d-flex align-items-center justify-content-center vh-100" role="status">
+        <span class="spinner-border" aria-hidden="true"></span>
+        <span class="visually-hidden">@TranslationService["Setup_Connecting"]</span>
+    </div>
 }
 else
 {
-    <RadzenLayout Style="grid-template-areas: 'rz-header rz-header' 'rz-sidebar rz-body';">
+    <RadzenLayout class="@(IsReadingMode ? null : "qr-layout-docscroll")" Style="grid-template-areas: 'rz-header rz-header' 'rz-sidebar rz-body';">
         @if (!IsReadingMode)
         {
-            <RadzenHeader class="pt-safe" style="border-bottom: 1px solid var(--border-color); background-color: var(--bg-card); display: flex; align-items: center; justify-content: space-between; padding: 0 0.85rem; min-height: 56px;">
+            <RadzenHeader class="pt-safe qr-header">
                 <div class="d-flex align-items-center">
-                    <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" />
-                    <a href="/" class="text-decoration-none d-flex align-items-center" style="color: var(--text-main);">
-                        <span class="ms-1 fw-bold" style="font-size: 1.15rem; letter-spacing: -0.3px;">QuimeraReader</span>
-                    </a>
+                    <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" aria-label="@TranslationService["Layout_ToggleMenu"]" />
+                    <a href="/" class="qr-brand ms-1">QuimeraReader</a>
                 </div>
-                
+
                 <div class="d-flex align-items-center gap-2">
-                    @if (_scanStatus != null && _scanStatus.IsScanning)
+                    @if (Auth.IsAdmin && _scanStatus != null && _scanStatus.IsScanning)
                     {
-                        <div class="d-flex align-items-center gap-2 d-none d-md-flex text-primary fw-bold pulse-animation">
-                            <div class="spinner-grow spinner-grow-sm text-primary" role="status"></div>
-                            <span style="font-size: 0.85rem;">@(_scanStatus.TotalFilesFound > 0 ? $"{(_scanStatus.FilesProcessed * 100) / _scanStatus.TotalFilesFound}%" : "...")</span>
+                        <div class="qr-scan-progress d-none d-md-inline-flex" role="status" title="@TranslationService["Layout_ScanningLibrary"]">
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                            <span>@(_scanStatus.TotalFilesFound > 0 ? $"{(_scanStatus.FilesProcessed * 100) / _scanStatus.TotalFilesFound}%" : "...")</span>
                         </div>
                     }
 
-                    <!-- Botón rápido de estado Online / Modo Offline -->
-                    <button class="btn btn-sm @(NetworkStateService.IsOffline ? "btn-warning text-dark fw-bold" : "btn-outline-success") d-flex align-items-center gap-1 rounded-pill px-2 py-1"
-                            @onclick="ToggleOfflineMode"
-                            title="@(NetworkStateService.IsOffline ? "Modo Offline activo (Pulsa para conectar)" : "Conectado al servidor (Pulsa para forzar Modo Offline)")">
-                        <i class="bi @(NetworkStateService.IsOffline ? "bi-wifi-off" : "bi-wifi")"></i>
-                        <span class="small d-none d-sm-inline">@(NetworkStateService.IsOffline ? "Offline" : "Online")</span>
-                    </button>
+                    <!-- Estado de conexión: solo informa. Cambiar a sin conexión está en el menú ⋮ (antes un clic accidental te dejaba offline) -->
+                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "")" role="status"
+                          title="@(NetworkStateService.IsOffline ? (NetworkStateService.IsForceOffline ? TranslationService["Layout_StatusForcedOffline"] : TranslationService["Layout_StatusNoServer"]) : TranslationService["Layout_StatusConnected"])">
+                        <span class="qr-status-dot" aria-hidden="true"></span>
+                        <span class="d-none d-sm-inline">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        <span class="visually-hidden d-sm-none">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                    </span>
 
-                    <!-- Selector de idioma y re-escaneo solo en pantallas medianas/grandes para no saturar el móvil -->
+                    <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
                     <div class="d-none d-md-flex align-items-center gap-2">
                         <RadzenDropDown TValue="string" Value="@_currentLang" Data="@_languages" ValueProperty="Code" TextProperty="Name" Change="OnLanguageChanged" Style="width: 85px;" />
-                        <RadzenButton Icon="cloud_download" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="FetchMissingMetadata" IsBusy="@_isFetchingMetadata" title="Buscar metadatos faltantes" />
                     </div>
 
-                    <RadzenButton Icon="@(isDarkTheme ? "light_mode" : "dark_mode")" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="ToggleThemeAsync" title="Cambiar tema" />
+                    <RadzenButton Icon="@(isDarkTheme ? "light_mode" : "dark_mode")" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Medium" Click="ToggleThemeAsync"
+                                  title="@(isDarkTheme ? TranslationService["Layout_UseLightTheme"] : TranslationService["Layout_UseDarkTheme"])" aria-label="@(isDarkTheme ? TranslationService["Layout_UseLightTheme"] : TranslationService["Layout_UseDarkTheme"])" />
+
+                    <RadzenMenu Responsive="false" Click="OnHeaderMenuClick" class="qr-header-menu">
+                        <RadzenMenuItem Icon="more_vert" title="@TranslationService["Layout_MoreOptions"]" aria-label="@TranslationService["Layout_MoreOptions"]">
+                            <RadzenMenuItem Text="@(NetworkStateService.IsForceOffline ? TranslationService["Layout_GoOnline"] : TranslationService["Layout_GoOffline"])"
+                                            Icon="@(NetworkStateService.IsForceOffline ? "wifi" : "wifi_off")" Value="@("offline")" />
+                            @if (Auth.IsAdmin)
+                            {
+                                <RadzenMenuItem Text="@(_isFetchingMetadata ? TranslationService["Layout_FetchingMetadata"] : TranslationService["Layout_FetchMissingMetadata"])" Icon="cloud_download"
+                                                Value="@("metadata")" Disabled="@(_isFetchingMetadata || NetworkStateService.IsOffline)" />
+                            }
+                            @if (Auth.User != null)
+                            {
+                                <RadzenMenuItem Text="@TranslationService["Nav_Account"]" Icon="person" Value="@("account")" />
+                                <RadzenMenuItem Text="@TranslationService["Nav_Logout"]" Icon="logout" Value="@("logout")" Disabled="@NetworkStateService.IsOffline" />
+                            }
+                        </RadzenMenuItem>
+                    </RadzenMenu>
                 </div>
             </RadzenHeader>
 
-            <RadzenSidebar @bind-Expanded="@_sidebarExpanded" style="background-color: var(--bg-card); border-right: 1px solid var(--border-color); z-index: 1050;">
+            <RadzenSidebar @bind-Expanded="@_sidebarExpanded" class="qr-sidebar">
                 <NavMenu />
             </RadzenSidebar>
         }
@@ -119,7 +127,7 @@ else
                 <i class="bi bi-house-door-fill"></i>
                 <span>@TranslationService["Nav_Library"]</span>
             </a>
-            <a href="categories" class="mobile-nav-item @(IsRouteActive("categories") || IsRouteActive("authors") ? "active" : "")">
+            <a href="categories" class="mobile-nav-item @(IsRouteActive("categories") ? "active" : "")">
                 <i class="bi bi-grid-fill"></i>
                 <span>@TranslationService["Nav_Genres"]</span>
             </a>
@@ -131,32 +139,45 @@ else
             {
                 <a href="offline-library" class="mobile-nav-item @(IsRouteActive("offline-library") ? "active" : "")">
                     <i class="bi bi-cloud-arrow-down-fill"></i>
-                    <span>Offline</span>
+                    <span>@TranslationService["Nav_OfflineLibrary"]</span>
                 </a>
             }
-            <a href="settings" class="mobile-nav-item @(IsRouteActive("settings") ? "active" : "")">
-                <i class="bi bi-gear-fill"></i>
-                <span>@TranslationService["Nav_Settings"]</span>
-            </a>
+            @if (Auth.IsAdmin)
+            {
+                <a href="settings" class="mobile-nav-item @(IsRouteActive("settings") ? "active" : "")">
+                    <i class="bi bi-gear-fill"></i>
+                    <span>@TranslationService["Nav_Settings"]</span>
+                </a>
+            }
+            else
+            {
+                <a href="account" class="mobile-nav-item @(IsRouteActive("account") ? "active" : "")">
+                    <i class="bi bi-person-circle"></i>
+                    <span>@TranslationService["Nav_Account"]</span>
+                </a>
+            }
         </nav>
     }
 
     <QuimeraReader.Shared.Components.ToastContainer />
     <RadzenDialog />
+    @* Al girar el móvil o cambiar el tamaño de la ventana se recalcula si es móvil (antes solo al arrancar) *@
+    <RadzenMediaQuery Query="(max-width: 767.98px)" Change="OnMobileQueryChanged" />
 }
 
 @code {
     private bool _sidebarExpanded = false;
     private bool _isMobile = false;
     private bool isDarkTheme = true;
-    private string _currentLang = "es";
+    // Única fuente de verdad: el servicio de traducción (el selector de Ajustes lee el mismo valor)
+    private string _currentLang => TranslationService.CurrentLanguage;
     private bool HasLocalRepo => ServiceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.ILocalBookRepository)) != null;
 
-    private List<dynamic> _languages = new List<dynamic>
-    {
-        new { Code = "es", Name = "ES" },
-        new { Code = "en", Name = "EN" }
-    };
+    // Solo los idiomas que tienen archivo de traducción, con su código corto para la cabecera
+    private List<QuimeraReader.Shared.Interfaces.LanguageOption> _languages =>
+        TranslationService.GetAvailableLanguages()
+            .Select(l => new QuimeraReader.Shared.Interfaces.LanguageOption { Code = l.Code, Name = l.Code.ToUpperInvariant() })
+            .ToList();
 
     private bool IsRouteActive(string relativePath, bool exact = false)
     {
@@ -166,28 +187,46 @@ else
         return currentPath.StartsWith(target, StringComparison.OrdinalIgnoreCase);
     }
 
+    private async Task OnHeaderMenuClick(MenuItemEventArgs args)
+    {
+        switch (args.Value as string)
+        {
+            case "offline":
+                ToggleOfflineMode();
+                break;
+            case "metadata":
+                await FetchMissingMetadata();
+                break;
+            case "account":
+                NavManager.NavigateTo("account");
+                break;
+            case "logout":
+                await Auth.LogoutAsync();
+                break;
+        }
+    }
+
     private void ToggleOfflineMode()
     {
         bool newForceState = !NetworkStateService.IsForceOffline;
         NetworkStateService.SetForceOffline(newForceState);
         if (newForceState)
         {
-            ToastService.ShowInfo("Modo Offline activado. Usando biblioteca descargada en el dispositivo.");
+            ToastService.ShowInfo(TranslationService["Layout_OfflineEnabled"]);
         }
         else
         {
-            ToastService.ShowSuccess("Modo Online activado.");
+            ToastService.ShowSuccess(TranslationService["Layout_OnlineEnabled"]);
         }
         StateHasChanged();
     }
 
     private async Task OnLanguageChanged(object value)
     {
-        if (value != null)
+        // El re-render llega por OnLanguageChanged (también si el cambio viene de Ajustes)
+        if (value?.ToString() is { Length: > 0 } lang)
         {
-            _currentLang = value.ToString()!;
-            await TranslationService.LoadLanguageAsync(_currentLang);
-            StateHasChanged();
+            await TranslationService.LoadLanguageAsync(lang);
         }
     }
 
@@ -200,13 +239,14 @@ else
     protected override void OnInitialized()
     {
         NetworkStateService.OnNetworkStateChanged += HandleNetworkChange;
-        TranslationService.OnTranslationsLoaded += HandleTranslationsLoaded;
+        TranslationService.OnLanguageChanged += HandleTranslationsLoaded;
         _ = NetworkStateService.InitializeAsync();
 
         NavManager.LocationChanged += OnLocationChanged;
+        Auth.Changed += HandleAuthChanged;
         if (!ServerConfig.NeedsConfiguration)
         {
-            _ = CheckAuthAsync();
+            _ = Auth.RefreshAsync(_cts.Token);
             _ = PollScanStatusAsync();
         }
         
@@ -250,9 +290,19 @@ else
         InvokeAsync(StateHasChanged);
     }
 
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
     private void HandleNetworkChange()
     {
         InvokeAsync(StateHasChanged);
+        if (!NetworkStateService.IsOffline && Auth.Status is AuthStatus.Offline or AuthStatus.Unknown)
+        {
+            // Arrancó sin servidor: al volver la red se comprueba la sesión (puede haber caducado mientras tanto)
+            _ = Auth.RefreshAsync(_cts.Token);
+        }
         if (!NetworkStateService.IsOffline)
         {
             var worker = (QuimeraReader.Shared.Interfaces.IOfflineSyncWorker?)ServiceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.IOfflineSyncWorker));
@@ -270,7 +320,8 @@ else
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
             while (await timer.WaitForNextTickAsync(_cts.Token))
             {
-                if (!IsReadingMode && !NetworkStateService.IsOffline)
+                // El indicador de escaneo solo se ve en pantallas medianas/grandes: en móvil o con la pestaña oculta no se consulta
+                if (Auth.IsAdmin && !IsReadingMode && !NetworkStateService.IsOffline && !_isMobile && await IsDocumentVisibleAsync())
                 {
                     var prevScanning = _scanStatus?.IsScanning;
                     var prevProcessed = _scanStatus?.FilesProcessed;
@@ -285,11 +336,24 @@ else
         catch { }
     }
     
+    private async Task<bool> IsDocumentVisibleAsync()
+    {
+        try
+        {
+            return await JSRuntime.InvokeAsync<bool>("qrDocument.isVisible");
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     public void Dispose()
     {
         NetworkStateService.OnNetworkStateChanged -= HandleNetworkChange;
-        TranslationService.OnTranslationsLoaded -= HandleTranslationsLoaded;
+        TranslationService.OnLanguageChanged -= HandleTranslationsLoaded;
         NavManager.LocationChanged -= OnLocationChanged;
+        Auth.Changed -= HandleAuthChanged;
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -317,63 +381,13 @@ else
 
     private bool _isTestingConfig = false;
 
-    private bool _needsLogin = false;
-    private bool _isLoggingIn = false;
-    private string _loginKey = string.Empty;
+    // Apps nativas: desde la pantalla de login se puede volver a elegir servidor (Ajustes es solo para administradores)
+    private bool _changingServer;
 
-    private sealed class AuthStatus
+    private void ChangeServer()
     {
-        public bool AuthRequired { get; set; }
-        public bool Authenticated { get; set; }
-    }
-
-    // Si el servidor exige QUIMERA_API_KEY y no hay sesión (cookie en web, clave guardada en MAUI/Desktop) se muestra el login.
-    // Sin red no se bloquea: el modo offline sigue funcionando con la biblioteca local.
-    private async Task CheckAuthAsync()
-    {
-        try
-        {
-            var status = await Http.GetFromJsonAsync<AuthStatus>("api/auth/status", _cts.Token);
-            if (status != null && status.AuthRequired && !status.Authenticated)
-            {
-                _needsLogin = true;
-                await InvokeAsync(StateHasChanged);
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[Auth] No se pudo comprobar el estado de autenticación: {ex.Message}");
-        }
-    }
-
-    private async Task LoginAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_loginKey) || _isLoggingIn) return;
-        _isLoggingIn = true;
-
-        try
-        {
-            using var response = await Http.PostAsJsonAsync("api/auth/login", new { ApiKey = _loginKey.Trim() });
-            if (response.IsSuccessStatusCode)
-            {
-                // Web: el servidor ya ha fijado la cookie. MAUI/Desktop: la clave se envía en cada petición desde ahora.
-                ServerConfig.SaveApiKey(_loginKey.Trim());
-                NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
-                return;
-            }
-
-            ToastService.ShowError(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
-                ? TranslationService["Auth_TooManyAttempts"]
-                : TranslationService["Auth_InvalidKey"]);
-        }
-        catch
-        {
-            ToastService.ShowError(TranslationService["Auth_ServerUnreachable"]);
-        }
-        finally
-        {
-            _isLoggingIn = false;
-        }
+        _serverInput = ServerConfig.ServerUrl ?? "http://";
+        _changingServer = true;
     }
 
     private async Task SaveConfig()
@@ -401,7 +415,7 @@ else
         try
         {
             using var testClient = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            var pingUri = new Uri(testUri, "api/health"); // público: no requiere la API key
+            var pingUri = new Uri(testUri, "api/health"); // público: no requiere sesión
             using var response = await testClient.GetAsync(pingUri);
             if (response.IsSuccessStatusCode)
             {
@@ -418,6 +432,11 @@ else
             StateHasChanged();
         }
 
+        // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
+        if (!string.Equals(ServerConfig.ServerUrl?.TrimEnd('/'), rawUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        {
+            ServerConfig.SaveAuthToken(null);
+        }
         ServerConfig.SaveServerUrl(rawUrl);
 
         if (canConnect)
@@ -438,17 +457,14 @@ else
         if (firstRender)
         {
             await TranslationService.InitializeAsync();
-            var storedLang = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "preferredLanguage");
-            if (!string.IsNullOrEmpty(storedLang)) _currentLang = storedLang;
+
+            // theme.js ya aplicó el tema (guardado o el del sistema); se lee el que está en pantalla, no localStorage
+            var theme = await JSRuntime.InvokeAsync<string>("themeManager.getTheme");
+            isDarkTheme = theme != "light";
             
-            var theme = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "theme");
-            if (theme == "light")
-            {
-                isDarkTheme = false;
-            }
-            
-            var screenWidth = await JSRuntime.InvokeAsync<int>("eval", "window.innerWidth");
-            _isMobile = screenWidth < 768;
+            // Mismo corte que las media queries del CSS. No se usa window.innerWidth: en Android es el viewport de
+            // diseño, que crece si el contenido desborda (p. ej. tras girar el móvil) y dejaba la app en modo escritorio.
+            _isMobile = await JSRuntime.InvokeAsync<bool>("eval", "window.matchMedia('(max-width: 767.98px)').matches");
             var expanded = !_isMobile;
             bool changed = expanded != _sidebarExpanded || !isDarkTheme;
             _sidebarExpanded = expanded;
@@ -457,6 +473,15 @@ else
             // Un único re-render del layout solo si algo visual cambió (ya no hay spinner que bloquee @Body)
             if (changed) StateHasChanged();
         }
+    }
+
+    private void OnMobileQueryChanged(bool isMobile)
+    {
+        if (isMobile == _isMobile) return;
+        _isMobile = isMobile;
+        // Móvil: menú lateral cerrado (barra inferior); escritorio: abierto, como al arrancar
+        _sidebarExpanded = !isMobile;
+        StateHasChanged();
     }
 
     private async Task ToggleThemeAsync()

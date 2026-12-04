@@ -19,6 +19,8 @@ public record BookDto
     
     public bool IsAvailableOffline { get; init; }
     public bool HasCover { get; init; }
+    /// <summary>Versión de la portada: va en su URL (?v=) para poder cachearla como inmutable.</summary>
+    public long CoverVersion { get; init; }
     public bool HasEpub { get; init; }
     public bool HasAudio { get; init; }
     public bool IsAligned { get; init; }
@@ -66,4 +68,7 @@ public class ManagedAudioDto
     public bool IsMatched { get; set; }
     public int? BookId { get; set; }
     public string BookTitle { get; set; } = string.Empty;
+    // Solo para pistas asignadas: número de pista dentro del libro y duración (si se conoce)
+    public int? TrackNumber { get; set; }
+    public double? DurationSeconds { get; set; }
 }

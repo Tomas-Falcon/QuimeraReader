@@ -7,26 +7,27 @@
 @inject NavigationManager NavManager
 @inject Radzen.DialogService DialogService
 @inject ToastService ToastService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Autores</PageTitle>
+<AppPageTitle Text="@TranslationService["Nav_Authors"]" />
 
 <div class="library-container">
     <div class="library-toolbar d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <h2 class="mb-0"><span class="bi bi-people-fill text-primary me-2"></span> Autores</h2>
+        <h1 class="qr-page-title mb-0"><span class="bi bi-people-fill qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Authors_Title"]</h1>
         
         <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 align-items-stretch align-items-sm-center w-100">
             @if (_selectionMode)
             {
-                <span class="text-primary fw-bold me-2">@_selectedAuthorIds.Count seleccionados</span>
-                <RadzenButton Text="Cancelar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="Borrar Seleccionados" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
+                <span class="text-primary fw-bold me-2">@TranslationService.Format("Bulk_Selected", _selectedAuthorIds.Count)</span>
+                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
+                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
             }
             else
             {
-                <RadzenButton Text="Seleccionar" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
             }
             <div class="search-box" style="flex: 1 1 250px;">
-                <RadzenTextBox Placeholder="Buscar autor..." Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
+                <RadzenTextBox Placeholder="@TranslationService["Authors_SearchPlaceholder"]" Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
             </div>
         </div>
     </div>
@@ -35,41 +36,41 @@
     {
         <div class="text-center mt-5">
             <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
-            <p class="mt-3 text-muted">Cargando autores...</p>
+            <p class="mt-3 text-muted">@TranslationService["Authors_Loading"]</p>
         </div>
     }
     else if (!FilteredAuthors.Any())
     {
         <div class="empty-state text-center py-5">
             <i class="bi bi-person-x" style="font-size: 4rem; color: var(--text-muted);"></i>
-            <h3 class="mt-3">Sin resultados</h3>
-            <p class="text-muted">No se encontraron autores que coincidan con la búsqueda.</p>
+            <h3 class="mt-3">@TranslationService["Library_NoResultsTitle"]</h3>
+            <p class="text-muted">@TranslationService["Authors_NoResults"]</p>
         </div>
     }
     else
     {
-        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-4 m-0">
+        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-2 g-sm-3 g-md-4 m-0">
             @foreach (var author in FilteredAuthors)
             {
                 var isSelected = _selectedAuthorIds.Contains(author.Id);
                 <div class="col position-relative" @key="author.Id">
                     @if (_selectionMode)
                     {
-                        <div class="position-absolute" style="top: 10px; right: 20px; z-index: 10;">
+                        <div class="position-absolute" style="top: 8px; right: 14px; z-index: var(--qr-z-raised);">
                             <RadzenCheckBox TValue="bool" Value="isSelected" Change="@(args => ToggleAuthorSelection(author.Id, args))" />
                         </div>
                     }
 
-                    <div class="card h-100 bg-dark text-light border-secondary shadow-sm author-card @(isSelected ? "border-primary" : "")" 
+                    <div class="card h-100 qr-tile author-card @(isSelected ? "border-primary" : "")" 
                          @onclick="() => HandleCardClick(author)" 
                          style="cursor: pointer; border-radius: 12px; overflow: hidden; transition: transform 0.2s; @(isSelected ? "box-shadow: 0 0 0 2px var(--rz-primary) !important;" : "")">
                         
-                        <div class="author-cover position-relative" style="aspect-ratio: 1; background: #222;">
+                        <div class="author-cover position-relative" style="aspect-ratio: 1; background: var(--qr-surface-2);">
                             @if (!string.IsNullOrEmpty(author.SampleCoverUrl))
                             {
                                 <img src="@BookService.GetMediaUrl(author.SampleCoverUrl)" alt="@author.Name" loading="lazy" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px);" />
                                 <div class="position-absolute top-50 start-50 translate-middle text-center">
-                                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-lg mx-auto" style="width: 70px; height: 70px;">
+                                    <div class="qr-avatar rounded-circle d-flex align-items-center justify-content-center shadow-lg mx-auto qr-tile-avatar">
                                         <span class="fw-bold fs-3">@(author.Name.FirstOrDefault())</span>
                                     </div>
                                 </div>
@@ -77,15 +78,15 @@
                             else
                             {
                                 <div class="d-flex align-items-center justify-content-center h-100">
-                                    <div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 70px; height: 70px;">
+                                    <div class="qr-avatar qr-avatar-neutral rounded-circle d-flex align-items-center justify-content-center shadow-lg qr-tile-avatar">
                                         <i class="bi bi-person fs-1"></i>
                                     </div>
                                 </div>
                             }
                         </div>
-                        <div class="card-body text-center p-3">
-                            <h6 class="card-title fw-bold mb-1 text-truncate" title="@author.Name">@author.Name</h6>
-                            <small class="text-white-50">@author.BookCount libros</small>
+                        <div class="card-body text-center p-2 p-md-3">
+                            <h6 class="card-title qr-tile-name mb-1" title="@author.Name">@author.Name</h6>
+                            <small class="text-muted">@TranslationService.Count(author.BookCount, "Count_Books")</small>
                         </div>
                     </div>
                 </div>
@@ -95,7 +96,7 @@
         @if (_hasMore)
         {
             <div class="text-center my-4">
-                <RadzenButton Text="Mostrar más" Click="LoadMoreAsync" IsBusy="@_isLoadingMore" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                <RadzenButton Text="@TranslationService["Common_ShowMore"]" Click="LoadMoreAsync" IsBusy="@_isLoadingMore" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
             </div>
         }
     }
@@ -208,22 +209,22 @@
         if (_selectedAuthorIds.Count == 0) return;
 
         var result = await DialogService.Confirm(
-            $"¡ATENCIÓN! Vas a borrar {_selectedAuthorIds.Count} autores. Esta acción ELIMINARÁ PERMANENTEMENTE todos sus libros y archivos físicos del disco (EPUBs, audios, portadas).", 
-            "⚠️ ¿Eliminar Autores y sus Libros?", 
-            new ConfirmOptions() { OkButtonText = "Sí, ELIMINAR TODO", CancelButtonText = "Cancelar" });
+            TranslationService.Count(_selectedAuthorIds.Count, "Authors_DeleteConfirmMessage"), 
+            TranslationService["Authors_DeleteConfirmTitle"], 
+            new ConfirmOptions() { OkButtonText = TranslationService["Authors_DeleteConfirmOk"], CancelButtonText = TranslationService["Button_Cancel"] });
 
         if (result == true)
         {
             // Second confirmation just to be sure!
             var secondConfirm = await DialogService.Confirm(
-                "¿Estás ABSOLUTAMENTE SEGURO? Los archivos borrados del disco duro no se pueden recuperar.", 
-                "Última Confirmación", 
-                new ConfirmOptions() { OkButtonText = "Borrar permanentemente", CancelButtonText = "Cancelar" });
+                TranslationService["Authors_DeleteFinalMessage"], 
+                TranslationService["Authors_DeleteFinalTitle"], 
+                new ConfirmOptions() { OkButtonText = TranslationService["Authors_DeleteFinalOk"], CancelButtonText = TranslationService["Button_Cancel"] });
 
             if (secondConfirm == true)
             {
                 await BookService.DeleteAuthorsAsync(_selectedAuthorIds.ToArray());
-                ToastService.ShowSuccess("Autores y libros eliminados de forma permanente.");
+                ToastService.ShowSuccess(TranslationService["Authors_Deleted"]);
                 _selectionMode = false;
                 _selectedAuthorIds.Clear();
                 await LoadDataAsync();

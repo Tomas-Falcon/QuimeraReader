@@ -110,6 +110,9 @@ public static class LibraryFileAudit
             .GroupBy(x => x.BookId).ToDictionary(g => g.Key, g => g.Min(x => x.Name) ?? "");
         var withAudio = (await db.BookAudioTracks.AsNoTracking().Select(t => t.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withNotes = (await db.BookAnnotations.AsNoTracking().Select(a => a.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var withState = (await db.UserBookStates.AsNoTracking()
+            .Where(s => s.PercentageCompleted > 0 || s.CurrentAudioPosition > 0 || (s.ReadingStatus != null && s.ReadingStatus != "Unread"))
+            .Select(s => s.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         string TitleKey(int id, string title) => TextNormalizer.Fold(title) + "|" + TextNormalizer.Fold(firstAuthor.GetValueOrDefault(id));
 
         // Primera pasada: qué libros tienen su EPUB y qué archivos están ya en uso
@@ -153,7 +156,7 @@ public static class LibraryFileAudit
                     if (group.Samples.Count < 5) group.Samples.Add(book.EpubFilePath);
 
                     bool duplicate = presentTitles.Contains(TitleKey(book.Id, book.Title));
-                    bool progress = (book.PercentageCompleted ?? 0) > 0 || (book.CurrentAudioPosition ?? 0) > 0
+                    bool progress = withState.Contains(book.Id) || (book.PercentageCompleted ?? 0) > 0 || (book.CurrentAudioPosition ?? 0) > 0
                                     || (!string.IsNullOrEmpty(book.ReadingStatus) && book.ReadingStatus != "Unread");
                     if (duplicate) report.MissingWithDuplicate++;
                     if (progress) report.MissingWithProgress++;

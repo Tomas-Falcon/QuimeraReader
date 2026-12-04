@@ -1,7 +1,10 @@
 @page "/settings"
 @using QuimeraReader.Shared.Components
 @namespace QuimeraReader.Shared.Components.Pages
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>Ajustes - QuimeraReader</PageTitle>
+<AppPageTitle Text="@TranslationService["Nav_Settings"]" />
 
-<SettingsPanel />
+<AdminOnly>
+    <SettingsPanel />
+</AdminOnly>

@@ -1,0 +1,20 @@
+@namespace QuimeraReader.Shared.Components
+@* Estado vacío compartido (mismo marcado que el de Autores): búsquedas sin resultados, saga/universo/autor inexistente, errores de carga *@
+
+<div class="empty-state text-center py-5" role="status">
+    <i class="bi @Icon" style="font-size: 4rem; color: var(--text-muted);" aria-hidden="true"></i>
+    <h3 class="mt-3">@Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Message))
+    {
+        <p class="text-muted">@Message</p>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "bi-search";
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Message { get; set; }
+    /// <summary>Acciones opcionales (enlace de vuelta, botón de limpiar búsqueda…).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

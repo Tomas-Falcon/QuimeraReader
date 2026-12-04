@@ -4,6 +4,9 @@ namespace QuimeraReader.Domain.Entities
     {
         public int Id { get; set; }
         public int BookId { get; set; }
+        /// <summary>Dueño de la marca. null = marca de antes de los usuarios, pendiente de asignar al primer admin.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? UserId { get; set; }
         [System.Text.Json.Serialization.JsonIgnore]
         public Book? Book { get; set; }
         public string CfiRange { get; set; } = string.Empty;

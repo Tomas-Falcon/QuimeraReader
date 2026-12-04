@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
 using Microsoft.Maui.Storage;
 using QuimeraReader.Shared.Models;
@@ -139,8 +139,8 @@ namespace QuimeraReader.Mobile.Logging
 
                 var endpoint = new Uri(new Uri(serverUrl), "api/Logs");
                 using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = JsonContent.Create(logsToSend) };
-                var apiKey = Preferences.Default.Get(QuimeraReader.Mobile.Services.MobileServerConfigService.ApiKeyKey, "");
-                if (!string.IsNullOrWhiteSpace(apiKey)) request.Headers.Add("X-Api-Key", apiKey);
+                var token = QuimeraReader.Mobile.Services.MobileServerConfigService.CurrentToken;
+                if (!string.IsNullOrWhiteSpace(token)) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
                 using var response = await _logHttpClient.SendAsync(request);
                 if (response.IsSuccessStatusCode)
                 {

@@ -1,13 +1,13 @@
 @page "/not-found"
 @namespace QuimeraReader.Shared.Components.Pages
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<PageTitle>No encontrado - QuimeraReader</PageTitle>
+@* Sin <LayoutView>: el Router ya aplica MainLayout (DefaultLayout) a NotFoundPage; envolverlo duplicaba cabecera y menú *@
+<AppPageTitle Text="@TranslationService["NotFound_Title"]" />
 
-<LayoutView Layout="@typeof(QuimeraReader.Shared.Components.Layout.MainLayout)">
-    <div class="container py-5 text-center">
-        <i class="bi bi-compass text-warning" style="font-size: 3.5rem;"></i>
-        <h3 class="mt-3 text-light">Página no encontrada</h3>
-        <p class="text-muted">El contenido que buscas no existe o fue movido.</p>
-        <a href="/" class="btn btn-primary mt-2"><i class="bi bi-house-door me-1"></i> Volver al Inicio</a>
-    </div>
-</LayoutView>
+<div class="container py-5 text-center">
+    <i class="bi bi-compass text-warning" style="font-size: 3.5rem;" aria-hidden="true"></i>
+    <h1 class="h3 mt-3">@TranslationService["NotFound_Title"]</h1>
+    <p class="text-muted">@TranslationService["NotFound_Message"]</p>
+    <a href="" class="btn btn-primary mt-2"><i class="bi bi-house-door me-1" aria-hidden="true"></i> @TranslationService["NotFound_BackHome"]</a>
+</div>

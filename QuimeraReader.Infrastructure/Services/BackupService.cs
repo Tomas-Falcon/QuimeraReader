@@ -28,6 +28,10 @@ public class BackupService
     private readonly EpubScannerService _scanner;
     private readonly ILogger<BackupService> _logger;
 
+    // Restauración: usuarios por nombre y dueño (primer admin) para las copias anteriores a los usuarios
+    private Dictionary<string, int> _userIds = new(StringComparer.OrdinalIgnoreCase);
+    private int? _ownerId;
+
     public BackupService(AppDbContext db, EpubScannerService scanner, ILogger<BackupService> logger)
     {
         _db = db;
@@ -80,13 +84,30 @@ public class BackupService
         public string? SyncMapJson { get; set; }
         public List<BackupAnnotation> Annotations { get; set; } = new();
         public List<BackupAudioTrack> AudioTracks { get; set; } = new();
+        /// <summary>Estado de cada usuario (por nombre). Las copias anteriores a los usuarios no lo traen.</summary>
+        public List<BackupUserState> UserStates { get; set; } = new();
         /// <summary>Rutas dentro del ZIP (null en la copia solo JSON o si el archivo no existía).</summary>
         public string? EpubEntry { get; set; }
         public string? CoverEntry { get; set; }
     }
 
+    public class BackupUserState
+    {
+        public string UserName { get; set; } = "";
+        public string? ReadingStatus { get; set; }
+        public DateTime? LastReadAt { get; set; }
+        public double? PercentageCompleted { get; set; }
+        public string? CurrentEpubCfi { get; set; }
+        public double? CurrentAudioPosition { get; set; }
+        public int? CurrentAudioTrackNumber { get; set; }
+        public bool IsAvailableOffline { get; set; }
+        public bool IsReadInHardcover { get; set; }
+    }
+
     public class BackupAnnotation
     {
+        /// <summary>Dueño de la marca (null en copias anteriores a los usuarios).</summary>
+        public string? UserName { get; set; }
         public string CfiRange { get; set; } = "";
         public string SelectedText { get; set; } = "";
         public string? Note { get; set; }
@@ -132,12 +153,16 @@ public class BackupService
             .Include(b => b.SyncMap)
             .Include(b => b.Series)
             .Include(b => b.Universe)
+            .Include(b => b.UserStates)
             .Where(b => (b.ReadingStatus != null && b.ReadingStatus != "Unread") || b.IsAvailableOffline || b.LastReadAt != null
                         || b.PercentageCompleted > 0 || b.CurrentAudioPosition > 0 || b.CurrentEpubCfi != null
-                        || b.Annotations.Any() || b.AudioTracks.Any())
+                        || b.Annotations.Any() || b.AudioTracks.Any() || b.UserStates.Any())
             .AsSplitQuery()
             .OrderBy(b => b.Id)
             .ToListAsync(cancellationToken);
+
+        var userNames = await _db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.UserName ?? "", cancellationToken);
+        string? NameOf(int? userId) => userId.HasValue ? userNames.GetValueOrDefault(userId.Value) : null;
 
         var manifest = new Manifest();
         foreach (var b in books)
@@ -161,8 +186,16 @@ public class BackupService
                 SeriesVolume = b.SeriesVolume,
                 UniverseName = b.Universe?.Name,
                 SyncMapJson = b.SyncMap?.SyncMapJson,
+                UserStates = b.UserStates.Where(s => NameOf(s.UserId) != null).OrderBy(s => s.UserId).Select(s => new BackupUserState
+                {
+                    UserName = NameOf(s.UserId)!, ReadingStatus = s.ReadingStatus, LastReadAt = s.LastReadAt,
+                    PercentageCompleted = s.PercentageCompleted, CurrentEpubCfi = s.CurrentEpubCfi,
+                    CurrentAudioPosition = s.CurrentAudioPosition, CurrentAudioTrackNumber = s.CurrentAudioTrackNumber,
+                    IsAvailableOffline = s.IsAvailableOffline, IsReadInHardcover = s.IsReadInHardcover
+                }).ToList(),
                 Annotations = b.Annotations.OrderBy(a => a.CreatedAt).Select(a => new BackupAnnotation
                 {
+                    UserName = NameOf(a.UserId),
                     CfiRange = a.CfiRange, SelectedText = a.SelectedText, Note = a.Note, ColorHex = a.ColorHex,
                     CreatedAt = a.CreatedAt, UpdatedAt = a.UpdatedAt
                 }).ToList(),
@@ -278,6 +311,9 @@ public class BackupService
         if (manifest.Version > ManifestVersion) throw new InvalidDataException($"Copia de una versión más nueva ({manifest.Version}).");
         var report = new RestoreReport { BooksInBackup = manifest.Books.Count };
         var libraryRoot = await GetLibraryRootAsync(cancellationToken);
+        _userIds = await _db.Users.AsNoTracking().Where(u => u.UserName != null)
+            .ToDictionaryAsync(u => u.UserName!, u => u.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        _ownerId = await Identity.LegacyDataClaimer.FirstAdminIdAsync(_db, cancellationToken);
 
         foreach (var item in manifest.Books)
         {
@@ -443,11 +479,52 @@ public class BackupService
                             ?? _db.Universes.Add(new Universe { Name = item.UniverseName }).Entity;
         }
 
+        // Estado por usuario. Una copia anterior a los usuarios solo trae el estado "del libro": es del dueño.
+        var states = item.UserStates.Count > 0
+            ? item.UserStates
+            : _ownerId.HasValue && (item.LastReadAt != null || item.CurrentEpubCfi != null || item.IsAvailableOffline || item.IsReadInHardcover
+                                    || (!string.IsNullOrEmpty(item.ReadingStatus) && item.ReadingStatus != "Unread"))
+                ? new List<BackupUserState> { new()
+                {
+                    UserName = "", ReadingStatus = item.ReadingStatus, LastReadAt = item.LastReadAt, PercentageCompleted = item.PercentageCompleted,
+                    CurrentEpubCfi = item.CurrentEpubCfi, CurrentAudioPosition = item.CurrentAudioPosition,
+                    CurrentAudioTrackNumber = item.CurrentAudioTrackNumber, IsAvailableOffline = item.IsAvailableOffline, IsReadInHardcover = item.IsReadInHardcover
+                } }
+                : new List<BackupUserState>();
+        foreach (var saved in states)
+        {
+            var userId = saved.UserName.Length == 0 ? _ownerId : _userIds.TryGetValue(saved.UserName, out var id) ? id : null;
+            if (userId == null || book.Id == 0) continue;
+            var state = await UserBookStates.GetOrAddAsync(_db, userId.Value, book.Id, cancellationToken);
+            if (saved.LastReadAt != null && (state.LastReadAt == null || saved.LastReadAt > state.LastReadAt))
+            {
+                state.LastReadAt = saved.LastReadAt;
+                state.CurrentEpubCfi = saved.CurrentEpubCfi ?? state.CurrentEpubCfi;
+                state.PercentageCompleted = saved.PercentageCompleted ?? state.PercentageCompleted;
+                state.CurrentAudioPosition = saved.CurrentAudioPosition ?? state.CurrentAudioPosition;
+                state.CurrentAudioTrackNumber = saved.CurrentAudioTrackNumber ?? state.CurrentAudioTrackNumber;
+            }
+            else if (state.LastReadAt == null && state.CurrentEpubCfi == null)
+            {
+                state.CurrentEpubCfi = saved.CurrentEpubCfi;
+                state.PercentageCompleted ??= saved.PercentageCompleted;
+                state.CurrentAudioPosition ??= saved.CurrentAudioPosition;
+                state.CurrentAudioTrackNumber ??= saved.CurrentAudioTrackNumber;
+            }
+            if ((string.IsNullOrEmpty(state.ReadingStatus) || state.ReadingStatus == "Unread") && !string.IsNullOrEmpty(saved.ReadingStatus))
+                state.ReadingStatus = saved.ReadingStatus;
+            state.IsAvailableOffline |= saved.IsAvailableOffline;
+            state.IsReadInHardcover |= saved.IsReadInHardcover;
+        }
+
         foreach (var note in item.Annotations)
         {
-            if (book.Annotations.Any(a => a.CfiRange == note.CfiRange && a.SelectedText == note.SelectedText)) continue;
+            // Sin dueño en la copia (o el usuario ya no existe): para el primer admin; sin admin, queda pendiente de asignar
+            int? owner = note.UserName != null && _userIds.TryGetValue(note.UserName, out var noteUser) ? noteUser : _ownerId;
+            if (book.Annotations.Any(a => a.UserId == owner && a.CfiRange == note.CfiRange && a.SelectedText == note.SelectedText)) continue;
             book.Annotations.Add(new BookAnnotation
             {
+                UserId = owner,
                 CfiRange = note.CfiRange, SelectedText = note.SelectedText, Note = note.Note, ColorHex = note.ColorHex,
                 CreatedAt = note.CreatedAt, UpdatedAt = note.UpdatedAt
             });
@@ -510,6 +587,7 @@ public class BackupService
             await source.CopyToAsync(target, cancellationToken);
         }
         book.CoverImagePath = path;
+        book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
     }
 
     /// <summary>

@@ -5,6 +5,8 @@
 @inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
+<AppPageTitle Text="@TranslationService["Nav_ReadBooks"]" />
+
 <div class="p-4" style="background: var(--bg-body); min-height: 100vh; overflow-x: hidden; max-width: 100%; box-sizing: border-box;">
     <div class="d-flex align-items-center mb-4 gap-3">
         <RadzenButton Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Click="@(() => NavManager.NavigateTo(""))" />
@@ -15,14 +17,14 @@
     {
         <div class="text-center p-5">
             <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
-            <p class="mt-3 text-muted">Cargando...</p>
+            <p class="mt-3 text-muted">@TranslationService["Common_Loading"]</p>
         </div>
     }
     else if (_books.Count == 0)
     {
         <div class="text-center p-5">
             <RadzenIcon Icon="done_all" Style="font-size: 3rem; color: var(--rz-text-disabled-color);" />
-            <p class="text-muted mt-2">Aún no has marcado ningún libro como leído.</p>
+            <p class="text-muted mt-2">@TranslationService["ReadBooks_Empty"]</p>
         </div>
     }
     else

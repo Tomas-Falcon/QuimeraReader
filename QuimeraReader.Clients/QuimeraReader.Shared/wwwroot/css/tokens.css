@@ -1,0 +1,500 @@
+/* =====================================================================================================
+   QuimeraReader — design tokens (única fuente de colores, espacios, radios, sombras, z-index y tipografía)
+
+   Dirección: "biblioteca de noche". Fondo de tinta cálida (no negro puro ni zinc frío), superficies como tela de
+   encuadernación y UN solo acento: dorado de canto de libro. En tema claro el dorado se oscurece a ocre para
+   poder usarse como texto y como fondo de botón con texto blanco.
+
+   Contrastes verificados (WCAG 2.x):
+     Oscuro  text #ece6da / bg #16140f ............ 14.8:1     muted #a89f8f / bg ........ 7.0:1 (5.8:1 sobre surface-2)
+             accent #d6a447 / bg .................. 8.1:1     on-accent #1c1405 / accent  8.0:1
+             success #5fb47f + on #0c1a11 ......... 7.1:1     danger #e5675c + on #1f0806 5.9:1
+             warning #e8894a + on #1f0e03 ......... 7.2:1     info #6aa6d9 / bg ......... 7.1:1
+     Claro   text #1d1b17 / bg #f4f4f2 ............ 15.6:1    muted #5f5a50 / bg ........ 6.2:1 (5.7:1 sobre surface-2)
+             accent #8a5a0b / bg .................. 5.4:1     on-accent #ffffff / accent  5.9:1
+             success #2f7a4c + on #fff ............ 5.2:1     danger #b3261e + on #fff .. 6.5:1
+             warning #9a4a12 + on #fff ............ 6.3:1     info #2a61a0 + on #fff .... 6.3:1
+
+   Orden de carga en los index.html: bootstrap → tema Radzen (default.css o dark.css, lo inserta theme.js) →
+   tokens.css → app.css → estilos aislados del host. Los mapeos usan :root[data-theme=…] (más específico que el
+   :root de Radzen/Bootstrap), así que ganan aunque algún host cargue el tema de Radzen después.
+   ===================================================================================================== */
+
+:root {
+    /* ---------- Tipografía ---------- */
+    --qr-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    /* Solo para títulos de página y la marca: serif de libro del sistema (sin descargar fuentes, funciona offline) */
+    --qr-font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
+
+    --qr-fs-xs: 0.75rem;    /* 12px — mínimo absoluto */
+    --qr-fs-sm: 0.875rem;   /* 14px */
+    --qr-fs-md: 1rem;       /* 16px */
+    --qr-fs-lg: 1.125rem;   /* 18px */
+    --qr-fs-xl: 1.25rem;    /* 20px — títulos de sección */
+    --qr-fs-2xl: 1.75rem;   /* 28px — título de página */
+    --qr-fs-3xl: 2.25rem;   /* 36px */
+
+    --qr-lh-tight: 1.2;
+    --qr-lh-snug: 1.35;
+    --qr-lh-body: 1.5;
+
+    --qr-fw-regular: 400;
+    --qr-fw-medium: 500;
+    --qr-fw-semibold: 600;
+    --qr-fw-bold: 700;
+
+    /* ---------- Espaciado (pasos de 4px) ---------- */
+    --qr-space-1: 0.25rem;  /* 4 */
+    --qr-space-2: 0.5rem;   /* 8 */
+    --qr-space-3: 0.75rem;  /* 12 */
+    --qr-space-4: 1rem;     /* 16 */
+    --qr-space-5: 1.25rem;  /* 20 */
+    --qr-space-6: 1.5rem;   /* 24 */
+    --qr-space-8: 2rem;     /* 32 */
+    --qr-space-10: 2.5rem;  /* 40 */
+    --qr-space-12: 3rem;    /* 48 */
+
+    /* ---------- Radios (jerarquía: controles < tarjetas < diálogos) ---------- */
+    --qr-radius-xs: 4px;    /* portadas, chips pequeños */
+    --qr-radius-sm: 6px;    /* inputs, botones */
+    --qr-radius-md: 10px;   /* tarjetas, paneles */
+    --qr-radius-lg: 16px;   /* diálogos, hojas inferiores */
+    --qr-radius-pill: 999px;
+
+    /* ---------- z-index ---------- */
+    --qr-z-base: 0;
+    --qr-z-raised: 10;      /* badges/checkbox sobre una tarjeta */
+    --qr-z-sticky: 100;     /* cabeceras pegajosas */
+    --qr-z-header: 900;
+    --qr-z-sidebar: 1000;
+    --qr-z-bottom-nav: 1050;
+    --qr-z-overlay: 1100;   /* drawers, barras flotantes del lector */
+    --qr-z-dialog: 1200;
+    --qr-z-toast: 1300;
+    --qr-z-boot: 9999;      /* pantalla de arranque */
+
+    /* ---------- Movimiento ---------- */
+    --qr-ease: cubic-bezier(0.2, 0, 0, 1);
+    --qr-dur-fast: 120ms;
+    --qr-dur: 200ms;
+
+    /* ---------- Rampa neutra cálida (igual en ambos temas; 50 = claro, 900 = oscuro) ---------- */
+    --qr-neutral-50: #fbfaf8;
+    --qr-neutral-100: #f4f4f2;
+    --qr-neutral-200: #ebeae6;
+    --qr-neutral-300: #d9d7d0;
+    --qr-neutral-400: #b4afa4;
+    --qr-neutral-500: #8a8477;
+    --qr-neutral-600: #5f5a50;
+    --qr-neutral-700: #38332a;
+    --qr-neutral-800: #1f1c16;
+    --qr-neutral-900: #16140f;
+}
+
+/* =========================== TEMA OSCURO (por defecto) =========================== */
+:root,
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --qr-bg: #16140f;
+    --qr-surface: #1f1c16;
+    --qr-surface-2: #2a261e;
+    --qr-surface-hover: #332e25;
+    --qr-border: #38332a;
+    --qr-border-strong: #4d473b;
+    --qr-text: #ece6da;
+    --qr-text-muted: #a89f8f;
+    --qr-text-subtle: #8a8274;      /* solo decorativo / deshabilitado, no para texto que haya que leer */
+
+    --qr-accent: #d6a447;
+    --qr-accent-hover: #e3b660;
+    --qr-accent-active: #c4923a;
+    --qr-on-accent: #1c1405;
+    --qr-accent-soft: rgba(214, 164, 71, 0.14);   /* fondo de activo/seleccionado */
+    --qr-accent-text: #e0b25e;                     /* acento usado como texto sobre bg/surface */
+
+    --qr-success: #5fb47f;
+    --qr-on-success: #0c1a11;
+    --qr-success-soft: rgba(95, 180, 127, 0.16);
+    --qr-warning: #e8894a;
+    --qr-on-warning: #1f0e03;
+    --qr-warning-soft: rgba(232, 137, 74, 0.16);
+    --qr-danger: #e5675c;
+    --qr-on-danger: #1f0806;
+    --qr-danger-soft: rgba(229, 103, 92, 0.16);
+    --qr-info: #6aa6d9;
+    --qr-on-info: #07131f;
+    --qr-info-soft: rgba(106, 166, 217, 0.16);
+
+    --qr-focus-ring: 0 0 0 2px var(--qr-bg), 0 0 0 4px var(--qr-accent);
+    --qr-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --qr-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
+    --qr-shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --qr-scrim: rgba(8, 7, 5, 0.6);
+}
+
+/* =========================== TEMA CLARO =========================== */
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    --qr-bg: #f4f4f2;
+    --qr-surface: #ffffff;
+    --qr-surface-2: #ebeae6;
+    --qr-surface-hover: #e3e1dc;
+    --qr-border: #d9d7d0;
+    --qr-border-strong: #b4afa4;
+    --qr-text: #1d1b17;
+    --qr-text-muted: #5f5a50;
+    --qr-text-subtle: #8a8477;
+
+    --qr-accent: #8a5a0b;
+    --qr-accent-hover: #744b08;
+    --qr-accent-active: #5f3d06;
+    --qr-on-accent: #ffffff;
+    --qr-accent-soft: rgba(138, 90, 11, 0.1);
+    --qr-accent-text: #8a5a0b;
+
+    --qr-success: #2f7a4c;
+    --qr-on-success: #ffffff;
+    --qr-success-soft: rgba(47, 122, 76, 0.12);
+    --qr-warning: #9a4a12;
+    --qr-on-warning: #ffffff;
+    --qr-warning-soft: rgba(154, 74, 18, 0.12);
+    --qr-danger: #b3261e;
+    --qr-on-danger: #ffffff;
+    --qr-danger-soft: rgba(179, 38, 30, 0.1);
+    --qr-info: #2a61a0;
+    --qr-on-info: #ffffff;
+    --qr-info-soft: rgba(42, 97, 160, 0.1);
+
+    --qr-focus-ring: 0 0 0 2px var(--qr-bg), 0 0 0 4px var(--qr-accent);
+    --qr-shadow-1: 0 1px 2px rgba(29, 27, 23, 0.08);
+    --qr-shadow-2: 0 2px 4px rgba(29, 27, 23, 0.06), 0 6px 16px rgba(29, 27, 23, 0.08);
+    --qr-shadow-3: 0 12px 32px rgba(29, 27, 23, 0.16);
+    --qr-scrim: rgba(29, 27, 23, 0.4);
+}
+
+/* =========================== Alias heredados ===========================
+   Nombres antiguos usados por componentes y por el bloque de temas del lector (.reader-theme-*), que los
+   redefine localmente. Mantener mientras haya código que los use; el código nuevo usa --qr-*. */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+    --bg-main: var(--qr-bg);
+    --bg-body: var(--qr-bg);
+    --bg-card: var(--qr-surface);
+    --bg-input: var(--qr-surface);
+    --bg-hover: var(--qr-surface-hover);
+    --bg-active: var(--qr-surface-2);
+    --border-color: var(--qr-border);
+    --text-main: var(--qr-text);
+    --text-inverse: var(--qr-on-accent);
+    --text-muted: var(--qr-text-muted);
+    --primary-color: var(--qr-accent);
+    --primary-hover: var(--qr-accent-hover);
+    --success-color: var(--qr-success);
+    --success-hover: var(--qr-success);
+}
+
+/* =========================== Bootstrap 5.3 → tokens =========================== */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"],
+[data-bs-theme] {
+    --bs-body-font-family: var(--qr-font-ui);
+    --bs-body-font-size: var(--qr-fs-md);
+    --bs-body-line-height: var(--qr-lh-body);
+    --bs-body-bg: var(--qr-bg);
+    --bs-body-bg-rgb: 22, 20, 15;
+    --bs-body-color: var(--qr-text);
+    --bs-emphasis-color: var(--qr-text);
+    --bs-heading-color: var(--qr-text);
+    --bs-secondary-color: var(--qr-text-muted);
+    --bs-tertiary-color: var(--qr-text-subtle);
+    --bs-secondary-bg: var(--qr-surface-2);
+    --bs-tertiary-bg: var(--qr-surface);
+    --bs-border-color: var(--qr-border);
+    --bs-border-color-translucent: var(--qr-border);
+    --bs-border-radius: var(--qr-radius-sm);
+    --bs-border-radius-lg: var(--qr-radius-md);
+    --bs-link-color: var(--qr-accent-text);
+    --bs-link-hover-color: var(--qr-accent-hover);
+    --bs-link-color-rgb: 224, 178, 94;
+    --bs-link-hover-color-rgb: 227, 182, 96;
+    --bs-focus-ring-color: color-mix(in srgb, var(--qr-accent) 45%, transparent);
+
+    --bs-primary: var(--qr-accent);
+    --bs-primary-rgb: 214, 164, 71;
+    --bs-primary-text-emphasis: var(--qr-accent-text);
+    --bs-primary-bg-subtle: var(--qr-accent-soft);
+    --bs-primary-border-subtle: color-mix(in srgb, var(--qr-accent) 40%, transparent);
+    --bs-success: var(--qr-success);
+    --bs-success-rgb: 95, 180, 127;
+    --bs-warning: var(--qr-warning);
+    --bs-warning-rgb: 232, 137, 74;
+    --bs-danger: var(--qr-danger);
+    --bs-danger-rgb: 229, 103, 92;
+    --bs-info: var(--qr-info);
+    --bs-info-rgb: 106, 166, 217;
+    --bs-secondary-rgb: 168, 159, 143;
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"] [data-bs-theme] {
+    --bs-body-bg-rgb: 244, 244, 242;
+    --bs-link-color-rgb: 138, 90, 11;
+    --bs-link-hover-color-rgb: 116, 75, 8;
+    --bs-primary-rgb: 138, 90, 11;
+    --bs-success-rgb: 47, 122, 76;
+    --bs-warning-rgb: 154, 74, 18;
+    --bs-danger-rgb: 179, 38, 30;
+    --bs-info-rgb: 42, 97, 160;
+    --bs-secondary-rgb: 95, 90, 80;
+}
+
+/* Botones de Bootstrap: sus colores no salen de --bs-primary, hay que mapear las variables del componente */
+.btn-primary {
+    --bs-btn-color: var(--qr-on-accent);
+    --bs-btn-bg: var(--qr-accent);
+    --bs-btn-border-color: var(--qr-accent);
+    --bs-btn-hover-color: var(--qr-on-accent);
+    --bs-btn-hover-bg: var(--qr-accent-hover);
+    --bs-btn-hover-border-color: var(--qr-accent-hover);
+    --bs-btn-active-color: var(--qr-on-accent);
+    --bs-btn-active-bg: var(--qr-accent-active);
+    --bs-btn-active-border-color: var(--qr-accent-active);
+    --bs-btn-disabled-color: var(--qr-on-accent);
+    --bs-btn-disabled-bg: var(--qr-accent);
+    --bs-btn-disabled-border-color: var(--qr-accent);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--qr-accent-text);
+    --bs-btn-border-color: var(--qr-accent);
+    --bs-btn-hover-color: var(--qr-on-accent);
+    --bs-btn-hover-bg: var(--qr-accent);
+    --bs-btn-hover-border-color: var(--qr-accent);
+    --bs-btn-active-color: var(--qr-on-accent);
+    --bs-btn-active-bg: var(--qr-accent-active);
+    --bs-btn-active-border-color: var(--qr-accent-active);
+    --bs-btn-disabled-color: var(--qr-accent-text);
+    --bs-btn-disabled-border-color: var(--qr-accent);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+.btn-success {
+    --bs-btn-color: var(--qr-on-success);
+    --bs-btn-bg: var(--qr-success);
+    --bs-btn-border-color: var(--qr-success);
+    --bs-btn-hover-color: var(--qr-on-success);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--qr-success) 88%, var(--qr-text));
+    --bs-btn-hover-border-color: var(--qr-success);
+    --bs-btn-active-color: var(--qr-on-success);
+    --bs-btn-active-bg: var(--qr-success);
+    --bs-btn-disabled-color: var(--qr-on-success);
+    --bs-btn-disabled-bg: var(--qr-success);
+}
+
+.btn-danger {
+    --bs-btn-color: var(--qr-on-danger);
+    --bs-btn-bg: var(--qr-danger);
+    --bs-btn-border-color: var(--qr-danger);
+    --bs-btn-hover-color: var(--qr-on-danger);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--qr-danger) 88%, var(--qr-text));
+    --bs-btn-hover-border-color: var(--qr-danger);
+    --bs-btn-active-color: var(--qr-on-danger);
+    --bs-btn-active-bg: var(--qr-danger);
+}
+
+.btn-warning {
+    --bs-btn-color: var(--qr-on-warning);
+    --bs-btn-bg: var(--qr-warning);
+    --bs-btn-border-color: var(--qr-warning);
+    --bs-btn-hover-color: var(--qr-on-warning);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--qr-warning) 88%, var(--qr-text));
+    --bs-btn-hover-border-color: var(--qr-warning);
+    --bs-btn-active-color: var(--qr-on-warning);
+    --bs-btn-active-bg: var(--qr-warning);
+}
+
+/* Botón secundario neutro con contraste suficiente en ambos temas (sustituye a btn-outline-light/secondary) */
+.btn-qr-outline,
+.btn-outline-secondary {
+    --bs-btn-color: var(--qr-text);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--qr-border-strong);
+    --bs-btn-hover-color: var(--qr-text);
+    --bs-btn-hover-bg: var(--qr-surface-2);
+    --bs-btn-hover-border-color: var(--qr-border-strong);
+    --bs-btn-active-color: var(--qr-text);
+    --bs-btn-active-bg: var(--qr-surface-hover);
+    --bs-btn-active-border-color: var(--qr-border-strong);
+    --bs-btn-disabled-color: var(--qr-text-muted);
+    --bs-btn-disabled-border-color: var(--qr-border);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+/* =========================== Radzen → tokens ===========================
+   Se carga default.css (claro) o dark.css (oscuro) según data-theme; aquí se sustituye su paleta por la nuestra.
+   La rampa --rz-base-* va de claro (50) a oscuro (900) en los dos temas de Radzen, por eso es común. */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+    --rz-text-font-family: var(--qr-font-ui);
+    --rz-root-font-size: 16px;
+    --rz-body-font-size: var(--qr-fs-sm);
+    --rz-border-radius: var(--qr-radius-sm);
+    --rz-card-border-radius: var(--qr-radius-md);
+    --rz-outline-color: var(--qr-accent);
+
+    --rz-base: var(--qr-neutral-500);
+    --rz-base-50: var(--qr-neutral-50);
+    --rz-base-100: var(--qr-neutral-100);
+    --rz-base-200: var(--qr-neutral-200);
+    --rz-base-300: var(--qr-neutral-300);
+    --rz-base-400: var(--qr-neutral-400);
+    --rz-base-500: var(--qr-neutral-500);
+    --rz-base-600: var(--qr-neutral-600);
+    --rz-base-700: var(--qr-neutral-700);
+    --rz-base-800: var(--qr-neutral-800);
+    --rz-base-900: var(--qr-neutral-900);
+    --rz-base-light: var(--qr-neutral-400);
+    --rz-base-lighter: var(--qr-neutral-50);
+    --rz-base-dark: var(--qr-neutral-700);
+    --rz-base-darker: var(--qr-neutral-900);
+
+    --rz-primary: var(--qr-accent);
+    --rz-primary-light: var(--qr-accent-hover);
+    --rz-primary-lighter: var(--qr-accent-soft);
+    --rz-primary-dark: var(--qr-accent-active);
+    --rz-primary-darker: var(--qr-accent-active);
+    --rz-on-primary: var(--qr-on-accent);
+    --rz-on-primary-light: var(--qr-on-accent);
+    --rz-on-primary-lighter: var(--qr-accent-text);
+    --rz-on-primary-dark: var(--qr-on-accent);
+    --rz-on-primary-darker: var(--qr-on-accent);
+
+    /* "Secondary" de Radzen = neutro (antes era otro azul más). Switches, pestañas y foco ya van por variables propias */
+    --rz-secondary: var(--qr-text-muted);
+    --rz-secondary-light: var(--qr-text);
+    --rz-secondary-lighter: var(--qr-surface-2);
+    --rz-secondary-dark: var(--qr-text-muted);
+    --rz-secondary-darker: var(--qr-text);
+    --rz-on-secondary: var(--qr-bg);
+    --rz-on-secondary-light: var(--qr-bg);
+    --rz-on-secondary-lighter: var(--qr-text);
+    --rz-on-secondary-dark: var(--qr-bg);
+    --rz-on-secondary-darker: var(--qr-bg);
+
+    --rz-success: var(--qr-success);
+    --rz-success-light: var(--qr-success);
+    --rz-success-lighter: var(--qr-success-soft);
+    --rz-success-dark: var(--qr-success);
+    --rz-success-darker: var(--qr-success);
+    --rz-on-success: var(--qr-on-success);
+    --rz-on-success-light: var(--qr-on-success);
+    --rz-on-success-lighter: var(--qr-success);
+    --rz-on-success-dark: var(--qr-on-success);
+    --rz-on-success-darker: var(--qr-on-success);
+
+    --rz-warning: var(--qr-warning);
+    --rz-warning-light: var(--qr-warning);
+    --rz-warning-lighter: var(--qr-warning-soft);
+    --rz-warning-dark: var(--qr-warning);
+    --rz-warning-darker: var(--qr-warning);
+    --rz-on-warning: var(--qr-on-warning);
+    --rz-on-warning-light: var(--qr-on-warning);
+    --rz-on-warning-lighter: var(--qr-warning);
+    --rz-on-warning-dark: var(--qr-on-warning);
+    --rz-on-warning-darker: var(--qr-on-warning);
+
+    --rz-danger: var(--qr-danger);
+    --rz-danger-light: var(--qr-danger);
+    --rz-danger-lighter: var(--qr-danger-soft);
+    --rz-danger-dark: var(--qr-danger);
+    --rz-danger-darker: var(--qr-danger);
+    --rz-on-danger: var(--qr-on-danger);
+    --rz-on-danger-light: var(--qr-on-danger);
+    --rz-on-danger-lighter: var(--qr-danger);
+    --rz-on-danger-dark: var(--qr-on-danger);
+    --rz-on-danger-darker: var(--qr-on-danger);
+
+    --rz-info: var(--qr-info);
+    --rz-info-light: var(--qr-info);
+    --rz-info-lighter: var(--qr-info-soft);
+    --rz-info-dark: var(--qr-info);
+    --rz-info-darker: var(--qr-info);
+    --rz-on-info: var(--qr-on-info);
+    --rz-on-info-light: var(--qr-on-info);
+    --rz-on-info-lighter: var(--qr-info);
+    --rz-on-info-dark: var(--qr-on-info);
+    --rz-on-info-darker: var(--qr-on-info);
+
+    /* Superficies y texto */
+    --rz-body-background-color: var(--qr-bg);
+    --rz-base-background-color: var(--qr-surface);
+    --rz-text-title-color: var(--qr-text);
+    --rz-text-color: var(--qr-text);
+    --rz-text-secondary-color: var(--qr-text-muted);
+    --rz-text-tertiary-color: var(--qr-text-muted);
+    --rz-text-disabled-color: var(--qr-text-subtle);
+    --rz-text-contrast-color: var(--qr-text);
+    --rz-link-color: var(--qr-accent-text);
+    --rz-link-hover-color: var(--qr-accent-hover);
+
+    --rz-border-normal: 1px solid var(--qr-border);
+    --rz-border-focus: 1px solid var(--qr-accent);
+    --rz-border-disabled: 1px solid var(--qr-border);
+    --rz-border-color: var(--qr-border);
+
+    --rz-panel-background-color: var(--qr-surface);
+    --rz-card-background-color: var(--qr-surface);
+    --rz-card-border: 1px solid var(--qr-border);
+    --rz-card-shadow: none;
+    --rz-dialog-background-color: var(--qr-surface);
+    --rz-header-background-color: var(--qr-surface);
+    --rz-header-color: var(--qr-text);
+    --rz-sidebar-background-color: var(--qr-surface);
+    --rz-sidebar-color: var(--qr-text);
+    --rz-sidebar-border-inline-end: 1px solid var(--qr-border);
+
+    --rz-input-background-color: var(--qr-bg);
+    --rz-input-value-color: var(--qr-text);
+    --rz-input-border: 1px solid var(--qr-border-strong);
+    --rz-input-border-block-end: 1px solid var(--qr-border-strong);
+    --rz-input-placeholder-color: var(--qr-text-muted);
+    --rz-dropdown-background-color: var(--qr-surface);
+    --rz-dropdown-item-color: var(--qr-text);
+    --rz-dropdown-item-hover-background-color: var(--qr-surface-2);
+    --rz-dropdown-item-hover-color: var(--qr-text);
+    --rz-dropdown-item-selected-background-color: var(--qr-accent-soft);
+    --rz-dropdown-item-selected-color: var(--qr-text);
+
+    --rz-switch-background-color: var(--qr-border-strong);
+    --rz-switch-checked-background-color: var(--qr-accent);
+    --rz-tabs-tab-color: var(--qr-text-muted);
+    --rz-tabs-tab-selected-color: var(--qr-text);
+
+    /* Menú lateral: fondo transparente sobre la barra, sin separadores, activo = fondo suave + barra + negrita */
+    --rz-panel-menu-item-background-color: transparent;
+    --rz-panel-menu-item-color: var(--qr-text-muted);
+    --rz-panel-menu-item-border: none;
+    --rz-panel-menu-item-border-radius: var(--qr-radius-sm);
+    --rz-panel-menu-item-margin-block: 2px;
+    --rz-panel-menu-item-margin-inline: var(--qr-space-2);
+    --rz-panel-menu-item-padding-block: 0.625rem;
+    --rz-panel-menu-item-padding-inline: var(--qr-space-3);
+    --rz-panel-menu-font-weight: var(--qr-fw-medium);
+    --rz-panel-menu-font-size: var(--qr-fs-sm);
+    --rz-panel-menu-icon-margin-inline: 0 var(--qr-space-3);
+    --rz-panel-menu-item-hover-background-color: var(--qr-surface-2);
+    --rz-panel-menu-item-hover-color: var(--qr-text);
+    --rz-panel-menu-item-active-background-color: var(--qr-accent-soft);
+    --rz-panel-menu-item-active-color: var(--qr-text);
+    --rz-panel-menu-item-active-indicator: var(--qr-accent);
+
+    --rz-shadow-1: var(--qr-shadow-1);
+    --rz-shadow-2: var(--qr-shadow-2);
+    --rz-shadow-3: var(--qr-shadow-3);
+}

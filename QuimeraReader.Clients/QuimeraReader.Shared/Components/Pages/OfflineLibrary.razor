@@ -5,6 +5,8 @@
 @inject ITranslationService TranslationService
 @inject IServiceProvider ServiceProvider
 
+<AppPageTitle Text="@TranslationService["Nav_OfflineLibrary"]" />
+
 <div class="p-4" style="background: var(--bg-body); min-height: 100vh; overflow-x: hidden; max-width: 100%; box-sizing: border-box;">
     <div class="d-flex align-items-center mb-4 gap-3">
         <RadzenButton Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Click="@(() => NavManager.NavigateTo(""))" />

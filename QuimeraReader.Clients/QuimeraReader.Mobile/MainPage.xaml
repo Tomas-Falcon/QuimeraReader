@@ -9,7 +9,7 @@
              x:Class="QuimeraReader.Mobile.MainPage">
 
     <!-- Mismo fondo que la pantalla de arranque nativa y la de carga del HTML: sin destello blanco al abrir -->
-    <Grid BackgroundColor="#1a1a1a">
+    <Grid x:Name="rootGrid" BackgroundColor="#1a1a1a">
         <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html" Margin="0" BackgroundColor="#1a1a1a">
             <BlazorWebView.RootComponents>
                 <RootComponent Selector="#app" ComponentType="{x:Type components:Routes}" />

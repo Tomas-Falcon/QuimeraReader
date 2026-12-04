@@ -192,11 +192,12 @@ public class CoverSearchService
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, bytes!, cancellationToken);
         book.CoverImagePath = path;
+        book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
 
         if (request.FillMissingMetadata)
         {
             if (string.IsNullOrWhiteSpace(book.Description) && !string.IsNullOrWhiteSpace(request.Synopsis))
-                book.Description = request.Synopsis;
+                book.Description = QuimeraReader.Domain.Common.DescriptionText.Clean(request.Synopsis);
             // La puntuación con más votos de toda la búsqueda (no la de la portada elegida); reemplaza a una con menos votos
             if (request.Rating is double rating && request.RatingsCount is int votes)
                 RatingLookup.Apply(book, new RatingPolicy.Rating(rating, votes));

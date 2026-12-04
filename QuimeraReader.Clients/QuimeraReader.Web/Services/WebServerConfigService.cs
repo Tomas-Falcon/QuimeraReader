@@ -20,10 +20,11 @@ public class WebServerConfigService : IServerConfigService
         // No-op en web
     }
 
-    // La web se autentica con la cookie HttpOnly que fija /api/auth/login: la clave no se guarda en el navegador
-    public string? ApiKey => null;
+    // La web se autentica con la cookie HttpOnly que fija /api/auth/login: el token nunca llega a JavaScript
+    public bool UsesBearerToken => false;
+    public string? AuthToken => null;
 
-    public void SaveApiKey(string? apiKey)
+    public void SaveAuthToken(string? token)
     {
         // No-op en web
     }

@@ -19,8 +19,17 @@ public class Book
     /// <summary>SHA-256 del EPUB: identifica el mismo archivo aunque cambie de ruta o se descargue dos veces.</summary>
     public string? ContentHash { get; set; }
     public string? CoverImagePath { get; set; }
+    /// <summary>
+    /// Cambia cada vez que cambia la portada (ruta o bytes). Va en la URL de la portada (?v=) para que el navegador
+    /// pueda cachearla como inmutable: una portada nueva es una URL nueva.
+    /// </summary>
+    public long CoverVersion { get; set; }
+
+    /// <summary>Marca la portada como cambiada aunque la ruta sea la misma (se reescribió el archivo).</summary>
+    public void MarkCoverChanged() => CoverVersion = Math.Max(CoverVersion + 1, DateTime.UtcNow.Ticks);
     
-    // Reading Progress
+    // Progreso de lectura HEREDADO (de antes de los usuarios). La app ya no lo lee ni lo escribe: el estado vive en
+    // UserBookState y ClaimLegacyData lo copia al primer administrador. Se conserva una versión por si hay que volver atrás.
     public DateTime? LastReadAt { get; set; }
     public string? ReadingStatus { get; set; } // Unread, Reading, Read, NextToRead
     public string? CurrentEpubCfi { get; set; }
@@ -50,6 +59,13 @@ public class Book
     public ICollection<BookCategory> Categories { get; set; } = new List<BookCategory>();
     public ICollection<BookAudioTrack> AudioTracks { get; set; } = new List<BookAudioTrack>();
     public ICollection<BookAnnotation> Annotations { get; set; } = new List<BookAnnotation>();
+    /// <summary>
+    /// Estado de lectura de cada usuario (una fila por usuario que tocó el libro). Solo existe en el servidor:
+    /// [NotMapped] para que las BD locales de los clientes (mismo modelo) no la vean; el servidor la mapea explícitamente.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ICollection<UserBookState> UserStates { get; set; } = new List<UserBookState>();
     public bool IsAvailableOffline { get; set; } = false;
     public SyncMap? SyncMap { get; set; }
 }
