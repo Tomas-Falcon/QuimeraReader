@@ -18,13 +18,15 @@
 
 <p align="center">
   <a href="https://tomas-falcon.github.io/QuimeraReader/"><strong>Website</strong></a> ·
+  <a href="https://tomas-falcon.github.io/QuimeraReader/read-along/">How read-along works</a> ·
+  <a href="https://tomas-falcon.github.io/QuimeraReader/es/">Español</a> ·
   <a href="#docker-deployment-recommended">Install</a> ·
   <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest">Download the apps</a>
 </p>
 
 **QuimeraReader** (Quimera Reader) is a free, open-source, self-hosted server for your ebook (EPUB) and audiobook library. Run it on your home server with Docker, read in the browser or in the Android, Windows and Linux apps, and listen to the audiobook while the text highlights itself. Alignment runs locally with Whisper, so your books never leave your server.
 
-If you currently use one app for audiobooks (such as Audiobookshelf) and another for ebooks (such as Calibre-Web or Kavita), QuimeraReader keeps both in one library and links each EPUB to its audiobook.
+If you currently use one app for audiobooks (such as Audiobookshelf) and another for ebooks (such as Calibre-Web or Kavita), QuimeraReader keeps both in one library and links each EPUB to its audiobook. Think of it as a self-hosted take on Kindle's Whispersync for Voice / Immersion Reading that works with your own files.
 
 ## Architecture Overview
 

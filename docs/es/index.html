@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuimeraReader (Quimera Reader): servidor self-hosted de ebooks y audiolibros</title>
+    <meta name="description" content="Quimera Reader es un servidor de ebooks y audiolibros gratuito, de código abierto y self-hosted. Lee EPUB, escucha audiolibros con el texto sincronizado y úsalo desde la web, Android, Windows o Linux.">
+    <meta name="author" content="Tomas Falcon">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#16140f">
+    <link rel="canonical" href="https://tomas-falcon.github.io/QuimeraReader/es/">
+    <link rel="alternate" hreflang="en" href="https://tomas-falcon.github.io/QuimeraReader/">
+    <link rel="alternate" hreflang="es" href="https://tomas-falcon.github.io/QuimeraReader/es/">
+    <link rel="alternate" hreflang="x-default" href="https://tomas-falcon.github.io/QuimeraReader/">
+
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon.png?v=3">
+    <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png?v=3">
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="QuimeraReader">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:locale:alternate" content="en_US">
+    <meta property="og:url" content="https://tomas-falcon.github.io/QuimeraReader/es/">
+    <meta property="og:title" content="QuimeraReader: servidor self-hosted de ebooks y audiolibros con lectura sincronizada">
+    <meta property="og:description" content="Servidor gratuito y de código abierto para tu biblioteca de EPUB y audiolibros. Lectura sincronizada, varias cuentas y app de Android sin conexión. Funciona con Docker.">
+    <meta property="og:image" content="https://tomas-falcon.github.io/QuimeraReader/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Logo de QuimeraReader: servidor self-hosted de ebooks y audiolibros">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="QuimeraReader: servidor self-hosted de ebooks y audiolibros">
+    <meta name="twitter:description" content="Servidor gratuito y de código abierto para tu biblioteca de EPUB y audiolibros, con lectura sincronizada y apps para Android, Windows y Linux.">
+    <meta name="twitter:image" content="https://tomas-falcon.github.io/QuimeraReader/og-image.png">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": "https://tomas-falcon.github.io/QuimeraReader/es/#webpage",
+          "url": "https://tomas-falcon.github.io/QuimeraReader/es/",
+          "name": "QuimeraReader: servidor self-hosted de ebooks y audiolibros",
+          "inLanguage": "es",
+          "isPartOf": { "@id": "https://tomas-falcon.github.io/QuimeraReader/#website" },
+          "about": { "@id": "https://tomas-falcon.github.io/QuimeraReader/#app" }
+        },
+        {
+          "@type": "FAQPage",
+          "inLanguage": "es",
+          "mainEntity": [
+            { "@type": "Question", "name": "¿Qué es QuimeraReader?",
+              "acceptedAnswer": { "@type": "Answer", "text": "QuimeraReader (también escrito Quimera Reader) es un servidor gratuito, de código abierto y self-hosted para bibliotecas de ebooks y audiolibros. Lo ejecutas en tu ordenador o servidor doméstico con Docker y lees o escuchas desde el navegador, Android, Windows o Linux." } },
+            { "@type": "Question", "name": "¿QuimeraReader es gratis?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Sí. QuimeraReader es gratuito y de código abierto bajo la licencia MIT. Sin suscripciones, sin cuentas de terceros y sin planes de pago." } },
+            { "@type": "Question", "name": "¿En qué se diferencia de Audiobookshelf, Calibre-Web o Kavita?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Esos proyectos son excelentes para audiolibros o para ebooks. QuimeraReader mantiene ambos en la misma biblioteca, enlaza cada EPUB con su audiolibro y resalta el texto mientras escuchas, para pasar de leer a escuchar sin perder el punto." } },
+            { "@type": "Question", "name": "¿QuimeraReader envía mis libros a servidores de IA externos?",
+              "acceptedAnswer": { "@type": "Answer", "text": "No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos." } },
+            { "@type": "Question", "name": "¿Puedo leer sin conexión en el móvil?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Sí. Las apps de Android, Windows y Linux pueden descargar libros, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión." } },
+            { "@type": "Question", "name": "¿Qué formatos se admiten?",
+              "acceptedAnswer": { "@type": "Answer", "text": "EPUB para ebooks y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos." } }
+          ]
+        }
+      ]
+    }
+    </script>
+
+    <link rel="stylesheet" href="../site.css?v=1">
+    <script src="../site.js?v=1"></script>
+</head>
+<body>
+
+    <nav>
+        <a href="https://tomas-falcon.github.io/QuimeraReader/es/" class="brand-link">
+            <img src="../favicon.png?v=3" alt="" width="28" height="28">
+            <span>QuimeraReader</span>
+        </a>
+        <div class="controls">
+            <a class="lang-link" href="../" hreflang="en" lang="en">English</a>
+            <button onclick="toggleTheme()" aria-label="Cambiar entre tema claro y oscuro">Tema</button>
+        </div>
+    </nav>
+
+    <header>
+        <img src="../icon-192.png?v=3" srcset="../icon-192.png?v=3 1x, ../icon-512.png?v=3 2x" alt="Logo de QuimeraReader, un león alado leyendo un libro" class="logo-img" width="120" height="120">
+        <h1>QuimeraReader</h1>
+        <p class="tagline">Servidor self-hosted de ebooks y audiolibros con lectura sincronizada</p>
+        <p class="subtitle">Quimera Reader es un servidor doméstico, gratuito y de código abierto para tu biblioteca de EPUB y audiolibros. Lee en el navegador o en el móvil, escucha el audiolibro mientras el texto se resalta solo y mantén todos tus dispositivos sincronizados.</p>
+
+        <div class="badges">
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
+                <img src="https://img.shields.io/github/v/release/Tomas-Falcon/QuimeraReader?color=d6a447&label=versión" alt="Última versión" height="20">
+            </a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/blob/main/LICENSE" target="_blank" rel="noopener">
+                <img src="https://img.shields.io/badge/licencia-MIT-green" alt="Licencia MIT" height="20">
+            </a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/pkgs/container/quimerareader" target="_blank" rel="noopener">
+                <img src="https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Imagen Docker en GHCR" height="20">
+            </a>
+        </div>
+
+        <div class="cta-buttons">
+            <a href="#instalar" class="btn btn-primary">Instalar con Docker</a>
+            <a href="#descargas" class="btn btn-secondary">Descargar las apps</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader" class="btn btn-secondary">Código en GitHub</a>
+        </div>
+    </header>
+
+    <main>
+        <h2 id="funciones" class="section-title">Funciones</h2>
+        <div class="features">
+            <div class="feature-card">
+                <h3>Lectura sincronizada: el texto sigue al audio</h3>
+                <p>QuimeraReader alinea cada audiolibro con su EPUB usando Whisper en tu propio servidor y resalta la frase que se está narrando. Pasa de leer a escuchar sin perder el punto, como Whispersync o Immersion Reading de Kindle, pero con tus propios archivos.</p>
+                <p><a href="lectura-sincronizada/">Cómo funciona la lectura sincronizada</a></p>
+            </div>
+            <div class="feature-card">
+                <h3>Ebooks y audiolibros en una sola biblioteca</h3>
+                <p>Los EPUB y los audiolibros MP3, M4B, M4A o WAV conviven enlazados al mismo libro, con portadas, autores, sagas y tus propios universos.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Apps para Android, Windows y Linux</h3>
+                <p>Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Cuentas para toda la familia</h3>
+                <p>Roles de administrador y lector, progreso, estado y notas por usuario, cuentas temporales para invitados con fecha de caducidad e inicio de sesión seguro en cada dispositivo.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Metadatos y organización automáticos</h3>
+                <p>Deja los archivos en una carpeta: un escáner en segundo plano los importa y obtiene título, autor, portada y saga del propio EPUB, Open Library, Google Books y Hardcover. Sincronización opcional con Hardcover.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Pensado para bibliotecas enormes</h3>
+                <p>Búsqueda sin acentos en más de 100.000 libros, detección de duplicados, auditoría de archivos perdidos, copias de seguridad y restauración. Un solo contenedor Docker ligero con SQLite, sin base de datos externa.</p>
+            </div>
+        </div>
+
+        <h2 id="descargas" class="section-title">Descargas</h2>
+        <p class="lead">El servidor funciona con Docker. Las apps se conectan a tu servidor y son opcionales: la app web funciona en cualquier navegador moderno.</p>
+        <div class="downloads">
+            <a class="download-card" href="#instalar">
+                <strong>Docker</strong>
+                <span>ghcr.io/tomas-falcon/quimerareader</span>
+            </a>
+            <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
+                <strong>Android</strong>
+                <span>APK de la última versión</span>
+            </a>
+            <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
+                <strong>Windows</strong>
+                <span>ZIP x64 de la última versión</span>
+            </a>
+            <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
+                <strong>Linux</strong>
+                <span>Tarball x64 de la última versión</span>
+            </a>
+        </div>
+
+        <h2 id="comparacion" class="section-title">Alternativas: ¿cuál te conviene?</h2>
+        <p class="lead">Mucha gente usa una app para audiolibros y otra para ebooks. QuimeraReader es para quien quiere las dos cosas en un solo lugar y conectadas entre sí. <a href="lectura-sincronizada/">Más sobre la lectura sincronizada y las alternativas</a>.</p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Si quieres…</th>
+                        <th>Buena opción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Un servidor de audiolibros y podcasts</td>
+                        <td>Audiobookshelf</td>
+                    </tr>
+                    <tr>
+                        <td>Una interfaz web para una biblioteca de Calibre existente</td>
+                        <td>Calibre-Web</td>
+                    </tr>
+                    <tr>
+                        <td>Un lector centrado en cómics y manga</td>
+                        <td>Kavita, Komga</td>
+                    </tr>
+                    <tr>
+                        <td>Generar EPUB 3 nuevos con la narración incluida, para leerlos en otra app</td>
+                        <td>Storyteller</td>
+                    </tr>
+                    <tr>
+                        <td>Ebooks y audiolibros del mismo título enlazados, con lectura sincronizada</td>
+                        <td><strong>QuimeraReader</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 id="instalar" class="section-title">Instalar con Docker</h2>
+        <p>QuimeraReader se distribuye como una única imagen Docker con el servidor y la app web. Guarda esto como <code>docker-compose.yml</code>, indica tus carpetas y ejecuta <code>docker compose up -d</code>.</p>
+
+        <div class="code-container">
+            <button class="copy-btn" data-copied="¡Copiado!" onclick="copyCode('docker-compose-code', this)">Copiar</button>
+            <div class="docker-command" id="docker-compose-code">services:
+  quimerareader:
+    image: ghcr.io/tomas-falcon/quimerareader:latest
+    container_name: quimerareader
+    ports:
+      - "5000:5000"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+      - QUIMERA_DB_PATH=/config/quimerareader.db
+      # Debe coincidir con el token de Watchtower (botón Actualizar de Ajustes)
+      - WATCHTOWER_TOKEN=cambiame
+    volumes:
+      - /ruta/a/entrada:/media
+      - /ruta/a/biblioteca:/library
+      - ./config:/config
+    restart: unless-stopped
+
+  # Opcional: actualizaciones automáticas y bajo demanda
+  watchtower:
+    image: containrrr/watchtower
+    container_name: watchtower
+    environment:
+      - DOCKER_API_VERSION=1.44
+      - WATCHTOWER_HTTP_API_TOKEN=cambiame
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 300 --http-api-update --http-api-periodic-polls quimerareader
+    restart: unless-stopped</div>
+        </div>
+
+        <h3>Primer arranque</h3>
+        <ol class="steps">
+            <li>Lee el código de configuración de un solo uso en el log: <code>docker logs quimerareader</code></li>
+            <li>Abre <code>http://tu-servidor:5000</code>, introduce el código y crea la cuenta de administrador.</li>
+            <li>En Ajustes, apunta la carpeta de entrada a <code>/media</code> y la de biblioteca a <code>/library</code>. Los libros nuevos se importan solos.</li>
+            <li>Crea cuentas para el resto de la casa en Usuarios.</li>
+        </ol>
+        <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener">Guía completa de instalación y opciones en GitHub (en inglés)</a></p>
+
+        <h2 id="preguntas" class="section-title">Preguntas frecuentes</h2>
+
+        <details class="faq-item">
+            <summary>¿Qué es QuimeraReader?</summary>
+            <p>QuimeraReader (también escrito Quimera Reader) es un servidor gratuito, de código abierto y self-hosted para bibliotecas de ebooks y audiolibros. Lo ejecutas en tu ordenador o servidor doméstico con Docker y lees o escuchas desde el navegador, Android, Windows o Linux.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿QuimeraReader es gratis?</summary>
+            <p>Sí. QuimeraReader es gratuito y de código abierto bajo la licencia MIT. Sin suscripciones, sin cuentas de terceros y sin planes de pago.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿En qué se diferencia de Audiobookshelf, Calibre-Web o Kavita?</summary>
+            <p>Esos proyectos son excelentes para audiolibros o para ebooks. QuimeraReader mantiene ambos en la misma biblioteca, enlaza cada EPUB con su audiolibro y resalta el texto mientras escuchas, para pasar de leer a escuchar sin perder el punto.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿QuimeraReader envía mis libros a servidores de IA externos?</summary>
+            <p>No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿Puedo leer sin conexión en el móvil?</summary>
+            <p>Sí. Las apps de Android, Windows y Linux pueden descargar libros, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿Qué formatos se admiten?</summary>
+            <p>EPUB para ebooks y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿La interfaz está en español?</summary>
+            <p>Sí. La app está en español e inglés y se puede cambiar el idioma desde la pantalla de inicio de sesión o desde Ajustes.</p>
+        </details>
+    </main>
+
+    <footer>
+        <div class="footer-links">
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases" target="_blank" rel="noopener">Versiones</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/issues" target="_blank" rel="noopener">Incidencias</a>
+            <a href="lectura-sincronizada/">Lectura sincronizada</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/blob/main/LICENSE" target="_blank" rel="noopener">Licencia</a>
+            <a href="../" hreflang="en" lang="en">English</a>
+        </div>
+        <p>QuimeraReader, de Tomas Falcon. Gratuito y de código abierto bajo la licencia MIT.</p>
+    </footer>
+</body>
+</html>

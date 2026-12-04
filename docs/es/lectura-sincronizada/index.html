@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lectura sincronizada self-hosted: ebook y audiolibro a la vez | QuimeraReader</title>
+    <meta name="description" content="Lee y escucha el mismo libro con el texto resaltado mientras se narra. Una alternativa gratuita y self-hosted a Whispersync e Immersion Reading que funciona con tus propios EPUB y audiolibros.">
+    <meta name="author" content="Tomas Falcon">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#16140f">
+    <link rel="canonical" href="https://tomas-falcon.github.io/QuimeraReader/es/lectura-sincronizada/">
+    <link rel="alternate" hreflang="en" href="https://tomas-falcon.github.io/QuimeraReader/read-along/">
+    <link rel="alternate" hreflang="es" href="https://tomas-falcon.github.io/QuimeraReader/es/lectura-sincronizada/">
+    <link rel="alternate" hreflang="x-default" href="https://tomas-falcon.github.io/QuimeraReader/read-along/">
+
+    <link rel="icon" type="image/png" sizes="32x32" href="../../favicon.png?v=3">
+    <link rel="apple-touch-icon" href="../../apple-touch-icon.png?v=3">
+
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="QuimeraReader">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:url" content="https://tomas-falcon.github.io/QuimeraReader/es/lectura-sincronizada/">
+    <meta property="og:title" content="Lectura sincronizada self-hosted: ebook y audiolibro a la vez">
+    <meta property="og:description" content="Lee y escucha el mismo libro con el texto resaltado mientras se narra, con tus propios archivos y tu propio servidor.">
+    <meta property="og:image" content="https://tomas-falcon.github.io/QuimeraReader/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "TechArticle",
+          "headline": "Lectura sincronizada self-hosted: ebook y audiolibro a la vez",
+          "inLanguage": "es",
+          "url": "https://tomas-falcon.github.io/QuimeraReader/es/lectura-sincronizada/",
+          "image": "https://tomas-falcon.github.io/QuimeraReader/og-image.png",
+          "author": { "@type": "Person", "name": "Tomas Falcon", "url": "https://github.com/Tomas-Falcon" },
+          "dateModified": "2026-12-04",
+          "about": { "@id": "https://tomas-falcon.github.io/QuimeraReader/#app" },
+          "isPartOf": { "@id": "https://tomas-falcon.github.io/QuimeraReader/#website" }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "QuimeraReader", "item": "https://tomas-falcon.github.io/QuimeraReader/es/" },
+            { "@type": "ListItem", "position": 2, "name": "Lectura sincronizada", "item": "https://tomas-falcon.github.io/QuimeraReader/es/lectura-sincronizada/" }
+          ]
+        }
+      ]
+    }
+    </script>
+
+    <link rel="stylesheet" href="../../site.css?v=1">
+    <script src="../../site.js?v=1"></script>
+</head>
+<body>
+
+    <nav>
+        <a href="../" class="brand-link">
+            <img src="../../favicon.png?v=3" alt="" width="28" height="28">
+            <span>QuimeraReader</span>
+        </a>
+        <div class="controls">
+            <a class="lang-link" href="../../read-along/" hreflang="en" lang="en">English</a>
+            <button onclick="toggleTheme()" aria-label="Cambiar entre tema claro y oscuro">Tema</button>
+        </div>
+    </nav>
+
+    <main class="prose">
+        <p class="breadcrumb"><a href="../">QuimeraReader</a> › Lectura sincronizada</p>
+        <h1>Lectura sincronizada self-hosted con tus propios ebooks y audiolibros</h1>
+        <p class="lead">La lectura sincronizada (también llamada lectura inmersiva o read-along) consiste en leer un libro mientras suena su audiolibro, con el texto resaltado a medida que se narra. Puedes dejar de escuchar en el autobús y seguir leyendo en casa desde la misma frase.</p>
+
+        <p>Las tiendas comerciales solo lo ofrecen para títulos comprados dentro de su ecosistema, como Whispersync for Voice e Immersion Reading de Kindle. <strong>QuimeraReader</strong> lo hace con los EPUB y audiolibros que ya tienes, en tu propio servidor y con software libre y gratuito.</p>
+
+        <h2 class="section-title">Cómo funciona</h2>
+        <ol>
+            <li><strong>Pon el EPUB y el audiolibro en tu biblioteca.</strong> QuimeraReader los enlaza al mismo libro automáticamente, también si el audiolibro está dividido en muchos archivos.</li>
+            <li><strong>Tu servidor transcribe el audio.</strong> Ejecuta <a href="https://github.com/ggerganov/whisper.cpp" target="_blank" rel="noopener">Whisper</a> (mediante Whisper.net) en local, detecta el idioma y crea un mapa de sincronización que une cada fragmento del audio con su texto en el EPUB. No se sube nada a ningún servicio externo.</li>
+            <li><strong>Lee y escucha.</strong> Mientras suena el audiolibro, el lector resalta el fragmento que se está narrando. Si pasaste páginas leyendo y luego pulsas play, el audio salta a la página en la que estás. En el modo audiolibro ves la transcripción y puedes tocar una línea para saltar ahí.</li>
+        </ol>
+
+        <div class="callout">
+            La alineación se hace una sola vez por libro, en segundo plano. Un modelo de Whisper más grande es más preciso pero más lento; el que viene por defecto (<code>ggml-base</code>) es un buen equilibrio en un servidor doméstico.
+        </div>
+
+        <h2 class="section-title">Qué necesitas</h2>
+        <ul>
+            <li>Un ordenador o servidor doméstico con Docker (basta con un mini PC con Linux o un NAS).</li>
+            <li>Un EPUB y un audiolibro (MP3, M4B, M4A o WAV) de la misma edición. Los audiolibros abreviados no coinciden con el texto completo.</li>
+            <li>Un navegador o la app de Android, Windows o Linux. Puedes descargar libros y audio para usarlos sin conexión.</li>
+        </ul>
+        <p><a class="btn btn-primary" href="../#instalar">Instalar QuimeraReader</a></p>
+
+        <h2 class="section-title">Opciones de lectura sincronizada</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Opción</th><th>Cómo funciona</th><th>Ideal para</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>QuimeraReader</strong></td>
+                        <td>Servidor de biblioteca que mantiene enlazados el EPUB y el audiolibro y los sincroniza en su propio lector.</td>
+                        <td>Gestionar una biblioteca entera de ebooks y audiolibros, con varios usuarios y apps sin conexión.</td>
+                    </tr>
+                    <tr>
+                        <td>Storyteller</td>
+                        <td>Herramienta self-hosted que alinea un libro con su audiolibro y genera un EPUB 3 nuevo con la narración incluida.</td>
+                        <td>Crear EPUB sincronizados para leerlos en las apps de Storyteller u otros lectores compatibles con media overlays.</td>
+                    </tr>
+                    <tr>
+                        <td>Audiobookshelf</td>
+                        <td>Servidor self-hosted de audiolibros y podcasts que también puede guardar ebooks.</td>
+                        <td>Colecciones grandes de audiolibros y podcasts.</td>
+                    </tr>
+                    <tr>
+                        <td>Whispersync / Immersion Reading de Kindle</td>
+                        <td>Función de la tienda para títulos comprados en Amazon y Audible.</td>
+                        <td>Libros comprados en esa tienda; no funciona con tus propios archivos.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="section-title">Preguntas</h2>
+        <details class="faq-item">
+            <summary>¿Funciona con libros en español?</summary>
+            <p>Sí. Whisper detecta el idioma de la narración, y la interfaz de la app está en español e inglés.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿Necesito una tarjeta gráfica?</summary>
+            <p>No. Whisper funciona con la CPU. Una GPU o un modelo más pequeño solo hacen más rápida la alineación, que se hace una vez.</p>
+        </details>
+        <details class="faq-item">
+            <summary>¿Es gratis?</summary>
+            <p>Sí. QuimeraReader es de código abierto bajo la licencia MIT, sin suscripciones ni planes de pago.</p>
+        </details>
+    </main>
+
+    <footer>
+        <div class="footer-links">
+            <a href="../">Inicio</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">Descargas</a>
+            <a href="../../read-along/" hreflang="en" lang="en">English</a>
+        </div>
+        <p>QuimeraReader, de Tomas Falcon. Gratuito y de código abierto bajo la licencia MIT.</p>
+    </footer>
+</body>
+</html>

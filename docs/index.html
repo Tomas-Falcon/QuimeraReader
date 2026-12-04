@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +9,9 @@
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="theme-color" content="#16140f">
     <link rel="canonical" href="https://tomas-falcon.github.io/QuimeraReader/">
+    <link rel="alternate" hreflang="en" href="https://tomas-falcon.github.io/QuimeraReader/">
+    <link rel="alternate" hreflang="es" href="https://tomas-falcon.github.io/QuimeraReader/es/">
+    <link rel="alternate" hreflang="x-default" href="https://tomas-falcon.github.io/QuimeraReader/">
 
     <!-- Icons -->
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=3">
@@ -97,281 +100,10 @@
     }
     </script>
 
-    <style>
-        /* Same design tokens as the app (QuimeraReader.Shared/wwwroot/css/tokens.css):
-           "night library": warm ink background, one gold accent, book serif for titles. */
-        :root {
-            --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-            --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
-            --radius-sm: 6px;
-            --radius-md: 10px;
-            --radius-lg: 16px;
-            --ease: cubic-bezier(0.2, 0, 0, 1);
-
-            --bg-color: #f4f4f2;
-            --card-bg: #ffffff;
-            --surface-2: #ebeae6;
-            --border-color: #d9d7d0;
-            --text-color: #1d1b17;
-            --muted: #5f5a50;
-            --accent-color: #8a5a0b;
-            --accent-hover: #744b08;
-            --on-accent: #ffffff;
-            --accent-text: #8a5a0b;
-            --accent-soft: rgba(138, 90, 11, 0.10);
-            --code-bg: #ebeae6;
-            --code-text: #1d1b17;
-            --header-bg: radial-gradient(ellipse at 50% 0%, rgba(138, 90, 11, 0.10) 0%, transparent 65%), #f4f4f2;
-            --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-        }
-
-        [data-theme="dark"] {
-            --bg-color: #16140f;
-            --card-bg: #1f1c16;
-            --surface-2: #2a261e;
-            --border-color: #38332a;
-            --text-color: #ece6da;
-            --muted: #a89f8f;
-            --accent-color: #d6a447;
-            --accent-hover: #e3b660;
-            --on-accent: #1c1405;
-            --accent-text: #e0b25e;
-            --accent-soft: rgba(214, 164, 71, 0.14);
-            --code-bg: #1f1c16;
-            --code-text: #e0b25e;
-            --header-bg: radial-gradient(ellipse at 50% 0%, rgba(214, 164, 71, 0.14) 0%, transparent 65%), #16140f;
-            --shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
-
-        h1, h2, .brand-link span { font-family: var(--font-display); }
-
-        body {
-            font-family: var(--font-ui);
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            line-height: 1.6;
-            transition: background-color 0.3s ease, color 0.3s ease;
-        }
-
-        a { color: var(--accent-text); }
-
-        nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1rem;
-            padding: 0.85rem 1.25rem;
-            background-color: var(--bg-color);
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .brand-link {
-            font-weight: 700;
-            text-decoration: none;
-            color: var(--text-color);
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .brand-link img { width: 28px; height: 28px; border-radius: 6px; background: #fff; }
-
-        .controls { display: flex; gap: 0.5rem; align-items: center; }
-
-        .controls select, .controls button {
-            background-color: var(--card-bg);
-            color: var(--text-color);
-            border: 1px solid var(--border-color);
-            padding: 0.45rem 0.7rem;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            font-size: 0.875rem;
-        }
-
-        header {
-            text-align: center;
-            padding: 3.5rem 1.25rem 3rem;
-            background: var(--header-bg);
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .logo-img {
-            width: 120px;
-            height: 120px;
-            margin-bottom: 1rem;
-            border-radius: 24%;
-            background: #fff;
-            box-shadow: var(--shadow);
-        }
-
-        h1 {
-            font-size: clamp(2.2rem, 6vw, 3rem);
-            line-height: 1.15;
-            margin-bottom: 0.4rem;
-            color: var(--accent-text);
-        }
-
-        .tagline {
-            font-size: clamp(1.1rem, 3vw, 1.4rem);
-            font-weight: 600;
-            margin-bottom: 0.75rem;
-        }
-
-        .subtitle {
-            font-size: 1.05rem;
-            color: var(--muted);
-            max-width: 680px;
-            margin: 0 auto 1.5rem;
-        }
-
-        .badges {
-            display: flex;
-            justify-content: center;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-            margin-bottom: 1.75rem;
-        }
-
-        .cta-buttons { display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.75rem 1.4rem;
-            border-radius: var(--radius-sm);
-            text-decoration: none;
-            font-weight: 600;
-            transition: all 0.2s ease;
-        }
-
-        .btn-primary { background-color: var(--accent-color); color: var(--on-accent); }
-        .btn-primary:hover { background-color: var(--accent-hover); transform: translateY(-1px); }
-        .btn-secondary { background-color: var(--card-bg); color: var(--text-color); border: 1px solid var(--border-color); }
-        .btn-secondary:hover { border-color: var(--accent-color); transform: translateY(-1px); }
-
-        main { max-width: 1000px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
-
-        .section-title {
-            font-size: 1.6rem;
-            margin: 3rem 0 1.25rem;
-            border-bottom: 2px solid var(--border-color);
-            padding-bottom: 0.5rem;
-        }
-
-        .lead { margin-bottom: 1.25rem; color: var(--muted); }
-
-        .features {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 1.25rem;
-        }
-
-        .feature-card {
-            background-color: var(--card-bg);
-            padding: 1.5rem;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-color);
-            transition: transform 0.2s ease, border-color 0.2s ease;
-        }
-
-        .feature-card:hover { transform: translateY(-2px); border-color: var(--accent-color); }
-        .feature-card h3 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--accent-text); }
-
-        .downloads {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
-        }
-
-        .download-card {
-            display: block;
-            text-decoration: none;
-            color: var(--text-color);
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 1.1rem 1.25rem;
-        }
-
-        .download-card:hover { border-color: var(--accent-color); }
-        .download-card strong { display: block; color: var(--accent-text); }
-        .download-card span { font-size: 0.9rem; color: var(--muted); }
-
-        .table-wrap { overflow-x: auto; }
-        table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.95rem; }
-        th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-color); vertical-align: top; }
-        th { color: var(--accent-text); }
-
-        ol.steps { padding-left: 1.4rem; margin: 1rem 0; }
-        ol.steps li { margin-bottom: 0.4rem; }
-
-        code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
-
-        .code-container { position: relative; margin: 1.25rem 0; }
-
-        .copy-btn {
-            position: absolute;
-            top: 0.75rem;
-            right: 0.75rem;
-            background: var(--surface-2);
-            border: 1px solid var(--border-color);
-            color: var(--text-color);
-            padding: 0.35rem 0.75rem;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            font-size: 0.8rem;
-        }
-
-        .copy-btn:hover { background: var(--accent-color); color: var(--on-accent); }
-
-        .docker-command {
-            background-color: var(--code-bg);
-            padding: 1.25rem;
-            border-radius: var(--radius-sm);
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.85rem;
-            line-height: 1.45;
-            overflow-x: auto;
-            color: var(--code-text);
-            border: 1px solid var(--border-color);
-            white-space: pre;
-        }
-
-        details.faq-item {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-sm);
-            margin-bottom: 0.75rem;
-        }
-
-        details.faq-item summary {
-            padding: 0.9rem 1.15rem;
-            font-size: 1.02rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        details.faq-item p { padding: 0 1.15rem 1rem; opacity: 0.92; }
-
-        footer {
-            text-align: center;
-            padding: 2.5rem 1.25rem;
-            color: var(--muted);
-            border-top: 1px solid var(--border-color);
-            margin-top: 3rem;
-        }
-
-        .footer-links { display: flex; justify-content: center; gap: 1.25rem; margin-bottom: 1rem; flex-wrap: wrap; }
-        .footer-links a { text-decoration: none; font-weight: 500; }
-        .footer-links a:hover { text-decoration: underline; }
-    </style>
+    <link rel="stylesheet" href="site.css?v=1">
+    <script src="site.js?v=1"></script>
 </head>
-<body data-theme="dark">
+<body>
 
     <nav>
         <a href="https://tomas-falcon.github.io/QuimeraReader/" class="brand-link">
@@ -379,19 +111,16 @@
             <span>QuimeraReader</span>
         </a>
         <div class="controls">
-            <select id="lang-toggle" onchange="changeLanguage()" aria-label="Language">
-                <option value="en">English</option>
-                <option value="es">Español</option>
-            </select>
-            <button id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" data-i18n="theme-toggle-btn">Theme</button>
+            <a class="lang-link" href="es/" hreflang="es" lang="es">Español</a>
+            <button onclick="toggleTheme()" aria-label="Toggle light or dark theme">Theme</button>
         </div>
     </nav>
 
     <header>
         <img src="icon-192.png?v=3" srcset="icon-192.png?v=3 1x, icon-512.png?v=3 2x" alt="QuimeraReader logo, a winged lion reading a book" class="logo-img" width="120" height="120">
         <h1>QuimeraReader</h1>
-        <p class="tagline" data-i18n="tagline">Self-hosted ebook &amp; audiobook server with read-along</p>
-        <p class="subtitle" data-i18n="subtitle">Quimera Reader is a free, open-source home server for your EPUB and audiobook library. Read in the browser or on your phone, listen to the audiobook while the text highlights itself, and keep every device in sync.</p>
+        <p class="tagline">Self-hosted ebook &amp; audiobook server with read-along</p>
+        <p class="subtitle">Quimera Reader is a free, open-source home server for your EPUB and audiobook library. Read in the browser or on your phone, listen to the audiobook while the text highlights itself, and keep every device in sync.</p>
 
         <div class="badges">
             <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
@@ -409,43 +138,44 @@
         </div>
 
         <div class="cta-buttons">
-            <a href="#install" class="btn btn-primary" data-i18n="install-btn">Install with Docker</a>
-            <a href="#download" class="btn btn-secondary" data-i18n="download-btn">Download the apps</a>
-            <a href="https://github.com/Tomas-Falcon/QuimeraReader" class="btn btn-secondary" data-i18n="github-btn">Source on GitHub</a>
+            <a href="#install" class="btn btn-primary">Install with Docker</a>
+            <a href="#download" class="btn btn-secondary">Download the apps</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader" class="btn btn-secondary">Source on GitHub</a>
         </div>
     </header>
 
     <main>
-        <h2 id="features" class="section-title" data-i18n="features-title">Features</h2>
+        <h2 id="features" class="section-title">Features</h2>
         <div class="features">
             <div class="feature-card">
-                <h3 data-i18n="feat1-title">Read-along: text that follows the audio</h3>
-                <p data-i18n="feat1-desc">QuimeraReader aligns each audiobook with its EPUB using Whisper running on your own server, then highlights the sentence being narrated. Switch between reading and listening without losing your place.</p>
+                <h3>Read-along: text that follows the audio</h3>
+                <p>QuimeraReader aligns each audiobook with its EPUB using Whisper running on your own server, then highlights the sentence being narrated. Switch between reading and listening without losing your place.</p>
+                <p><a href="read-along/">How read-along works</a></p>
             </div>
             <div class="feature-card">
-                <h3 data-i18n="feat2-title">Ebooks and audiobooks in one library</h3>
-                <p data-i18n="feat2-desc">EPUB ebooks and MP3, M4B, M4A or WAV audiobooks live side by side, matched to the same book, with covers, authors, series and your own universes.</p>
+                <h3>Ebooks and audiobooks in one library</h3>
+                <p>EPUB ebooks and MP3, M4B, M4A or WAV audiobooks live side by side, matched to the same book, with covers, authors, series and your own universes.</p>
             </div>
             <div class="feature-card">
-                <h3 data-i18n="feat3-title">Apps for Android, Windows and Linux</h3>
-                <p data-i18n="feat3-desc">Use the web app from any browser, or install the native apps. Download books and audio for offline reading; progress syncs back when you reconnect. Background playback with lock-screen controls.</p>
+                <h3>Apps for Android, Windows and Linux</h3>
+                <p>Use the web app from any browser, or install the native apps. Download books and audio for offline reading; progress syncs back when you reconnect. Background playback with lock-screen controls.</p>
             </div>
             <div class="feature-card">
-                <h3 data-i18n="feat4-title">Accounts for the whole family</h3>
-                <p data-i18n="feat4-desc">Admin and Reader roles, per-user reading progress, status and notes, temporary guest accounts with an expiry date, and secure sign-in on every device.</p>
+                <h3>Accounts for the whole family</h3>
+                <p>Admin and Reader roles, per-user reading progress, status and notes, temporary guest accounts with an expiry date, and secure sign-in on every device.</p>
             </div>
             <div class="feature-card">
-                <h3 data-i18n="feat5-title">Automatic metadata and organisation</h3>
-                <p data-i18n="feat5-desc">Drop files into a folder: a background scanner imports them and fetches titles, authors, covers and series from the EPUB, Open Library, Google Books and Hardcover. Optional Hardcover reading sync.</p>
+                <h3>Automatic metadata and organisation</h3>
+                <p>Drop files into a folder: a background scanner imports them and fetches titles, authors, covers and series from the EPUB, Open Library, Google Books and Hardcover. Optional Hardcover reading sync.</p>
             </div>
             <div class="feature-card">
-                <h3 data-i18n="feat6-title">Built for huge libraries</h3>
-                <p data-i18n="feat6-desc">Accent-insensitive full-text search over 100,000+ books, duplicate detection, missing-file audits, backups and restore. One lightweight Docker container with SQLite, no external database.</p>
+                <h3>Built for huge libraries</h3>
+                <p>Accent-insensitive full-text search over 100,000+ books, duplicate detection, missing-file audits, backups and restore. One lightweight Docker container with SQLite, no external database.</p>
             </div>
         </div>
 
-        <h2 id="download" class="section-title" data-i18n="download-title">Download</h2>
-        <p class="lead" data-i18n="download-desc">The server runs in Docker. The apps connect to your server and are optional: the web app works in any modern browser.</p>
+        <h2 id="download" class="section-title">Download</h2>
+        <p class="lead">The server runs in Docker. The apps connect to your server and are optional: the web app works in any modern browser.</p>
         <div class="downloads">
             <a class="download-card" href="#install">
                 <strong>Docker</strong>
@@ -453,54 +183,58 @@
             </a>
             <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
                 <strong>Android</strong>
-                <span data-i18n="dl-android">APK from the latest release</span>
+                <span>APK from the latest release</span>
             </a>
             <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
                 <strong>Windows</strong>
-                <span data-i18n="dl-windows">x64 ZIP from the latest release</span>
+                <span>x64 ZIP from the latest release</span>
             </a>
             <a class="download-card" href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest" target="_blank" rel="noopener">
                 <strong>Linux</strong>
-                <span data-i18n="dl-linux">x64 tarball from the latest release</span>
+                <span>x64 tarball from the latest release</span>
             </a>
         </div>
 
-        <h2 id="compare" class="section-title" data-i18n="compare-title">How it compares</h2>
-        <p class="lead" data-i18n="compare-desc">Many self-hosters run one app for audiobooks and another for ebooks. QuimeraReader is for people who want both in a single place, connected to each other.</p>
+        <h2 id="compare" class="section-title">How it compares</h2>
+        <p class="lead">Many self-hosters run one app for audiobooks and another for ebooks. QuimeraReader is for people who want both in a single place, connected to each other. <a href="read-along/">More on read-along and the alternatives</a>.</p>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th data-i18n="cmp-h-need">If you want…</th>
-                        <th data-i18n="cmp-h-tool">Good fit</th>
+                        <th>If you want…</th>
+                        <th>Good fit</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td data-i18n="cmp-1-need">An audiobook and podcast server</td>
+                        <td>An audiobook and podcast server</td>
                         <td>Audiobookshelf</td>
                     </tr>
                     <tr>
-                        <td data-i18n="cmp-2-need">A web front end for an existing Calibre library</td>
+                        <td>A web front end for an existing Calibre library</td>
                         <td>Calibre-Web</td>
                     </tr>
                     <tr>
-                        <td data-i18n="cmp-3-need">A reader focused on comics and manga</td>
+                        <td>A reader focused on comics and manga</td>
                         <td>Kavita, Komga</td>
                     </tr>
                     <tr>
-                        <td data-i18n="cmp-4-need">Ebooks and audiobooks of the same title linked together, with synced read-along</td>
+                        <td>New EPUB 3 files with the narration built in, for a separate reader app</td>
+                        <td>Storyteller</td>
+                    </tr>
+                    <tr>
+                        <td>Ebooks and audiobooks of the same title linked together, with synced read-along</td>
                         <td><strong>QuimeraReader</strong></td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
-        <h2 id="install" class="section-title" data-i18n="install-title">Install with Docker</h2>
-        <p data-i18n="install-desc">QuimeraReader ships as a single multi-stage Docker image with the server and the web app. Save this as <code>docker-compose.yml</code>, set your folders and run <code>docker compose up -d</code>.</p>
+        <h2 id="install" class="section-title">Install with Docker</h2>
+        <p>QuimeraReader ships as a single multi-stage Docker image with the server and the web app. Save this as <code>docker-compose.yml</code>, set your folders and run <code>docker compose up -d</code>.</p>
 
         <div class="code-container">
-            <button class="copy-btn" onclick="copyDockerCompose()" id="copy-btn" data-i18n="copy-btn">Copy</button>
+            <button class="copy-btn" onclick="copyCode('docker-compose-code', this)">Copy</button>
             <div class="docker-command" id="docker-compose-code">services:
   quimerareader:
     image: ghcr.io/tomas-falcon/quimerareader:latest
@@ -533,40 +267,40 @@
     restart: unless-stopped</div>
         </div>
 
-        <h3 data-i18n="first-title">First start</h3>
+        <h3>First start</h3>
         <ol class="steps">
-            <li data-i18n="step1">Read the one-time setup code from the log: <code>docker logs quimerareader</code></li>
-            <li data-i18n="step2">Open <code>http://your-server:5000</code>, enter the code and create the administrator account.</li>
-            <li data-i18n="step3">In Settings, point the incoming folder to <code>/media</code> and the library folder to <code>/library</code>. New books are imported automatically.</li>
-            <li data-i18n="step4">Create accounts for the rest of your household under Users.</li>
+            <li>Read the one-time setup code from the log: <code>docker logs quimerareader</code></li>
+            <li>Open <code>http://your-server:5000</code>, enter the code and create the administrator account.</li>
+            <li>In Settings, point the incoming folder to <code>/media</code> and the library folder to <code>/library</code>. New books are imported automatically.</li>
+            <li>Create accounts for the rest of your household under Users.</li>
         </ol>
-        <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener" data-i18n="full-docs">Full installation guide and options on GitHub</a></p>
+        <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener">Full installation guide and options on GitHub</a></p>
 
-        <h2 id="faq" class="section-title" data-i18n="faq-title">Frequently asked questions</h2>
+        <h2 id="faq" class="section-title">Frequently asked questions</h2>
 
         <details class="faq-item">
-            <summary data-i18n="faq0-q">What is QuimeraReader?</summary>
-            <p data-i18n="faq0-a">QuimeraReader (also written Quimera Reader) is a free, open-source, self-hosted server for ebook and audiobook libraries. You run it on your own computer or home server with Docker and read or listen from a browser, Android, Windows or Linux.</p>
+            <summary>What is QuimeraReader?</summary>
+            <p>QuimeraReader (also written Quimera Reader) is a free, open-source, self-hosted server for ebook and audiobook libraries. You run it on your own computer or home server with Docker and read or listen from a browser, Android, Windows or Linux.</p>
         </details>
         <details class="faq-item">
-            <summary data-i18n="faq1-q">Is QuimeraReader free?</summary>
-            <p data-i18n="faq1-a">Yes. QuimeraReader is free and open source under the MIT License. There are no subscriptions, accounts with third parties or paid tiers.</p>
+            <summary>Is QuimeraReader free?</summary>
+            <p>Yes. QuimeraReader is free and open source under the MIT License. There are no subscriptions, accounts with third parties or paid tiers.</p>
         </details>
         <details class="faq-item">
-            <summary data-i18n="faq2-q">How is it different from Audiobookshelf, Calibre-Web or Kavita?</summary>
-            <p data-i18n="faq2-a">Those projects are excellent at audiobooks or at ebooks. QuimeraReader keeps both in the same library, links each EPUB to its audiobook and highlights the text while you listen, so you can switch between reading and listening without losing your place.</p>
+            <summary>How is it different from Audiobookshelf, Calibre-Web or Kavita?</summary>
+            <p>Those projects are excellent at audiobooks or at ebooks. QuimeraReader keeps both in the same library, links each EPUB to its audiobook and highlights the text while you listen, so you can switch between reading and listening without losing your place.</p>
         </details>
         <details class="faq-item">
-            <summary data-i18n="faq3-q">Does QuimeraReader send my books to external AI servers?</summary>
-            <p data-i18n="faq3-a">No. Read-along alignment runs locally with Whisper on your own server. The only outbound requests are metadata lookups, which send titles and authors, never file contents.</p>
+            <summary>Does QuimeraReader send my books to external AI servers?</summary>
+            <p>No. Read-along alignment runs locally with Whisper on your own server. The only outbound requests are metadata lookups, which send titles and authors, never file contents.</p>
         </details>
         <details class="faq-item">
-            <summary data-i18n="faq4-q">Can I read offline on my phone?</summary>
-            <p data-i18n="faq4-a">Yes. The Android, Windows and Linux apps can download books, covers and audio, and sync your progress back to the server when you are online again.</p>
+            <summary>Can I read offline on my phone?</summary>
+            <p>Yes. The Android, Windows and Linux apps can download books, covers and audio, and sync your progress back to the server when you are online again.</p>
         </details>
         <details class="faq-item">
-            <summary data-i18n="faq5-q">Which file formats are supported?</summary>
-            <p data-i18n="faq5-a">EPUB for ebooks, and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks.</p>
+            <summary>Which file formats are supported?</summary>
+            <p>EPUB for ebooks, and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks.</p>
         </details>
     </main>
 
@@ -575,114 +309,12 @@
             <a href="https://github.com/Tomas-Falcon/QuimeraReader" target="_blank" rel="noopener">GitHub</a>
             <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases" target="_blank" rel="noopener">Releases</a>
             <a href="https://github.com/Tomas-Falcon/QuimeraReader/issues" target="_blank" rel="noopener">Issues</a>
-            <a href="https://github.com/Tomas-Falcon/QuimeraReader/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="license-link">License</a>
+            <a href="read-along/">Read-along</a>
+            <a href="es/" hreflang="es" lang="es">Español</a>
+            <a href="https://github.com/Tomas-Falcon/QuimeraReader/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
         </div>
-        <p data-i18n="footer-text">QuimeraReader by Tomas Falcon. Free and open source under the MIT License.</p>
+        <p>QuimeraReader by Tomas Falcon. Free and open source under the MIT License.</p>
     </footer>
 
-    <script>
-        // English lives in the HTML (what search engines index); Spanish is applied on demand.
-        const es = {
-            "theme-toggle-btn": "Tema",
-            "tagline": "Servidor self-hosted de ebooks y audiolibros con lectura sincronizada",
-            "subtitle": "Quimera Reader es un servidor doméstico, gratuito y de código abierto para tu biblioteca de EPUB y audiolibros. Lee en el navegador o en el móvil, escucha el audiolibro mientras el texto se resalta solo y mantén todos tus dispositivos sincronizados.",
-            "install-btn": "Instalar con Docker",
-            "download-btn": "Descargar las apps",
-            "github-btn": "Código en GitHub",
-            "features-title": "Funciones",
-            "feat1-title": "Lectura sincronizada: el texto sigue al audio",
-            "feat1-desc": "QuimeraReader alinea cada audiolibro con su EPUB usando Whisper en tu propio servidor y resalta la frase que se está narrando. Pasa de leer a escuchar sin perder el punto.",
-            "feat2-title": "Ebooks y audiolibros en una sola biblioteca",
-            "feat2-desc": "Los EPUB y los audiolibros MP3, M4B, M4A o WAV conviven enlazados al mismo libro, con portadas, autores, sagas y tus propios universos.",
-            "feat3-title": "Apps para Android, Windows y Linux",
-            "feat3-desc": "Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo.",
-            "feat4-title": "Cuentas para toda la familia",
-            "feat4-desc": "Roles de administrador y lector, progreso, estado y notas por usuario, cuentas temporales para invitados con fecha de caducidad e inicio de sesión seguro en cada dispositivo.",
-            "feat5-title": "Metadatos y organización automáticos",
-            "feat5-desc": "Deja los archivos en una carpeta: un escáner en segundo plano los importa y obtiene título, autor, portada y saga del propio EPUB, Open Library, Google Books y Hardcover. Sincronización opcional con Hardcover.",
-            "feat6-title": "Pensado para bibliotecas enormes",
-            "feat6-desc": "Búsqueda sin acentos en más de 100.000 libros, detección de duplicados, auditoría de archivos perdidos, copias de seguridad y restauración. Un solo contenedor Docker ligero con SQLite, sin base de datos externa.",
-            "download-title": "Descargas",
-            "download-desc": "El servidor funciona con Docker. Las apps se conectan a tu servidor y son opcionales: la app web funciona en cualquier navegador moderno.",
-            "dl-android": "APK de la última versión",
-            "dl-windows": "ZIP x64 de la última versión",
-            "dl-linux": "Tarball x64 de la última versión",
-            "compare-title": "Comparación",
-            "compare-desc": "Muchos self-hosters usan una app para audiolibros y otra para ebooks. QuimeraReader es para quien quiere las dos cosas en un solo lugar y conectadas entre sí.",
-            "cmp-h-need": "Si quieres…",
-            "cmp-h-tool": "Buena opción",
-            "cmp-1-need": "Un servidor de audiolibros y podcasts",
-            "cmp-2-need": "Una interfaz web para una biblioteca de Calibre existente",
-            "cmp-3-need": "Un lector centrado en cómics y manga",
-            "cmp-4-need": "Ebooks y audiolibros del mismo título enlazados, con lectura sincronizada",
-            "install-title": "Instalar con Docker",
-            "install-desc": "QuimeraReader se distribuye como una única imagen Docker con el servidor y la app web. Guarda esto como <code>docker-compose.yml</code>, indica tus carpetas y ejecuta <code>docker compose up -d</code>.",
-            "copy-btn": "Copiar",
-            "copied-btn": "¡Copiado!",
-            "first-title": "Primer arranque",
-            "step1": "Lee el código de configuración de un solo uso en el log: <code>docker logs quimerareader</code>",
-            "step2": "Abre <code>http://tu-servidor:5000</code>, introduce el código y crea la cuenta de administrador.",
-            "step3": "En Ajustes, apunta la carpeta de entrada a <code>/media</code> y la de biblioteca a <code>/library</code>. Los libros nuevos se importan solos.",
-            "step4": "Crea cuentas para el resto de la casa en Usuarios.",
-            "full-docs": "Guía completa de instalación y opciones en GitHub",
-            "faq-title": "Preguntas frecuentes",
-            "faq0-q": "¿Qué es QuimeraReader?",
-            "faq0-a": "QuimeraReader (también escrito Quimera Reader) es un servidor gratuito, de código abierto y self-hosted para bibliotecas de ebooks y audiolibros. Lo ejecutas en tu ordenador o servidor doméstico con Docker y lees o escuchas desde el navegador, Android, Windows o Linux.",
-            "faq1-q": "¿QuimeraReader es gratis?",
-            "faq1-a": "Sí. QuimeraReader es gratuito y de código abierto bajo la licencia MIT. Sin suscripciones, sin cuentas de terceros y sin planes de pago.",
-            "faq2-q": "¿En qué se diferencia de Audiobookshelf, Calibre-Web o Kavita?",
-            "faq2-a": "Esos proyectos son excelentes para audiolibros o para ebooks. QuimeraReader mantiene ambos en la misma biblioteca, enlaza cada EPUB con su audiolibro y resalta el texto mientras escuchas, para pasar de leer a escuchar sin perder el punto.",
-            "faq3-q": "¿QuimeraReader envía mis libros a servidores de IA externos?",
-            "faq3-a": "No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos.",
-            "faq4-q": "¿Puedo leer sin conexión en el móvil?",
-            "faq4-a": "Sí. Las apps de Android, Windows y Linux pueden descargar libros, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión.",
-            "faq5-q": "¿Qué formatos se admiten?",
-            "faq5-a": "EPUB para ebooks y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos.",
-            "license-link": "Licencia",
-            "footer-text": "QuimeraReader, de Tomas Falcon. Gratuito y de código abierto bajo la licencia MIT."
-        };
-
-        const en = {};
-        document.querySelectorAll('[data-i18n]').forEach(el => { en[el.getAttribute('data-i18n')] = el.innerHTML; });
-        en["copied-btn"] = "Copied!";
-        const translations = { en, es };
-
-        function currentLang() { return document.getElementById('lang-toggle').value; }
-
-        function toggleTheme() {
-            const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-            document.body.setAttribute('data-theme', next);
-            try { localStorage.setItem('theme', next); } catch (e) {}
-        }
-
-        function changeLanguage() {
-            const lang = currentLang();
-            document.documentElement.lang = lang;
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                const value = translations[lang][el.getAttribute('data-i18n')];
-                if (value) el.innerHTML = value;
-            });
-            try { localStorage.setItem('lang', lang); } catch (e) {}
-        }
-
-        function copyDockerCompose() {
-            const code = document.getElementById('docker-compose-code').innerText;
-            navigator.clipboard.writeText(code).then(() => {
-                const btn = document.getElementById('copy-btn');
-                const t = translations[currentLang()];
-                btn.textContent = t["copied-btn"];
-                setTimeout(() => { btn.textContent = t["copy-btn"]; }, 2000);
-            });
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            let theme = 'dark', lang = null;
-            try { theme = localStorage.getItem('theme') || 'dark'; lang = localStorage.getItem('lang'); } catch (e) {}
-            if (!lang) lang = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
-            document.body.setAttribute('data-theme', theme);
-            document.getElementById('lang-toggle').value = lang;
-            if (lang !== 'en') changeLanguage();
-        });
-    </script>
 </body>
 </html>
