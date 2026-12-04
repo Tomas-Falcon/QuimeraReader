@@ -96,8 +96,6 @@ services:
       - PGID=1000
       - TZ=Europe/Madrid
       - QUIMERA_DB_PATH=/config/quimerareader.db
-      # Access key required by the web UI and the mobile/desktop apps (strongly recommended)
-      - QUIMERA_API_KEY=a_long_random_secret
       # Must match Watchtower's API token (used by the "Update" button in Settings)
       - WATCHTOWER_TOKEN=your_secure_token
     volumes:
@@ -119,7 +117,30 @@ services:
     restart: unless-stopped
 ```
 
-**Authentication:** when `QUIMERA_API_KEY` is set, every `/api` request requires it. The web UI asks for the key once and keeps an HttpOnly cookie; the Android/desktop apps ask for it next to the server address. If the variable is not set the API stays open (as in previous versions) and a warning is logged at startup. Additional CORS origins can be allowed with `QUIMERA_CORS_ORIGINS` (comma separated).
+**Users and authentication:** every `/api` request (except `/api/health`) requires a signed-in user. There are two roles: **Admin** (library management, settings, users) and **Reader** (reads and keeps their own reading progress, status and notes). Reading state is per user. The web UI uses an HttpOnly session cookie; the Android/desktop apps sign in with the same user name and password and keep a session token in the platform's secure storage (Android Keystore / Windows DPAPI). Credentials never travel in URLs. `QUIMERA_API_KEY` is no longer used and can be removed. Additional CORS origins can be allowed with `QUIMERA_CORS_ORIGINS` (comma separated).
+
+| Variable | Purpose |
+| --- | --- |
+| `QUIMERA_ADMIN_USER` / `QUIMERA_ADMIN_PASSWORD` | Optional. Create the first admin at startup when the server has no users yet (password at least 10 characters). Remove them afterwards. |
+| `QUIMERA_TRUSTED_PROXIES` | Comma-separated IPs/CIDRs whose `X-Forwarded-For`/`X-Forwarded-Proto` are trusted. Default: `127.0.0.0/8,::1/128,172.16.0.0/12,10.0.0.0/8`. |
+| `QUIMERA_LOGIN_RATE_LIMIT` | Sign-in attempts per IP per minute (default 5). Accounts are also locked for 15 minutes after 5 wrong passwords. |
+| `QUIMERA_KEYS_DIR` | Where the Data Protection keys are stored (default `<config>/keys`, next to the database). Keep it in the `/config` volume. |
+
+#### First start (creating the admin)
+
+1. Start the container and read its log: `docker logs quimerareader`. While there are no users, the server prints a one-time **setup code**.
+2. Open the web UI: it shows the *Create the administrator* screen. Enter the code, a user name and a password (at least 10 characters).
+3. Everything that existed before (reading progress, reading status, notes) is assigned to that first admin.
+4. Create the other accounts in **Users** (menu, admins only). Each new account gets a temporary password, shown once, that must be changed on first sign-in. Accounts can have an expiry date (temporary guests), be disabled, have their sessions closed or their password reset.
+
+#### Recovery
+
+- Forgotten admin password: `docker exec quimerareader dotnet QuimeraReader.API.dll admin reset-password <user>` prints a temporary password, unlocks the account and closes its sessions.
+- Lost device: *My account > Sign out on every device*, or an admin uses *Sign out sessions* on that user.
+
+#### Public tunnel
+
+Requests that arrive with the `Tailscale-Funnel-Request` header (Tailscale Funnel) or `X-Quimera-Public: 1` (set it in the public nginx server block) are treated as public: readers can use the app, but administration endpoints are refused even for admins. Administer only from the LAN/tailnet.
 
 Execute the deployment:
 ```bash
