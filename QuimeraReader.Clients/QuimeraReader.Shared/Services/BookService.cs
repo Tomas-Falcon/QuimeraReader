@@ -204,18 +204,19 @@ public class BookService : IBookService
 
             if (_queryCache.TryGetValue(cacheKey, out var staleCache))
             {
-                return staleCache.Result;
+                return staleCache.Result with { ServerUnreachable = true };
             }
 
             if (localRepo != null)
             {
-                try 
+                try
                 {
-                    return await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
+                    var local = await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
+                    return local with { ServerUnreachable = true };
                 }
                 catch { }
             }
-            return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = 0, Data = [] };
+            return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = 0, Data = [], ServerUnreachable = true };
         }
     }
 

@@ -27,6 +27,22 @@ public static class MauiProgram
         {
             handler.PlatformView.Settings.MixedContentMode = MixedContentHandling.AlwaysAllow;
         });
+        BlazorWebViewHandler.BlazorWebViewMapper.AppendToMapping("SaneViewport", (handler, view) =>
+        {
+            // Explícito en vez de depender de los valores por defecto del fabricante (MIUI y otros los cambian):
+            // ancho de diseño = ancho del WebView, sin vista general alejada y sin escalar el texto con la fuente del sistema
+            var settings = handler.PlatformView.Settings;
+            settings.UseWideViewPort = false;
+            settings.LoadWithOverviewMode = false;
+            settings.TextZoom = 100;
+            settings.SetSupportZoom(false);
+            settings.BuiltInZoomControls = false;
+            settings.DisplayZoomControls = false;
+        });
+#if DEBUG
+        // Depuración remota (chrome://inspect) en compilaciones Debug
+        Android.Webkit.WebView.SetWebContentsDebuggingEnabled(true);
+#endif
 #endif
 
 
@@ -49,7 +65,14 @@ public static class MauiProgram
             var config = sp.GetRequiredService<QuimeraReader.Shared.Services.IServerConfigService>();
             var defaultUrl = DeviceInfo.Platform == DevicePlatform.Android ? "http://10.0.2.2:5000/" : "http://localhost:5000/";
             var url = config.ServerUrl ?? defaultUrl;
+#if ANDROID
+            // Servidor apagado o inalcanzable (Tailscale caído): fallar en segundos al conectar en vez de esperar los 25 s
+            // del timeout total, para que la biblioteca pase pronto a las descargas offline o al error con "Reintentar"
+            var handler = new Xamarin.Android.Net.AndroidMessageHandler { ConnectTimeout = TimeSpan.FromSeconds(8) };
+            var client = new HttpClient(handler) { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(25) };
+#else
             var client = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(25) };
+#endif
             if (!string.IsNullOrEmpty(config.ApiKey)) client.DefaultRequestHeaders.Add("X-Api-Key", config.ApiKey);
             return client;
         });

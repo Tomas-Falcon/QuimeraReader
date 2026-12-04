@@ -168,6 +168,7 @@
         {
             <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
                 <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
+                <a href="settings" class="btn btn-outline-secondary btn-sm">@TranslationService["Library_ChangeServer"]</a>
             </EmptyState>
         }
         else if (IsSearching)
@@ -308,6 +309,14 @@
             if (version != _allBooksVersion) return;
 
             var page = result.Data ?? Array.Empty<Book>();
+            if (result.ServerUnreachable && page.Length == 0 && _allBooks.Count == 0)
+            {
+                // Servidor caído y nada descargado: error con "Reintentar", no una biblioteca vacía
+                _hasMoreAll = false;
+                _totalAll = 0;
+                _loadAllFailed = true;
+                return;
+            }
             var known = _allBooks.Select(b => b.Id).ToHashSet();
             _allBooks.AddRange(page.Where(b => known.Add(b.Id)));
             _hasMoreAll = page.Length == AllBooksPageSize && _allBooks.Count < result.Total;

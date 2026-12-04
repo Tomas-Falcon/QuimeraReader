@@ -810,6 +810,10 @@ body .rz-sidebar.qr-sidebar {
     .qr-layout-docscroll > .rz-body {
         overflow: visible !important;
         transform: none;
+        /* Sin scroll propio, el mínimo automático de la celda del grid sería el ancho de su contenido (las filas
+           horizontales de portadas suman ~1300px): la columna desbordaba la pantalla, el viewport de Android crecía y
+           la app quedaba en diseño de escritorio ampliado (sobre todo tras girar el móvil). */
+        min-width: 0;
     }
 
     .qr-layout-docscroll > .rz-sidebar {

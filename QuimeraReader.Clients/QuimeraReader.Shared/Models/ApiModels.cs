@@ -83,6 +83,13 @@ public record PaginatedResult<T>
     public int PageSize { get; init; }
     public T[] Data { get; init; } = [];
     public T[] Items => Data;
+
+    /// <summary>
+    /// Solo cliente: el servidor no respondió y el resultado sale de la caché o de las descargas offline (puede venir
+    /// vacío). Permite mostrar un error con "Reintentar" en vez de una biblioteca vacía.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ServerUnreachable { get; init; }
 }
 
 public record SystemSetting
