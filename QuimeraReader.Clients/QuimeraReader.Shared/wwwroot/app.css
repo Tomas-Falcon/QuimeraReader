@@ -304,6 +304,21 @@ code {
     border-radius: var(--qr-radius-lg) !important;
 }
 
+/* Idioma en la pantalla de acceso: arriba a la derecha, sin tapar el título */
+.qr-auth-lang {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: -8px -8px 4px 0;
+    color: var(--qr-text-muted, inherit);
+}
+
+.qr-auth-lang .form-select {
+    width: auto;
+    min-height: 36px;
+}
+
 /* Bootstrap .card: solo variables, sin cambiar su caja */
 .card {
     --bs-card-bg: var(--qr-surface);

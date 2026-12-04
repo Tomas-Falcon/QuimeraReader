@@ -32,8 +32,8 @@
                 <label class="form-label small fw-bold" for="qr-acc-current">@TranslationService["Auth_CurrentPassword"]</label>
                 <input id="qr-acc-current" type="password" class="form-control mb-3" @bind="_current" autocomplete="current-password" disabled="@_busy" />
                 <label class="form-label small fw-bold" for="qr-acc-new">@TranslationService["Auth_NewPassword"]</label>
-                <input id="qr-acc-new" type="password" class="form-control mb-1" @bind="_new" autocomplete="new-password" disabled="@_busy" />
-                <div class="form-text mb-3">@TranslationService["Auth_PasswordHint"]</div>
+                <input id="qr-acc-new" name="new-password" type="password" class="form-control mb-1" @bind="_new" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@_busy" />
+                <PasswordStrength Password="@_new" />
                 <label class="form-label small fw-bold" for="qr-acc-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
                 <input id="qr-acc-confirm" type="password" class="form-control mb-3" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
                 <button type="submit" class="btn btn-primary" disabled="@_busy">@TranslationService["Auth_ChangePassword"]</button>

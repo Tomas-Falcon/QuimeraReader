@@ -24,7 +24,7 @@ public static class AuthSetup
         // Identity, solo el núcleo: hash de contraseñas (PBKDF2), bloqueo y roles. Sin cookies ni tokens de Identity.
         services.AddIdentityCore<AppUser>(options =>
             {
-                options.Password.RequiredLength = 10;
+                options.Password.RequiredLength = 8;
                 options.Password.RequireDigit = false;
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;

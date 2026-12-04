@@ -38,7 +38,7 @@ public sealed record AuthResult(bool Success, string? ErrorKey = null, string? S
 /// </summary>
 public sealed class AuthStateService
 {
-    public const int MinPasswordLength = 10;
+    public const int MinPasswordLength = 8;
 
     private readonly HttpClient _http;
     private readonly IServerConfigService _config;
