@@ -131,7 +131,10 @@
     }
 
     function mediaSubtitle() {
-        var el = document.querySelector('.rd-track-title, .track-title, .playlist-item.active, .rd-immersive-footer-chapter');
+        // playerInterop.js rellena navigator.mediaSession (el WebView de Android no lo muestra): se reutiliza
+        var md = navigator.mediaSession && navigator.mediaSession.metadata;
+        if (md && md.artist) return md.artist;
+        var el =document.querySelector('.rd-track-title, .track-title, .playlist-item.active, .rd-immersive-footer-chapter');
         return (el && el.textContent || '').trim();
     }
 
