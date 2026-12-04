@@ -63,4 +63,20 @@ public class ReadingProgressPolicyTests
     {
         ReadingProgressPolicy.IsStale(null, Now.AddDays(-30)).Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(18.86, 1, 46.02, 1, true)]   // el audio siguió: la marca vieja ya no manda
+    [InlineData(18.86, 1, 20.0, 1, false)]   // misma frase (dentro del margen)
+    [InlineData(18.86, 1, 18.86, 2, true)]   // otra pista
+    [InlineData(18.86, null, 18.0, 1, false)] // sin pista = pista 1
+    public void SupersedesListenMarker_WhenAudioMovedElsewhere(double marker, int? markerTrack, double saved, int? savedTrack, bool expected)
+    {
+        ReadingProgressPolicy.SupersedesListenMarker(marker, markerTrack, saved, savedTrack).Should().Be(expected);
+    }
+
+    [Fact]
+    public void SupersedesListenMarker_PageOnlySave_KeepsMarker()
+    {
+        ReadingProgressPolicy.SupersedesListenMarker(18.86, 1, null, null).Should().BeFalse();
+    }
 }

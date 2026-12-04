@@ -541,27 +541,7 @@ code {
         border-radius: 4px;
     }
 
-    .sync-text {
-        text-align: left;
-        max-width: 700px;
-        margin: 0 auto;
-        color: color-mix(in srgb, var(--text-main) 50%, transparent); /* texto inactivo apagado */
-    }
-
-    .segment {
-        cursor: pointer;
-        transition: color 0.3s ease;
-        padding-right: 4px;
-    }
-
-    .segment:hover {
-        color: color-mix(in srgb, var(--text-main) 80%, transparent);
-    }
-
-    .active-segment {
-        color: var(--text-main);
-        font-weight: 600;
-    }
+    /* El texto sincronizado del audio tiene sus estilos en Components/Reader/AudioTranscript.razor.css */
 
     .no-sync-map {
         display: flex;
@@ -1030,9 +1010,18 @@ body:has(.reader-container) .toast-container {
     color: color-mix(in srgb, var(--text-main) 65%, transparent) !important;
 }
 
+/* Con variables --bs-btn-*: antes `color` fijo pisaba el hover de Bootstrap (fondo claro) y en oscuro el botón
+   quedaba blanco sobre blanco */
 .reader-content .btn-outline-light {
-    color: var(--text-main);
-    border-color: var(--border-color);
+    --bs-btn-color: var(--rd-text);
+    --bs-btn-border-color: var(--rd-border);
+    --bs-btn-hover-color: var(--rd-text);
+    --bs-btn-hover-bg: var(--rd-hover);
+    --bs-btn-hover-border-color: var(--rd-border);
+    --bs-btn-active-color: var(--rd-text);
+    --bs-btn-active-bg: var(--rd-hover);
+    --bs-btn-active-border-color: var(--rd-border);
+    --bs-btn-focus-shadow-rgb: 138, 180, 248;
 }
 
 /* Títulos de página con el color del tema (con el tema claro algunos salían en blanco, p. ej. "Explorador de Géneros") */

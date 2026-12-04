@@ -1,0 +1,115 @@
+@namespace QuimeraReader.Shared.Components.Reader
+@using Microsoft.JSInterop
+@inject QuimeraReader.Shared.Interfaces.ITranslationService T
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* Texto sincronizado del audio. Las frases se pintan una sola vez (miles de <span>): la frase activa la marca
+   playerInterop.js cambiando una clase, y este componente solo vuelve a pintarse si cambia la lista de frases
+   (otra pista) o el botón "Volver a la frase actual". Antes cada cambio de frase redibujaba todo (~75 ms). *@
+<div class="rd-transcript-wrap" style="display: @(Visible ? "flex" : "none");">
+    <div class="rd-transcript" @ref="_container" tabindex="0" role="region" aria-label="@T["Audio_Transcript"]">
+        @for (int i = 0; i < (Segments?.Count ?? 0); i++)
+        {
+            var index = i;
+            var segment = Segments![i];
+            <span class="segment" data-i="@index" @onclick="() => OnSegmentClick.InvokeAsync(segment)">@segment.Text </span>
+        }
+    </div>
+    @if (!_following)
+    {
+        <button type="button" class="rd-follow-btn" @onclick="ResumeFollowAsync">
+            <i class="bi bi-arrow-down-circle" aria-hidden="true"></i> @T["Audio_BackToCurrent"]
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ReaderPlayer.SyncSegment>? Segments { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<ReaderPlayer.SyncSegment> OnSegmentClick { get; set; }
+
+    private ElementReference _container;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<AudioTranscript>? _selfRef;
+    private bool _following = true;
+    private int _activeIndex = -1;
+
+    // Solo se repinta si cambia algo que se ve en el marcado
+    private IReadOnlyList<ReaderPlayer.SyncSegment>? _renderedSegments;
+    private bool _renderedVisible;
+    private bool _renderedFollowing = true;
+    private bool _forceRender = true;
+
+    protected override bool ShouldRender()
+    {
+        if (_forceRender || !ReferenceEquals(_renderedSegments, Segments) || _renderedVisible != Visible || _renderedFollowing != _following)
+        {
+            _forceRender = false;
+            _renderedSegments = Segments;
+            _renderedVisible = Visible;
+            _renderedFollowing = _following;
+            return true;
+        }
+        return false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("playerInterop.js"));
+                _selfRef = DotNetObjectReference.Create(this);
+                await _module.InvokeVoidAsync("initTranscript", _container, _selfRef);
+            }
+            catch (JSDisconnectedException) { }
+        }
+        // Tras repintar (otra pista) la clase activa se perdió: se vuelve a poner
+        if (_module != null && _activeIndex >= 0)
+        {
+            try { await _module.InvokeVoidAsync("setActiveSegment", _container, _activeIndex, false); } catch (JSDisconnectedException) { }
+        }
+    }
+
+    /// <summary>Marca la frase activa (índice dentro de <see cref="Segments"/>) y la centra si se está siguiendo.</summary>
+    public async Task SetActiveAsync(int index, bool scroll)
+    {
+        _activeIndex = index;
+        if (_module == null) return;
+        try { await _module.InvokeVoidAsync("setActiveSegment", _container, index, scroll && Visible); }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Al volver a mostrar el texto: centra la frase activa sin animación.</summary>
+    public async Task ScrollToActiveAsync()
+    {
+        if (_module == null) return;
+        try { await _module.InvokeVoidAsync("scrollToActiveSegment", _container); }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public void OnTranscriptFollowChanged(bool following)
+    {
+        if (_following == following) return;
+        _following = following;
+        StateHasChanged();
+    }
+
+    private async Task ResumeFollowAsync()
+    {
+        _following = true;
+        if (_module != null) await _module.InvokeVoidAsync("resumeFollow", _container);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _selfRef?.Dispose();
+        if (_module != null)
+        {
+            try { await _module.DisposeAsync(); } catch { }
+        }
+    }
+}

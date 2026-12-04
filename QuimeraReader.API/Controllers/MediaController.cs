@@ -162,6 +162,7 @@ public class MediaController : ControllerBase
     }
 
     [HttpGet("books/{id}/file.epub")]
+    [HttpHead("books/{id}/file.epub")]
     public async Task<IActionResult> GetEpub(int id)
     {
         var epubPath = await _dbContext.Books.AsNoTracking().Where(b => b.Id == id).Select(b => b.EpubFilePath).FirstOrDefaultAsync();
@@ -173,7 +174,10 @@ public class MediaController : ControllerBase
         return MediaFile(resolvedPath, "application/epub+zip");
     }
 
+    // HEAD además de GET: los reproductores consultan tamaño y tipo antes de pedir rangos. Sin [HttpHead] la petición
+    // no encontraba ruta y acababa en el fallback de la SPA (devolvía el HTML de la app con 200).
     [HttpGet("books/{id}/tracks/{trackNumber}")]
+    [HttpHead("books/{id}/tracks/{trackNumber}")]
     public async Task<IActionResult> GetAudioTrack(int id, int trackNumber)
     {
         var book = await _dbContext.Books.Include(b => b.AudioTracks).FirstOrDefaultAsync(b => b.Id == id);
@@ -190,6 +194,7 @@ public class MediaController : ControllerBase
 
     // Escucha previa de una pista ya asignada por su Id (pantalla "Administrar Audios"): no toca el progreso del libro
     [HttpGet("audio-tracks/{trackId}")]
+    [HttpHead("audio-tracks/{trackId}")]
     public async Task<IActionResult> GetAudioTrackById(int trackId)
     {
         var track = await _dbContext.BookAudioTracks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == trackId);
@@ -202,6 +207,7 @@ public class MediaController : ControllerBase
     }
 
     [HttpGet("books/{id}/audio")]
+    [HttpHead("books/{id}/audio")]
     public async Task<IActionResult> GetAudio(int id)
     {
         var book = await _dbContext.Books.Include(b => b.AudioTracks).FirstOrDefaultAsync(b => b.Id == id);

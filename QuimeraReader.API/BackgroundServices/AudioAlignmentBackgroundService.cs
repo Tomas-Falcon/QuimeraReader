@@ -189,10 +189,33 @@ public class AudioAlignmentBackgroundService : BackgroundService
             bookToSync.SyncMap.SyncMapJson = alignmentResult.SyncMapJson!;
         }
 
+        FillTrackDurationsFromSyncMap(orderedTracks, alignmentResult.SyncMapJson);
         bookToSync.ProcessingStatus = "SYNCED";
 
         await dbContext.SaveChangesAsync(stoppingToken);
         _logger.LogInformation("Finalizó correctamente el procesamiento de Whisper para el libro: {Title}", bookToSync.Title);
+    }
+
+    /// <summary>
+    /// Duración aproximada de cada pista (fin de su última frase transcrita) si aún no se conocía: la ficha del libro la
+    /// muestra y el reproductor la usa para reconocer variantes (voice/mix) de la misma duración. No pisa valores existentes.
+    /// </summary>
+    private static void FillTrackDurationsFromSyncMap(List<QuimeraReader.Domain.Entities.BookAudioTrack> tracks, string? syncMapJson)
+    {
+        if (string.IsNullOrEmpty(syncMapJson)) return;
+        try
+        {
+            var segments = System.Text.Json.JsonSerializer.Deserialize<List<SyncSegment>>(syncMapJson) ?? new();
+            foreach (var track in tracks.Where(t => t.DurationSeconds is null or <= 0))
+            {
+                var ends = segments.Where(s => (s.TrackNumber <= 0 ? 1 : s.TrackNumber) == track.TrackNumber).Select(s => s.End).ToList();
+                if (ends.Count > 0 && ends.Max() > 0) track.DurationSeconds = Math.Round(ends.Max(), 1);
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Sin duración: no impide terminar la sincronización
+        }
     }
 
     private (string FullText, List<EpubSpineChapter> Chapters) ExtractChaptersFromEpub(string epubPath)

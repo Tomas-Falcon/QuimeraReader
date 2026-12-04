@@ -68,4 +68,7 @@ public class ManagedAudioDto
     public bool IsMatched { get; set; }
     public int? BookId { get; set; }
     public string BookTitle { get; set; } = string.Empty;
+    // Solo para pistas asignadas: número de pista dentro del libro y duración (si se conoce)
+    public int? TrackNumber { get; set; }
+    public double? DurationSeconds { get; set; }
 }
