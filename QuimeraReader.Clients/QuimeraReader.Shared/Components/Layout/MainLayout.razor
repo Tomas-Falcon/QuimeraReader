@@ -75,11 +75,19 @@ else
                     }
 
                     <!-- Estado de conexión: solo informa. Cambiar a sin conexión está en el menú ⋮ (antes un clic accidental te dejaba offline) -->
-                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "")" role="status"
+                    @* En el móvil, conectado no se muestra nada (el punto solo dentro de la cápsula parecía un interruptor);
+                       sin conexión aparece un aviso claro con icono y texto. *@
+                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "d-none d-sm-inline-flex")" role="status"
                           title="@(NetworkStateService.IsOffline ? (NetworkStateService.IsForceOffline ? TranslationService["Layout_StatusForcedOffline"] : TranslationService["Layout_StatusNoServer"]) : TranslationService["Layout_StatusConnected"])">
-                        <span class="qr-status-dot" aria-hidden="true"></span>
-                        <span class="d-none d-sm-inline">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
-                        <span class="visually-hidden d-sm-none">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        @if (NetworkStateService.IsOffline)
+                        {
+                            <i class="bi bi-wifi-off" aria-hidden="true"></i>
+                        }
+                        else
+                        {
+                            <span class="qr-status-dot" aria-hidden="true"></span>
+                        }
+                        <span>@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
                     </span>
 
                     <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
@@ -96,6 +104,7 @@ else
                                             Icon="@(NetworkStateService.IsForceOffline ? "wifi" : "wifi_off")" Value="@("offline")" />
                             @if (Auth.IsAdmin)
                             {
+                                <RadzenMenuItem Text="@TranslationService["Library_Upload"]" Icon="upload_file" Value="@("upload")" Disabled="@NetworkStateService.IsOffline" />
                                 <RadzenMenuItem Text="@(_isFetchingMetadata ? TranslationService["Layout_FetchingMetadata"] : TranslationService["Layout_FetchMissingMetadata"])" Icon="cloud_download"
                                                 Value="@("metadata")" Disabled="@(_isFetchingMetadata || NetworkStateService.IsOffline)" />
                             }
@@ -197,12 +206,37 @@ else
             case "metadata":
                 await FetchMissingMetadata();
                 break;
+            case "upload":
+                await OpenUploadPickerAsync();
+                break;
             case "account":
                 NavManager.NavigateTo("account");
                 break;
             case "logout":
                 await Auth.LogoutAsync();
                 break;
+        }
+    }
+
+    // El selector de archivos vive en la biblioteca (BookList). Desde otra página se vuelve a la biblioteca y se
+    // espera a que aparezca el input; el clic sigue dentro de la activación del usuario (unos segundos).
+    private async Task OpenUploadPickerAsync()
+    {
+        if (!IsRouteActive("", exact: true))
+        {
+            NavManager.NavigateTo("");
+        }
+        for (var i = 0; i < 20; i++)
+        {
+            try
+            {
+                if (await JSRuntime.InvokeAsync<bool>("eval", "(() => { const el = document.getElementById('qr-upload-input'); if (!el) return false; el.click(); return true; })()"))
+                {
+                    return;
+                }
+            }
+            catch { }
+            await Task.Delay(100);
         }
     }
 

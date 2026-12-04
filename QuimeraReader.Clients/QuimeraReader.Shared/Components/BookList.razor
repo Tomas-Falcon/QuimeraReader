@@ -42,14 +42,16 @@
                 @* En páginas de autor/género no se sube nada ni se filtra por género: ya están filtradas *@
                 @if (!IsFilteredCatalog)
                 {
-                    <div class="@(Auth.IsAdmin ? "d-none d-sm-flex" : "d-none") align-items-center gap-2">
+                    @* También en el móvil (antes oculto en pantallas chicas): en el teléfono queda solo el icono *@
+                    <div class="@(Auth.IsAdmin ? "d-flex" : "d-none") align-items-center gap-2">
                         @if (_isUploading)
                         {
-                            <span class="text-muted small me-2"><RadzenIcon Icon="refresh" class="rz-spin" /> @TranslationService["Library_Uploading"]</span>
+                            <span class="text-muted small me-2"><RadzenIcon Icon="refresh" class="rz-spin" /> <span class="d-none d-sm-inline">@TranslationService["Library_Uploading"]</span></span>
                         }
-                        <label class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;">
-                            <RadzenIcon Icon="cloud_upload" /> @TranslationService["Library_Upload"]
-                            <InputFile @key='"fileUploadInput"' OnChange="HandleFileUpload" accept=".epub,.mp3,.m4b,.m4a,.wav" class="d-none" multiple />
+                        <label class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;"
+                               title="@TranslationService["Library_Upload"]" aria-label="@TranslationService["Library_Upload"]">
+                            <RadzenIcon Icon="cloud_upload" /> <span class="d-none d-sm-inline">@TranslationService["Library_Upload"]</span>
+                            <InputFile @key='"fileUploadInput"' id="qr-upload-input" OnChange="HandleFileUpload" accept=".epub,.mp3,.m4b,.m4a,.wav,.ogg" class="d-none" multiple />
                         </label>
                     </div>
                     <RadzenDropDown Multiple="true"
