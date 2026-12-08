@@ -34,7 +34,7 @@
 
     // Con botón se deja más tiempo para poder pulsarlo (p. ej. "Deshacer")
     private void ShowToastWithAction(string message, string type, string actionText, Func<Task> action) =>
-        _ = AddAndExpireAsync(new ToastModel { Message = message, Type = type, ActionText = actionText, Action = action }, TimeSpan.FromSeconds(8));
+        _ = AddAndExpireAsync(new ToastModel { Message = message, Type = type, ActionText = actionText, Action = action }, TimeSpan.FromSeconds(15));
 
     private async Task AddAndExpireAsync(ToastModel toast, TimeSpan lifetime)
     {
