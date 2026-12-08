@@ -1,8 +1,8 @@
 # Comics & manga plugin (`quimera.comics`)
 
 Reads comic and manga archives in QuimeraReader: the scanner imports them, the server serves their pages and every
-app (web, Android, Windows, desktop) opens them in a page viewer with manga mode, double page, zoom and progress
-synced across devices.
+app (web, Android, Windows, desktop) opens them in a page viewer, either page by page (with manga mode and double
+page) or as a vertical scroll for webtoons, with zoom and progress synced across devices.
 
 It ships **built into the server** and is always on, but it is written exactly like a third-party plugin: it only
 uses the public contracts in [`QuimeraReader.Plugins.Abstractions`](../QuimeraReader.Plugins.Abstractions) and
@@ -68,6 +68,20 @@ What the server does with it (none of this is in the plugin):
    latest read wins across devices, as with EPUBs, with no database change.
 
 ## The viewer
+
+Two reading modes, switched from the header:
+
+- **Pages** (horizontal): one page (or spread) at a time, as in a printed comic or manga.
+- **Scroll** (vertical cascade): every page stacked in one column that you scroll with a finger or the wheel, as in a
+  webtoon. Only the pages near the screen are downloaded; the page at the top is the saved position (`page:N`, same
+  as in page mode). Fit switches between a centered column and full width; zoom widens or narrows the column.
+
+Which mode a book opens in: the reader's choice for that book; otherwise what the file says (`IPageSource.Flow`: this
+plugin returns *continuous* when `ComicInfo.xml` has `<Format>Webtoon</Format>` or a *Webtoon* genre); otherwise the
+mode the reader last picked; otherwise pages. A page much taller than wide (a webtoon strip) also switches the book to
+scroll when the reader hasn't chosen.
+
+In page mode:
 
 - Tap the left/right edges or swipe to turn pages; tap the middle to show or hide the bars. Arrow keys, Page Up/Down,
   Space, Home and End on a keyboard.

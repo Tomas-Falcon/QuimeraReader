@@ -44,3 +44,34 @@ los plugins de adr/0002: **un formato de libro**. El plugin de cómics es el pri
 - Los cómics se leen con conexión: las apps piden las páginas al servidor y todavía no las guardan para leer sin
   conexión.
 - Un formato nuevo con otro tipo de visor (`ReaderKind` nuevo) sí exige una versión de las apps.
+
+## Formas de leer: página a página y en cascada
+
+El visor `Pages` tiene dos formas, y el lector cambia entre ellas con un botón:
+
+- **Página a página** (horizontal): cómic y manga tradicionales, con sentido de lectura, doble página en pantallas
+  anchas, zoom y ajuste al alto o al ancho.
+- **En cascada** (vertical): todas las páginas una debajo de otra y se baja con el dedo o la rueda, como un webtoon.
+  El navegador solo descarga las páginas que se acercan a la pantalla, y la página que se está leyendo se guarda
+  como `page:N`, igual que en la otra forma.
+
+Qué forma se usa al abrir un libro: lo que eligió el lector para ese libro; si no eligió, lo que indica el archivo
+(`IPageSource.Flow`; el plugin de cómics devuelve cascada cuando `ComicInfo.xml` marca el libro como *Webtoon*); si el
+archivo no dice nada, la última forma que eligió el lector; y si no, página a página. Además, una página mucho más
+alta que ancha (una tira de webtoon) pasa el libro a cascada si el lector no eligió otra cosa.
+
+`Flow` tiene implementación por defecto en la interfaz, así que añadirla no rompe a los plugins del contrato 1.0.
+
+## Plugins oficiales y catálogo (pendiente)
+
+*Ajustes → Plugins* marca como **Oficial** a los plugins que publica el proyecto y los pone primero. Hoy son los
+incluidos (el de cómics es el primero). El siguiente paso, que va con la firma (fases 5 y 6 de adr/0002):
+
+- Un **catálogo oficial** en el repositorio del proyecto (un `index.json` publicado con cada versión de plugin: id,
+  versión, contrato, URL del paquete, SHA-256 y firma). Cada plugin que firmamos y subimos ahí aparece solo en
+  *Ajustes → Plugins* como disponible, sin configurar nada.
+- El servidor trae la clave pública del proyecto; al instalar desde el catálogo comprueba hash y firma (nivel
+  *Verificado* de adr/0002), guarda el plugin en `/config/plugins` y pide reiniciar. Un paquete que no verifica no se
+  instala.
+- Los oficiales que hoy van incluidos podrán salir del servidor y actualizarse desde el catálogo sin esperar a una
+  versión nueva.

@@ -22,8 +22,8 @@ the security model are in [adr/0002](../adr/0002-plugins-y-claves-de-api.md); th
 | `IPageSource` | The pages of a book made of images, in reading order. |
 
 Plugins can't change the apps' compiled interface. A format declares how it is read (`ReaderKind`) and the apps use
-their own viewer for it: today `ReaderKind.Pages`, a page-by-page image viewer with manga mode, double page and
-zoom. Anything that can be turned into one image per page (comics, scanned books, a PDF rendered to images…) gets the
+their own viewer for it: today `ReaderKind.Pages`, an image viewer that reads page by page (with manga mode and
+double page) or as a vertical scroll (webtoon), with zoom. A page source can suggest the mode with `IPageSource.Flow`. Anything that can be turned into one image per page (comics, scanned books, a PDF rendered to images…) gets the
 full reading experience without touching the apps.
 
 Other extension points from adr/0002 (events, endpoints under `/api/plugins/{id}/`, metadata providers) will be
@@ -141,6 +141,13 @@ and [`ComicArchive`](QuimeraReader.Plugins.Comics/ComicArchive.cs), with its tes
 
 *Settings → System → Plugins* lists every plugin with its version and, if it wasn't loaded, why. The server log says
 the same at startup (`Plugin … cargado` / `no cargado: …`).
+
+### Official plugins
+
+Plugins published by the QuimeraReader project are marked **Official** and listed first. Today they are the built-in
+ones (comics is the first). The plan, together with signing (adr/0002, adr/0003): an official catalog in the project's
+repository, where every plugin we sign and publish shows up in *Settings → Plugins* on its own, ready to install after
+the server checks its hash and the project's signature.
 
 ## How loading works
 

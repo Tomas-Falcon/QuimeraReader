@@ -82,6 +82,42 @@
     width: 50%;
 }
 
+/* ---------- Cascada (webtoon): una columna que se desplaza en vertical ---------- */
+.pr-root.is-cascade .pr-stage {
+    display: block;
+    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-x pan-y;
+    overflow-anchor: auto; /* si crece una página de arriba, la que se lee no se mueve */
+}
+
+.pr-strip {
+    /* Columna cómoda en pantallas grandes; el zoom (--pr-column) la ensancha o la estrecha */
+    width: calc(min(100%, 760px) * var(--pr-column, 1));
+    margin: 0 auto;
+    /* Hueco del alto de las barras: la primera página y la que se salta quedan justo debajo de la de arriba */
+    padding: calc(52px + env(safe-area-inset-top)) 0 calc(60px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+}
+
+.pr-fit-width .pr-strip {
+    width: calc(100% * var(--pr-column, 1));
+}
+
+.pr-strip .pr-page {
+    width: 100%;
+    height: auto;
+    max-width: none;
+    max-height: none;
+}
+
+/* Hasta que llega la imagen, un hueco con forma de página para que la columna no salte tanto */
+.pr-strip .pr-page:not(.is-loaded) {
+    aspect-ratio: 2 / 3;
+}
+
 .pr-root.is-zoomed .pr-stage {
     cursor: grab;
 }

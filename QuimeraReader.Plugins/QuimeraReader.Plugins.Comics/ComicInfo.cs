@@ -21,6 +21,8 @@ public sealed record ComicInfo
     public string? Gtin { get; init; }
     public int? PageCount { get; init; }
     public string? Manga { get; init; }
+    /// <summary>Formato de la edición ("Webtoon", "TPB", "Digital"…).</summary>
+    public string? Format { get; init; }
     /// <summary>Índice de la página marcada como portada (Pages/Page[@Type='FrontCover']), si no es la primera.</summary>
     public int? CoverPageIndex { get; init; }
 
@@ -70,12 +72,18 @@ public sealed record ComicInfo
             Gtin = Text("GTIN"),
             PageCount = Int(Text("PageCount")),
             Manga = Text("Manga"),
+            Format = Text("Format"),
             CoverPageIndex = cover,
         };
     }
 
     /// <summary>"Yes" y "YesAndRightToLeft": se lee de derecha a izquierda (el lector deja cambiarlo).</summary>
     public bool IsRightToLeft => Manga is { } m && (m.Equals("YesAndRightToLeft", StringComparison.OrdinalIgnoreCase) || m.Equals("Yes", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Webtoon (Format, o el género que le ponen algunos editores): se lee en cascada.</summary>
+    public bool IsWebtoon =>
+        Format?.Contains("webtoon", StringComparison.OrdinalIgnoreCase) == true
+        || Genres.Any(g => g.Equals("Webtoon", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Número dentro de la serie: Number ("3", "3.5") o, si no hay, Volume.</summary>
     public double? SeriesVolume =>

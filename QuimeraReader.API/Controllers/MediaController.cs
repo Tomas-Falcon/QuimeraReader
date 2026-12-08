@@ -179,7 +179,8 @@ public class MediaController : ControllerBase
     }
 
     /// <summary>Páginas de un libro de imágenes (formato de plugin con ReaderKind.Pages, p. ej. un cómic).</summary>
-    public sealed record PageManifestDto(string Format, int PageCount, string Direction);
+    /// <summary>Flow: "paged", "continuous" (cascada) o null si el archivo no lo indica.</summary>
+    public sealed record PageManifestDto(string Format, int PageCount, string Direction, string? Flow);
 
     [Authorize(Policy = Policies.Reader)]
     [HttpGet("books/{id}/pages")]
@@ -191,7 +192,13 @@ public class MediaController : ControllerBase
         using var pages = handler.OpenPages(path);
         Response.Headers.CacheControl = "private, no-cache";
         return new PageManifestDto(handler.FormatId, pages.PageCount,
-            pages.Direction == QuimeraReader.Plugins.ReadingDirection.RightToLeft ? "rtl" : "ltr");
+            pages.Direction == QuimeraReader.Plugins.ReadingDirection.RightToLeft ? "rtl" : "ltr",
+            pages.Flow switch
+            {
+                QuimeraReader.Plugins.PageFlow.Paged => "paged",
+                QuimeraReader.Plugins.PageFlow.Continuous => "continuous",
+                _ => null,
+            });
     }
 
     /// <summary>

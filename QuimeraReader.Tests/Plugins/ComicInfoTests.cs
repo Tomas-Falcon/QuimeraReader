@@ -42,6 +42,15 @@ public class ComicInfoTests
         meta.Categories.Contains("Manga").Should().Be(mangaCategory);
     }
 
+    [Theory]
+    [InlineData("<Format>Webtoon</Format>", true)]
+    [InlineData("<Format>Digital Webtoon</Format>", true)]
+    [InlineData("<Genre>Romance, Webtoon</Genre>", true)]
+    [InlineData("<Format>TPB</Format>", false)]
+    [InlineData("", false)]
+    public void Webtoon_IsDetectedFromFormatOrGenre(string fields, bool expected) =>
+        ComicInfo.Parse($"<ComicInfo>{fields}</ComicInfo>")!.IsWebtoon.Should().Be(expected);
+
     [Fact]
     public void Creators_AreSplitAndDeduplicated_WriterFirst()
     {

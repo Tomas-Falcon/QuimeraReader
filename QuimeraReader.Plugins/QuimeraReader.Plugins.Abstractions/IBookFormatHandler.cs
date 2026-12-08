@@ -44,6 +44,12 @@ public interface IPageSource : IDisposable
     /// <summary>Sentido de lectura que declara el archivo (p. ej. manga). Las apps dejan cambiarlo.</summary>
     ReadingDirection Direction { get; }
 
+    /// <summary>
+    /// Cómo prefiere leerse el libro si el lector no eligió (p. ej. un webtoon, en cascada). Por defecto no opina y
+    /// las apps usan la última forma que eligió el lector.
+    /// </summary>
+    PageFlow Flow => PageFlow.Unspecified;
+
     /// <summary>Abre la imagen de la página <paramref name="index"/> (desde 0) y devuelve también su tipo MIME.</summary>
     (Stream Content, string ContentType) OpenPage(int index);
 }
@@ -54,6 +60,17 @@ public enum ReadingDirection
     LeftToRight,
     /// <summary>Manga: la página siguiente está a la izquierda.</summary>
     RightToLeft,
+}
+
+/// <summary>Forma de pasar las páginas.</summary>
+public enum PageFlow
+{
+    /// <summary>El archivo no lo indica.</summary>
+    Unspecified,
+    /// <summary>Página a página, en horizontal (cómic y manga tradicionales).</summary>
+    Paged,
+    /// <summary>En cascada: las páginas una debajo de otra y se baja con el dedo (webtoon, manhwa).</summary>
+    Continuous,
 }
 
 /// <summary>Metadatos incrustados en el archivo. Todo es opcional: lo que falte lo completan los proveedores.</summary>

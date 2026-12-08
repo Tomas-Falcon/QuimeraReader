@@ -5,14 +5,18 @@ using QuimeraReader.Plugins;
 
 namespace QuimeraReader.API.Plugins;
 
-/// <summary>Un plugin que el servidor intentó cargar, para Ajustes → Plugins y el log de arranque.</summary>
-public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error);
+/// <summary>
+/// Un plugin que el servidor intentó cargar, para Ajustes → Plugins y el log de arranque. <paramref name="Official"/>:
+/// publicado por el proyecto QuimeraReader (hoy, los incluidos; con la firma, también los descargados del catálogo oficial).
+/// </summary>
+public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false);
 
 /// <summary>Plugins de este arranque. Instalar, activar o quitar uno exige reiniciar (adr/0002).</summary>
 public sealed class PluginCatalog
 {
     private readonly List<PluginInfo> _plugins = new();
-    public IReadOnlyList<PluginInfo> Plugins => _plugins;
+    /// <summary>Los oficiales primero; dentro de cada grupo, en el orden en que se cargaron.</summary>
+    public IReadOnlyList<PluginInfo> Plugins => _plugins.OrderByDescending(p => p.Official).ToList();
     internal void Add(PluginInfo info) => _plugins.Add(info);
 }
 
@@ -44,7 +48,7 @@ public static class PluginLoader
             plugin.ConfigureServices(services);
             ids.Add(plugin.Id);
             var manifest = EmbeddedManifest(plugin.GetType().Assembly);
-            catalog.Add(new PluginInfo(plugin.Id, manifest?.Name ?? plugin.Id, manifest?.Version ?? "", manifest?.Author ?? "QuimeraReader", "bundled", true, null));
+            catalog.Add(new PluginInfo(plugin.Id, manifest?.Name ?? plugin.Id, manifest?.Version ?? "", manifest?.Author ?? "QuimeraReader", "bundled", true, null, Official: true));
         }
 
         if (options.Enabled)

@@ -105,4 +105,28 @@ public class PageReaderModelTests
     [InlineData(true, true, -1)]
     [InlineData(false, true, 1)]
     public void Arrow(bool right, bool rtl, int expected) => PageGestures.Arrow(right, rtl).Should().Be(expected);
+
+    [Theory]
+    [InlineData("paged", "continuous", "cascade", ReadingMode.Paged)]      // lo que eligió para este libro gana
+    [InlineData(null, "continuous", "paged", ReadingMode.Cascade)]         // si no, lo que dice el archivo (webtoon)
+    [InlineData(null, "paged", "cascade", ReadingMode.Paged)]
+    [InlineData(null, null, "cascade", ReadingMode.Cascade)]               // si el archivo no dice nada, su última elección
+    [InlineData(null, null, null, ReadingMode.Paged)]                      // y si no, página a página
+    [InlineData("rara", null, "otra", ReadingMode.Paged)]
+    public void ReadingMode_Resolve(string? book, string? file, string? last, ReadingMode expected) =>
+        ReadingModes.Resolve(book, file, last).Should().Be(expected);
+
+    [Fact]
+    public void ReadingMode_KeysRoundTrip()
+    {
+        ReadingModes.FromKey(ReadingModes.ToKey(ReadingMode.Cascade)).Should().Be(ReadingMode.Cascade);
+        ReadingModes.FromKey(ReadingModes.ToKey(ReadingMode.Paged)).Should().Be(ReadingMode.Paged);
+    }
+
+    [Theory]
+    [InlineData(800, 6000, true)]   // tira de webtoon
+    [InlineData(800, 1200, false)]  // página de cómic
+    [InlineData(1600, 1200, false)] // doble página
+    [InlineData(0, 1200, false)]
+    public void TallPage(double width, double height, bool expected) => ReadingModes.IsTallPage(width, height).Should().Be(expected);
 }

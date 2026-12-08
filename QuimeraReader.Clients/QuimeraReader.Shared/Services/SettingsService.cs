@@ -20,7 +20,7 @@ public interface ISettingsService
 public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null);
 
 /// <summary>Un plugin del servidor: incluido ("bundled") o externo, cargado o con el motivo por el que no.</summary>
-public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error);
+public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false);
 
 public class SettingsService : ISettingsService
 {

@@ -4,9 +4,16 @@
 //   OnSwipe(deltaX)           deslizamiento horizontal sin zoom
 //   OnKey(key)                teclas de navegación
 //   OnResize(width, height)   cambio de tamaño de la ventana
-//   OnPageMeasured(i, w, h)   tamaño natural de una página al cargarse (para detectar páginas dobles)
+//   OnPageMeasured(i, w, h)   tamaño natural de una página al cargarse (para detectar páginas dobles y tiras de webtoon)
+//   OnScrollPage(first, last) en cascada: página que se está leyendo y última visible
+//
+// En cascada (setMode 'cascade') las páginas van en una columna que el navegador desplaza solo; aquí se informa de
+// qué página se ve, se salta a una página y el zoom cambia el ancho de la columna en vez de ampliar la imagen.
 
 const TAP_MAX_MS = 300;
+const MIN_COLUMN = 0.4;
+const MAX_COLUMN = 3;
+const JUMP_HOLD_MS = 4000;
 const TAP_MAX_MOVE = 10;
 const SWIPE_MIN = 50;
 const DOUBLE_TAP_MS = 280;
@@ -21,6 +28,7 @@ export function init(container, dotnet) {
         scale: 1, x: 0, y: 0,
         pointers: new Map(),
         start: null, pinch: null, lastTap: 0, tapTimer: null,
+        cascade: false, column: 1, jump: null, scrollFrame: 0, first: -1, last: -1,
         disposed: false,
     };
     states.set(container, state);
@@ -33,7 +41,9 @@ export function init(container, dotnet) {
     state.onPointerDown = e => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (e.target.closest('.pr-ui')) return; // botones y barras: comportamiento normal
+        state.jump = null; // el lector toma el control: no volver a la página del salto
         state.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (state.cascade && state.pointers.size > 1) { state.start = null; return; } // en cascada no hay pellizco propio
         if (state.pointers.size === 1) {
             state.start = { x: e.clientX, y: e.clientY, t: performance.now(), px: state.x, py: state.y };
         } else if (state.pointers.size === 2) {
@@ -74,6 +84,7 @@ export function init(container, dotnet) {
         const dt = performance.now() - start.t;
 
         if (Math.abs(dx) < TAP_MAX_MOVE && Math.abs(dy) < TAP_MAX_MOVE && dt < TAP_MAX_MS) {
+            if (state.cascade) { call('OnTap', 0.5); return; } // en cascada el toque solo muestra u oculta los controles
             const now = performance.now();
             if (now - state.lastTap < DOUBLE_TAP_MS) {
                 // Doble toque: zoom ×2 donde se tocó, o volver a la página entera
@@ -91,7 +102,7 @@ export function init(container, dotnet) {
             state.tapTimer = setTimeout(() => { if (state.scale <= 1) call('OnTap', fraction); }, DOUBLE_TAP_MS);
             return;
         }
-        if (state.scale <= 1 && Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (!state.cascade && state.scale <= 1 && Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5) {
             call('OnSwipe', dx);
         }
     };
@@ -105,8 +116,10 @@ export function init(container, dotnet) {
 
     state.onWheel = e => {
         // Ctrl + rueda (o el gesto de pellizco del panel táctil): zoom
+        state.jump = null;
         if (!e.ctrlKey) return;
         e.preventDefault();
+        if (state.cascade) { setColumn(state, state.column * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); return; }
         const scale = clamp(state.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1, MAX_ZOOM);
         zoomAround(state, scale, e.clientX, e.clientY, { scale: state.scale, x: state.x, y: state.y, cx: e.clientX, cy: e.clientY });
         if (state.scale <= 1.02) reset(state);
@@ -114,6 +127,19 @@ export function init(container, dotnet) {
 
     state.onKey = e => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable) return;
+        if (state.cascade) {
+            // En cascada las teclas desplazan la columna; Inicio, Fin y Escape los resuelve .NET
+            const step = { ArrowDown: 0.15, ArrowUp: -0.15, PageDown: 0.9, PageUp: -0.9, ' ': e.shiftKey ? -0.9 : 0.9 }[e.key];
+            if (step !== undefined) {
+                e.preventDefault();
+                state.jump = null;
+                stage.scrollBy({ top: step * stage.clientHeight, behavior: 'smooth' });
+            } else if (e.key === 'Home' || e.key === 'End' || e.key === 'Escape') {
+                e.preventDefault();
+                call('OnKey', e.key);
+            }
+            return;
+        }
         const keys = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', ' ', 'Home', 'End', 'Escape'];
         if (!keys.includes(e.key)) return;
         // En ajuste al ancho, espacio y AvPág primero desplazan la página
@@ -129,7 +155,18 @@ export function init(container, dotnet) {
     state.onLoad = e => {
         const img = e.target;
         if (!(img instanceof HTMLImageElement) || !img.dataset.page) return;
+        img.classList.add('is-loaded');
         call('OnPageMeasured', parseInt(img.dataset.page, 10), img.naturalWidth, img.naturalHeight);
+        // Al cargarse páginas por encima del salto la columna crece: se vuelve a dejar la página pedida arriba
+        if (state.cascade && state.jump) {
+            if (performance.now() > state.jump.until) state.jump = null;
+            else placePage(state, state.jump.page);
+        }
+    };
+
+    state.onScroll = () => {
+        if (!state.cascade || state.scrollFrame) return;
+        state.scrollFrame = requestAnimationFrame(() => { state.scrollFrame = 0; reportScroll(state); });
     };
 
     container.addEventListener('pointerdown', state.onPointerDown);
@@ -138,11 +175,13 @@ export function init(container, dotnet) {
     container.addEventListener('pointercancel', state.onPointerCancel);
     container.addEventListener('wheel', state.onWheel, { passive: false });
     container.addEventListener('load', state.onLoad, true);
+    stage.addEventListener('scroll', state.onScroll, { passive: true });
     window.addEventListener('keydown', state.onKey);
     window.addEventListener('resize', state.onResize);
 
     // Imágenes que ya estaban en caché y se cargaron antes de escuchar
     container.querySelectorAll('img[data-page]').forEach(img => {
+        if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
         if (img.complete && img.naturalWidth) call('OnPageMeasured', parseInt(img.dataset.page, 10), img.naturalWidth, img.naturalHeight);
     });
     return { width: window.innerWidth, height: window.innerHeight };
@@ -157,9 +196,38 @@ export function resetView(container) {
     state.stage.scrollLeft = 0;
 }
 
+/**
+ * Cambia entre página a página ('paged') y cascada ('cascade'). En cascada deja <page> arriba de la pantalla.
+ * Se llama después de que Blazor pinte la nueva forma.
+ */
+export function setMode(container, mode, page) {
+    const state = states.get(container);
+    if (!state) return;
+    state.cascade = mode === 'cascade';
+    reset(state);
+    state.first = state.last = -1;
+    state.stage.querySelectorAll('img[data-page]').forEach(img => { if (img.complete && img.naturalWidth) img.classList.add('is-loaded'); });
+    if (state.cascade) {
+        container.style.setProperty('--pr-column', state.column);
+        scrollToPage(container, page);
+    } else {
+        state.jump = null;
+        state.stage.scrollTop = 0;
+    }
+}
+
+/** En cascada: lleva la página <page> arriba de la pantalla (y la mantiene mientras cargan las de encima). */
+export function scrollToPage(container, page) {
+    const state = states.get(container);
+    if (!state || !state.cascade) return;
+    state.jump = { page, until: performance.now() + JUMP_HOLD_MS };
+    placePage(state, page);
+}
+
 export function zoomBy(container, factor) {
     const state = states.get(container);
     if (!state) return;
+    if (state.cascade) { setColumn(state, state.column * factor); return; }
     const rect = state.stage.getBoundingClientRect();
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
     const scale = clamp(state.scale * factor, 1, MAX_ZOOM);
@@ -180,6 +248,8 @@ export function dispose(container) {
     if (!state) return;
     state.disposed = true;
     clearTimeout(state.tapTimer);
+    cancelAnimationFrame(state.scrollFrame);
+    state.stage.removeEventListener('scroll', state.onScroll);
     container.removeEventListener('pointerdown', state.onPointerDown);
     container.removeEventListener('pointermove', state.onPointerMove);
     container.removeEventListener('pointerup', state.onPointerUp);
@@ -213,6 +283,53 @@ function apply(state) {
     if (!spread) return;
     spread.style.transform = state.scale > 1 ? `translate(${state.x}px, ${state.y}px) scale(${state.scale})` : '';
     state.container.classList.toggle('is-zoomed', state.scale > 1);
+}
+
+function cascadePages(state) {
+    return state.stage.querySelectorAll('.pr-strip img[data-page]');
+}
+
+function placePage(state, page) {
+    const img = state.stage.querySelector(`.pr-strip img[data-page="${page}"]`);
+    if (!img) return;
+    // La columna es hija directa del escenario (posicionado): offsetTop ya es la distancia desde arriba del todo.
+    // Se descuenta el hueco de arriba de la columna para que la página no quede bajo la barra.
+    const pad = parseFloat(getComputedStyle(img.parentElement).paddingTop) || 0;
+    state.stage.scrollTop = page <= 0 ? 0 : Math.max(0, img.offsetTop - pad);
+    reportScroll(state);
+}
+
+/** Página en la que se está leyendo (la que cruza el primer tercio de la pantalla) y última visible. */
+function reportScroll(state) {
+    const pages = cascadePages(state);
+    if (pages.length === 0) return;
+    const rect = state.stage.getBoundingClientRect();
+    const first = pageAt(pages, rect.top + rect.height * 0.3);
+    const last = state.stage.scrollTop + state.stage.clientHeight >= state.stage.scrollHeight - 2
+        ? pages.length - 1
+        : pageAt(pages, rect.bottom - 1);
+    if (first === state.first && last === state.last) return;
+    state.first = first;
+    state.last = last;
+    state.call('OnScrollPage', first, Math.max(first, last));
+}
+
+/** Búsqueda binaria de la página que ocupa la altura <y> (coordenadas de pantalla). */
+function pageAt(pages, y) {
+    let lo = 0, hi = pages.length - 1;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (pages[mid].getBoundingClientRect().top <= y) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
+
+function setColumn(state, column) {
+    state.column = clamp(column, MIN_COLUMN, MAX_COLUMN);
+    state.container.style.setProperty('--pr-column', state.column);
+    // Cambiar el ancho cambia el alto de todo: se vuelve a la página que se estaba leyendo
+    if (state.first >= 0) placePage(state, state.first);
 }
 
 function canScrollDown(el) {

@@ -34,7 +34,8 @@ public sealed class PluginLoaderTests : IDisposable
 
         var catalog = PluginLoader.Register(services, new PluginOptions(Enabled: false, DevMode: false), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), Path.Combine(_dir, "no.db"));
 
-        catalog.Plugins.Should().ContainSingle(p => p.Id == ComicsPlugin.PluginId && p.Loaded && p.Source == "bundled" && p.Name == "Cómics y manga");
+        catalog.Plugins.Should().ContainSingle(p => p.Id == ComicsPlugin.PluginId && p.Loaded && p.Source == "bundled" && p.Name == "Cómics y manga" && p.Official);
+        catalog.Plugins[0].Id.Should().Be(ComicsPlugin.PluginId, "los oficiales van primero");
         using var provider = services.BuildServiceProvider();
         var registry = new BookFormatRegistry(provider.GetServices<IBookFormatHandler>());
         registry.Find("x.cbz")!.FormatId.Should().Be("comic");
@@ -49,7 +50,7 @@ public sealed class PluginLoaderTests : IDisposable
 
         var results = PluginLoader.LoadExternal(new ServiceCollection(), _dir, allowUnsigned: false, new HashSet<string>()).ToList();
 
-        results.Should().ContainSingle(r => r.Id == "demo.formato" && !r.Loaded && r.Error!.Contains("sin firmar"));
+        results.Should().ContainSingle(r => r.Id == "demo.formato" && !r.Loaded && !r.Official && r.Error!.Contains("sin firmar"));
     }
 
     [Fact]

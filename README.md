@@ -57,7 +57,7 @@ QuimeraReader.slnx
 - **Audio-to-Text Synchronization (Read-Along):** Utilizes Whisper.net to generate local synchronization maps (SyncMaps), actively highlighting text as the audiobook plays.
 - **CQRS-Driven Backend:** High-performance, modular use cases using MediatR to ensure maintainability, testability, and clean separation of concerns.
 - **Background Library Scanner:** Automatically detects and processes newly dropped EPUBs/Audiobooks in background jobs, extracting metadata without freezing the UI.
-- **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read in a page viewer with manga (right-to-left) mode, double page on wide screens, zoom and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
+- **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read page by page (manga right-to-left mode, double page on wide screens) or as a vertical scroll for webtoons, with zoom and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
 - **Resilient Metadata Scraping (Polly):** Intelligent extraction of metadata embedded in EPUBs, combined with external API providers equipped with exponential backoff and retry policies:
   - **Hardcover API** (Sync and Metadata)
   - **Google Books**

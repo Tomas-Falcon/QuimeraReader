@@ -316,12 +316,19 @@
                         {
                             <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginsLoaded"]</h6>
                             <ul class="list-unstyled mb-0 small">
-                                @foreach (var plugin in plugins)
+                                @* Los oficiales (publicados por QuimeraReader) primero *@
+                                @foreach (var plugin in plugins.OrderByDescending(p => p.Official))
                                 {
                                     <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
                                         <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : "error")" class="@(plugin.Loaded ? "text-success" : "text-warning")" />
                                         <span class="fw-semibold">@plugin.Name</span>
                                         <span class="text-muted">@plugin.Version</span>
+                                        @if (plugin.Official)
+                                        {
+                                            <span class="badge bg-success" title="@TranslationService["Settings_PluginOfficialDesc"]">
+                                                <RadzenIcon Icon="verified" Style="font-size: 0.9em; vertical-align: -2px;" /> @TranslationService["Settings_PluginOfficial"]
+                                            </span>
+                                        }
                                         <span class="badge bg-secondary">@(plugin.Source == "bundled" ? TranslationService["Settings_PluginBundled"] : TranslationService["Settings_PluginExternal"])</span>
                                         @if (!plugin.Loaded && !string.IsNullOrEmpty(plugin.Error))
                                         {

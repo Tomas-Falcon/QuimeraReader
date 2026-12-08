@@ -283,4 +283,5 @@ public static class CoverUrls
 }
 
 /// <summary>Índice de un libro de páginas (GET api/media/books/{id}/pages). Direction: "ltr" o "rtl" (manga).</summary>
-public record PageManifestDto(string Format, int PageCount, string Direction);
+/// Flow: "paged", "continuous" (cascada, p. ej. webtoon) o null si el archivo no lo indica.
+public record PageManifestDto(string Format, int PageCount, string Direction, string? Flow = null);

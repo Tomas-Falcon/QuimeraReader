@@ -144,6 +144,17 @@ public sealed class ComicArchiveTests : IDisposable
     }
 
     [Fact]
+    public void Flow_IsContinuous_ForWebtoons_AndUnspecifiedOtherwise()
+    {
+        var webtoon = ComicTestFiles.CreateCbz(Path.Combine(_dir, "wt.cbz"), ["1.jpg"], "<ComicInfo><Format>Webtoon</Format></ComicInfo>");
+        var plain = ComicTestFiles.CreateCbz(Path.Combine(_dir, "p.cbz"), ["1.jpg"]);
+        var handler = new ComicBookFormatHandler(Cache);
+
+        using (var pages = handler.OpenPages(webtoon)) pages.Flow.Should().Be(PageFlow.Continuous);
+        using (var pages = handler.OpenPages(plain)) pages.Flow.Should().Be(PageFlow.Unspecified);
+    }
+
+    [Fact]
     public async Task SolidArchive_Cb7_IsExtractedOnceToTheCache_AndServesEveryPage()
     {
         // Un 7z es sólido: leer una página suelta obliga a descomprimir lo anterior, así que se extrae una vez

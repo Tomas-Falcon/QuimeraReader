@@ -124,13 +124,24 @@ public sealed class ComicArchive : IPageSource
         return reader.ReadToEnd();
     }
 
-    private ReadingDirection? _direction;
+    private bool _infoRead;
+    private ComicInfo? _info;
+
+    private ComicInfo? Info
+    {
+        get
+        {
+            if (_infoRead) return _info;
+            _infoRead = true;
+            return _info = _comicInfo != null ? ComicInfo.Parse(Text(ReadEntryBytes(_comicInfo))) : null;
+        }
+    }
 
     /// <summary>Derecha a izquierda si ComicInfo.xml lo marca como manga.</summary>
-    public ReadingDirection Direction => _direction ??=
-        (_comicInfo != null ? ComicInfo.Parse(Text(ReadEntryBytes(_comicInfo))) : null)?.IsRightToLeft == true
-            ? ReadingDirection.RightToLeft
-            : ReadingDirection.LeftToRight;
+    public ReadingDirection Direction => Info?.IsRightToLeft == true ? ReadingDirection.RightToLeft : ReadingDirection.LeftToRight;
+
+    /// <summary>En cascada si ComicInfo.xml lo marca como webtoon; si no, decide el lector.</summary>
+    public PageFlow Flow => Info?.IsWebtoon == true ? PageFlow.Continuous : PageFlow.Unspecified;
 
     private byte[] ReadEntryBytes(IArchiveEntry entry)
     {

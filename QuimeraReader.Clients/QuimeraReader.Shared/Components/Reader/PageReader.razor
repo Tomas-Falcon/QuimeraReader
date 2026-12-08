@@ -12,10 +12,12 @@
 
 @*
     Visor de libros de páginas (cómics, manga y cualquier formato de plugin con ReaderKind.Pages).
-    Las páginas las sirve el servidor (api/media/books/{id}/pages/{n}); el progreso se guarda como "page:N" en el mismo
-    campo que el CFI de un EPUB, así que se sincroniza entre dispositivos igual.
+    Dos formas de leer: página a página en horizontal (con doble página en pantallas anchas) o en cascada, con todas
+    las páginas una debajo de otra (webtoon). Las páginas las sirve el servidor (api/media/books/{id}/pages/{n}); el
+    progreso se guarda como "page:N" en el mismo campo que el CFI de un EPUB, así que se sincroniza entre dispositivos
+    igual en las dos formas.
 *@
-<div class="pr-root @(_showUi ? "show-ui" : "") @(_rtl ? "is-rtl" : "")" @ref="_root">
+<div class="pr-root @(_showUi ? "show-ui" : "") @(_rtl && !IsCascade ? "is-rtl" : "") @(IsCascade ? "is-cascade" : "")" @ref="_root">
     @if (_error != null)
     {
         <div class="pr-message" role="alert">
@@ -34,36 +36,63 @@
     else
     {
         <div class="pr-stage pr-fit-@(_fit.ToString().ToLowerInvariant())">
-            <div class="pr-spread @(CurrentSpread.Pages.Count > 1 ? "is-double" : "")">
-                @foreach (var pg in CurrentSpread.Pages)
-                {
-                    <img @key="pg" class="pr-page" data-page="@pg" src="@PageUrl(pg)" draggable="false"
-                         alt="@string.Format(TranslationService["Pages_PageAlt"], pg + 1, _manifest.PageCount)" />
-                }
-            </div>
-        </div>
-
-        @* Las páginas de al lado ya cargadas: pasar página no espera a la red *@
-        <div class="pr-preload" aria-hidden="true">
-            @foreach (var pg in PreloadPages())
+            @if (IsCascade)
             {
-                <img @key="pg" data-page="@pg" src="@PageUrl(pg)" alt="" loading="eager" />
+                @* Todas las páginas en una columna; el navegador solo descarga las que se acercan a la pantalla *@
+                <div class="pr-strip">
+                    @for (var i = 0; i < _manifest.PageCount; i++)
+                    {
+                        var pg = i;
+                        <img @key="pg" class="pr-page" data-page="@pg" src="@PageUrl(pg)" draggable="false"
+                             loading="@(Math.Abs(pg - _anchorPage) <= 1 ? "eager" : "lazy")"
+                             alt="@string.Format(TranslationService["Pages_PageAlt"], pg + 1, _manifest.PageCount)" />
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="pr-spread @(CurrentSpread.Pages.Count > 1 ? "is-double" : "")">
+                    @foreach (var pg in CurrentSpread.Pages)
+                    {
+                        <img @key="pg" class="pr-page" data-page="@pg" src="@PageUrl(pg)" draggable="false"
+                             alt="@string.Format(TranslationService["Pages_PageAlt"], pg + 1, _manifest.PageCount)" />
+                    }
+                </div>
             }
         </div>
+
+        @if (!IsCascade)
+        {
+            @* Las páginas de al lado ya cargadas: pasar página no espera a la red *@
+            <div class="pr-preload" aria-hidden="true">
+                @foreach (var pg in PreloadPages())
+                {
+                    <img @key="pg" data-page="@pg" src="@PageUrl(pg)" alt="" loading="eager" />
+                }
+            </div>
+        }
 
         <header class="pr-ui pr-header">
             <button type="button" class="pr-btn" @onclick="GoBack" aria-label="@TranslationService["Common_Back"]" title="@TranslationService["Common_Back"]">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
             </button>
             <h1 class="pr-title" title="@Book.Title">@Book.Title</h1>
-            <button type="button" class="pr-btn @(_rtl ? "is-active" : "")" @onclick="ToggleDirectionAsync"
-                    aria-pressed="@(_rtl ? "true" : "false")" title="@TranslationService[_rtl ? "Pages_DirectionRtl" : "Pages_DirectionLtr"]" aria-label="@TranslationService["Pages_Direction"]">
-                <i class="bi @(_rtl ? "bi-arrow-left-square" : "bi-arrow-right-square")" aria-hidden="true"></i>
-                <span class="pr-btn-label">@TranslationService[_rtl ? "Pages_Manga" : "Pages_Western"]</span>
+            <button type="button" class="pr-btn @(IsCascade ? "is-active" : "")" @onclick="ToggleModeAsync"
+                    aria-pressed="@(IsCascade ? "true" : "false")" title="@TranslationService[IsCascade ? "Pages_ModeCascadeHint" : "Pages_ModePagedHint"]" aria-label="@TranslationService["Pages_Mode"]">
+                <i class="bi @(IsCascade ? "bi-arrow-down-up" : "bi-arrow-left-right")" aria-hidden="true"></i>
+                <span class="pr-btn-label">@TranslationService[IsCascade ? "Pages_ModeCascade" : "Pages_ModePaged"]</span>
             </button>
-            <button type="button" class="pr-btn" @onclick="CycleLayoutAsync" title="@LayoutLabel" aria-label="@LayoutLabel">
-                <i class="bi @(_layout switch { "single" => "bi-file-earmark", "double" => "bi-book", _ => "bi-aspect-ratio" })" aria-hidden="true"></i>
-            </button>
+            @if (!IsCascade)
+            {
+                <button type="button" class="pr-btn @(_rtl ? "is-active" : "")" @onclick="ToggleDirectionAsync"
+                        aria-pressed="@(_rtl ? "true" : "false")" title="@TranslationService[_rtl ? "Pages_DirectionRtl" : "Pages_DirectionLtr"]" aria-label="@TranslationService["Pages_Direction"]">
+                    <i class="bi @(_rtl ? "bi-arrow-left-square" : "bi-arrow-right-square")" aria-hidden="true"></i>
+                    <span class="pr-btn-label">@TranslationService[_rtl ? "Pages_Manga" : "Pages_Western"]</span>
+                </button>
+                <button type="button" class="pr-btn" @onclick="CycleLayoutAsync" title="@LayoutLabel" aria-label="@LayoutLabel">
+                    <i class="bi @(_layout switch { "single" => "bi-file-earmark", "double" => "bi-book", _ => "bi-aspect-ratio" })" aria-hidden="true"></i>
+                </button>
+            }
             <button type="button" class="pr-btn" @onclick="ToggleFitAsync" title="@FitLabel" aria-label="@FitLabel">
                 <i class="bi @(_fit == PageFit.Width ? "bi-arrows-expand" : "bi-arrows-collapse")" aria-hidden="true"></i>
             </button>
@@ -76,13 +105,13 @@
         </header>
 
         <footer class="pr-ui pr-footer">
-            <button type="button" class="pr-btn" @onclick="@(() => GoAsync(_rtl ? 1 : -1))" aria-label="@TranslationService[_rtl ? "Pages_Next" : "Pages_Previous"]">
+            <button type="button" class="pr-btn" @onclick="@(() => GoAsync(SliderRtl ? 1 : -1))" aria-label="@TranslationService[SliderRtl ? "Pages_Next" : "Pages_Previous"]">
                 <i class="bi bi-chevron-left" aria-hidden="true"></i>
             </button>
-            <input type="range" class="pr-slider" min="1" max="@_manifest.PageCount" value="@(CurrentSpread.First + 1)"
-                   dir="@(_rtl ? "rtl" : "ltr")" aria-label="@TranslationService["Pages_GoToPage"]" @onchange="OnSliderChanged" />
+            <input type="range" class="pr-slider" min="1" max="@_manifest.PageCount" value="@(CurrentFirstPage + 1)"
+                   dir="@(SliderRtl ? "rtl" : "ltr")" aria-label="@TranslationService["Pages_GoToPage"]" @onchange="OnSliderChanged" />
             <span class="pr-counter" aria-live="polite">@PageCounter</span>
-            <button type="button" class="pr-btn" @onclick="@(() => GoAsync(_rtl ? -1 : 1))" aria-label="@TranslationService[_rtl ? "Pages_Previous" : "Pages_Next"]">
+            <button type="button" class="pr-btn" @onclick="@(() => GoAsync(SliderRtl ? -1 : 1))" aria-label="@TranslationService[SliderRtl ? "Pages_Previous" : "Pages_Next"]">
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </button>
         </footer>
@@ -102,9 +131,11 @@
 
     private const string FitKey = "qr.pages.fit";
     private const string LayoutKey = "qr.pages.layout";
+    private const string LastModeKey = "qr.pages.mode";
     private string DirectionKey => $"qr.pages.dir.{Book.Id}";
+    private string ModeKey => $"qr.pages.mode.{Book.Id}";
 
-    private sealed record PageManifest(string Format, int PageCount, string Direction);
+    private sealed record PageManifest(string Format, int PageCount, string Direction, string? Flow);
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -115,27 +146,47 @@
     private bool _rtl;
     private PageFit _fit = PageFit.Height;
     private string _layout = "auto"; // auto | single | double
+    private ReadingMode _mode = ReadingMode.Paged;
+    private bool _modeChosenForBook; // el lector eligió la forma para este libro: no se cambia sola
     private double _viewportWidth = 1024, _viewportHeight = 768;
     private readonly HashSet<int> _widePages = new();
 
     private IReadOnlyList<Spread> _spreads = Array.Empty<Spread>();
     private int _spreadIndex;
-    private int _anchorPage; // página que se mantiene a la vista cuando cambia el reparto en pliegos
+    private int _anchorPage; // página que se mantiene a la vista al cambiar el reparto en pliegos o la forma de leer
+    private int _cascadeLast; // última página visible en cascada (para el porcentaje)
     private bool _showUi = true;
     private bool _atEnd;
+    private bool _syncModeAfterRender; // avisar al JS de la forma de leer cuando el DOM ya la refleje
 
     private CancellationTokenSource? _saveCts;
     private bool _savePending;
     private bool _initialized;
+    private bool _prefsLoaded; // hasta leer las preferencias no se cambia de forma sola (lo que eligió el lector manda)
+    private bool _sawTallPage;
+
+    private bool IsCascade => _mode == ReadingMode.Cascade;
+
+    /// <summary>En cascada no hay sentido de lectura horizontal: la barra va siempre de izquierda a derecha.</summary>
+    private bool SliderRtl => _rtl && !IsCascade;
 
     private Spread CurrentSpread => _spreads.Count > 0 ? _spreads[_spreadIndex] : new Spread([0]);
 
-    private string PageCounter => CurrentSpread.Pages.Count > 1
+    private int CurrentFirstPage => IsCascade ? _anchorPage : CurrentSpread.First;
+    private int CurrentLastPage => IsCascade ? Math.Max(_anchorPage, _cascadeLast) : CurrentSpread.Last;
+
+    private string PageCounter => !IsCascade && CurrentSpread.Pages.Count > 1
         ? $"{CurrentSpread.First + 1}-{CurrentSpread.Last + 1} / {_manifest?.PageCount}"
-        : $"{CurrentSpread.First + 1} / {_manifest?.PageCount}";
+        : $"{CurrentFirstPage + 1} / {_manifest?.PageCount}";
 
     private string LayoutLabel => TranslationService[_layout switch { "single" => "Pages_LayoutSingle", "double" => "Pages_LayoutDouble", _ => "Pages_LayoutAuto" }];
-    private string FitLabel => TranslationService[_fit == PageFit.Width ? "Pages_FitWidth" : "Pages_FitHeight"];
+    private string FitLabel => TranslationService[(IsCascade, _fit) switch
+    {
+        (true, PageFit.Width) => "Pages_CascadeFull",
+        (true, _) => "Pages_CascadeColumn",
+        (_, PageFit.Width) => "Pages_FitWidth",
+        _ => "Pages_FitHeight",
+    }];
 
     private string PageUrl(int page) => BookService.GetMediaUrl($"api/media/books/{Book.Id}/pages/{page}");
 
@@ -148,7 +199,7 @@
         }
         try
         {
-            _manifest = await BookService.GetPageManifestAsync(Book.Id) is { } m ? new PageManifest(m.Format, m.PageCount, m.Direction) : null;
+            _manifest = await BookService.GetPageManifestAsync(Book.Id) is { } m ? new PageManifest(m.Format, m.PageCount, m.Direction, m.Flow) : null;
             if (_manifest == null || _manifest.PageCount == 0) _error = TranslationService["Pages_LoadError"];
         }
         catch (Exception ex)
@@ -160,14 +211,30 @@
         {
             _anchorPage = FromStart ? 0 : PageLocation.Resolve(Book.CurrentEpubCfi, Book.PercentageCompleted, _manifest.PageCount);
             _rtl = _manifest.Direction == "rtl";
+            // Hasta leer las preferencias, lo que diga el archivo (un webtoon abre ya en cascada)
+            _mode = ReadingModes.Resolve(null, _manifest.Flow, null);
             Relayout();
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_initialized || _manifest == null || _error != null) return;
-        _initialized = true;
+        if (_manifest == null || _error != null) return;
+        if (!_initialized)
+        {
+            _initialized = true;
+            await InitInteropAsync();
+            return;
+        }
+        if (_syncModeAfterRender)
+        {
+            _syncModeAfterRender = false;
+            await SyncModeAsync();
+        }
+    }
+
+    private async Task InitInteropAsync()
+    {
         try
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("pageReaderInterop.js"));
@@ -176,14 +243,22 @@
             _viewportWidth = size.Width;
             _viewportHeight = size.Height;
 
-            // Preferencias: sentido por libro (el que eligió el lector gana al del archivo); ajuste y pliegos globales
+            // Preferencias: sentido y forma de leer por libro (lo que eligió el lector gana al archivo); ajuste y pliegos globales
             var dir = await _module.InvokeAsync<string?>("readPreference", DirectionKey);
             if (dir is "rtl" or "ltr") _rtl = dir == "rtl";
             if (Enum.TryParse<PageFit>(await _module.InvokeAsync<string?>("readPreference", FitKey), out var fit)) _fit = fit;
             var layout = await _module.InvokeAsync<string?>("readPreference", LayoutKey);
             if (layout is "single" or "double" or "auto") _layout = layout;
+            var bookMode = await _module.InvokeAsync<string?>("readPreference", ModeKey);
+            var lastMode = await _module.InvokeAsync<string?>("readPreference", LastModeKey);
+            _modeChosenForBook = ReadingModes.FromKey(bookMode) != null;
+            _mode = ReadingModes.Resolve(bookMode, _manifest!.Flow, lastMode);
+            // Una tira de webtoon medida mientras se leían las preferencias cuenta ahora
+            if (_sawTallPage && !_modeChosenForBook && _manifest.Flow == null) _mode = ReadingMode.Cascade;
+            _prefsLoaded = true;
 
             Relayout();
+            _syncModeAfterRender = true;
             StateHasChanged();
             // Abrir el libro cuenta como leerlo ahora (igual que el EPUB): fija la posición en este dispositivo
             ScheduleSave(TimeSpan.FromSeconds(2));
@@ -192,6 +267,14 @@
         {
             Logger.LogWarning(ex, "[PageReader] No se pudo iniciar la interacción del visor");
         }
+    }
+
+    /// <summary>Le dice al JS en qué forma se lee y, en cascada, lleva la columna a la página actual.</summary>
+    private async Task SyncModeAsync()
+    {
+        if (_module == null) return;
+        try { await _module.InvokeVoidAsync("setMode", _root, IsCascade ? "cascade" : "paged", _anchorPage); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
     }
 
     private sealed record ViewportSize(double Width, double Height);
@@ -208,7 +291,7 @@
         if (_manifest == null) return;
         _spreads = SpreadLayout.Build(_manifest.PageCount, UseDoublePage, _widePages);
         _spreadIndex = SpreadLayout.IndexOf(_spreads, _anchorPage);
-        _atEnd = _spreadIndex == _spreads.Count - 1;
+        _atEnd = IsCascade ? CurrentLastPage >= _manifest.PageCount - 1 : _spreadIndex == _spreads.Count - 1;
     }
 
     private IEnumerable<int> PreloadPages()
@@ -221,6 +304,12 @@
 
     private async Task GoAsync(int delta)
     {
+        if (_manifest == null) return;
+        if (IsCascade)
+        {
+            await ScrollToPageAsync(Math.Clamp(_anchorPage + delta, 0, _manifest.PageCount - 1));
+            return;
+        }
         if (_spreads.Count == 0) return;
         var target = Math.Clamp(_spreadIndex + delta, 0, _spreads.Count - 1);
         if (target == _spreadIndex)
@@ -245,16 +334,29 @@
         ScheduleSave(TimeSpan.FromSeconds(1.5));
     }
 
+    private async Task ScrollToPageAsync(int page)
+    {
+        _anchorPage = page;
+        StateHasChanged();
+        if (_module != null)
+        {
+            try { await _module.InvokeVoidAsync("scrollToPage", _root, page); } catch (JSException) { }
+        }
+        ScheduleSave(TimeSpan.FromSeconds(1.5));
+    }
+
     private async Task OnSliderChanged(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out var page))
-            await ShowSpreadAsync(SpreadLayout.IndexOf(_spreads, page - 1));
+        if (!int.TryParse(e.Value?.ToString(), out var page)) return;
+        if (IsCascade) await ScrollToPageAsync(page - 1);
+        else await ShowSpreadAsync(SpreadLayout.IndexOf(_spreads, page - 1));
     }
 
     [JSInvokable]
     public async Task OnTap(double xFraction)
     {
-        var action = PageGestures.Tap(xFraction, _rtl);
+        // En cascada se baja deslizando: un toque solo muestra u oculta los controles
+        var action = IsCascade ? 0 : PageGestures.Tap(xFraction, _rtl);
         if (action == 0)
         {
             _showUi = !_showUi;
@@ -265,21 +367,35 @@
     }
 
     [JSInvokable]
-    public Task OnSwipe(double deltaX) => GoAsync(PageGestures.Swipe(deltaX, _rtl));
+    public Task OnSwipe(double deltaX) => IsCascade ? Task.CompletedTask : GoAsync(PageGestures.Swipe(deltaX, _rtl));
 
     [JSInvokable]
     public async Task OnKey(string key)
     {
         switch (key)
         {
-            case "ArrowRight": await GoAsync(PageGestures.Arrow(true, _rtl)); break;
-            case "ArrowLeft": await GoAsync(PageGestures.Arrow(false, _rtl)); break;
+            case "ArrowRight" when !IsCascade: await GoAsync(PageGestures.Arrow(true, _rtl)); break;
+            case "ArrowLeft" when !IsCascade: await GoAsync(PageGestures.Arrow(false, _rtl)); break;
             case "PageDown" or " ": await GoAsync(1); break;
             case "PageUp": await GoAsync(-1); break;
-            case "Home": await ShowSpreadAsync(0); break;
-            case "End": await ShowSpreadAsync(_spreads.Count - 1); break;
+            case "Home": if (IsCascade) await ScrollToPageAsync(0); else await ShowSpreadAsync(0); break;
+            case "End": if (IsCascade) await ScrollToPageAsync(_manifest!.PageCount - 1); else await ShowSpreadAsync(_spreads.Count - 1); break;
             case "Escape": _showUi = !_showUi; StateHasChanged(); break;
         }
+    }
+
+    /// <summary>En cascada, la página que ocupa la parte de arriba de la pantalla y la última que se ve.</summary>
+    [JSInvokable]
+    public void OnScrollPage(int first, int last)
+    {
+        if (!IsCascade || !_prefsLoaded || _manifest == null) return;
+        var changed = first != _anchorPage || last != _cascadeLast;
+        _anchorPage = Math.Clamp(first, 0, _manifest.PageCount - 1);
+        _cascadeLast = Math.Clamp(last, _anchorPage, _manifest.PageCount - 1);
+        _atEnd = _cascadeLast >= _manifest.PageCount - 1;
+        if (!changed) return;
+        StateHasChanged();
+        ScheduleSave(TimeSpan.FromSeconds(2));
     }
 
     [JSInvokable]
@@ -288,19 +404,49 @@
         var wasDouble = UseDoublePage;
         _viewportWidth = width;
         _viewportHeight = height;
-        if (wasDouble == UseDoublePage) return;
+        if (wasDouble == UseDoublePage || IsCascade) return;
         Relayout();
         StateHasChanged();
     }
 
-    /// <summary>Una página apaisada ya es una doble página escaneada: en doble página va sola.</summary>
+    /// <summary>
+    /// Una página apaisada ya es una doble página escaneada: en doble página va sola. Una página muy alta es una tira
+    /// de webtoon: si el lector no eligió otra cosa para este libro, se pasa a cascada.
+    /// </summary>
     [JSInvokable]
-    public void OnPageMeasured(int page, double width, double height)
+    public async Task OnPageMeasured(int page, double width, double height)
     {
-        if (height <= 0 || width / height <= SpreadLayout.WidePageRatio || !_widePages.Add(page)) return;
-        if (!UseDoublePage) return;
+        if (height <= 0) return;
+        if (ReadingModes.IsTallPage(width, height))
+        {
+            _sawTallPage = true;
+            if (_prefsLoaded && !IsCascade && !_modeChosenForBook && _manifest?.Flow == null)
+            {
+                await SetModeAsync(ReadingMode.Cascade, remember: false);
+                return;
+            }
+        }
+        if (width / height <= SpreadLayout.WidePageRatio || !_widePages.Add(page)) return;
+        if (!UseDoublePage || IsCascade) return;
         Relayout();
         StateHasChanged();
+    }
+
+    private Task ToggleModeAsync() => SetModeAsync(IsCascade ? ReadingMode.Paged : ReadingMode.Cascade, remember: true);
+
+    private async Task SetModeAsync(ReadingMode mode, bool remember)
+    {
+        if (_mode == mode) return;
+        _anchorPage = CurrentFirstPage;
+        _cascadeLast = _anchorPage;
+        _mode = mode;
+        Relayout();
+        _syncModeAfterRender = true;
+        StateHasChanged();
+        if (!remember) return;
+        _modeChosenForBook = true;
+        await SavePreferenceAsync(ModeKey, ReadingModes.ToKey(mode));
+        await SavePreferenceAsync(LastModeKey, ReadingModes.ToKey(mode));
     }
 
     private async Task ToggleDirectionAsync()
@@ -320,7 +466,10 @@
     {
         _fit = _fit == PageFit.Height ? PageFit.Width : PageFit.Height;
         await SavePreferenceAsync(FitKey, _fit.ToString());
-        if (_module != null) { try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException) { } }
+        if (_module == null) return;
+        // En cascada cambia el ancho de la columna: se vuelve a la página que se estaba leyendo
+        if (IsCascade) _syncModeAfterRender = true;
+        else { try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException) { } }
     }
 
     private async Task ZoomAsync(double factor)
@@ -357,9 +506,8 @@
     {
         if (!_savePending || _manifest == null || _spreads.Count == 0) return;
         _savePending = false;
-        var spread = CurrentSpread;
-        var location = PageLocation.Format(spread.First);
-        var percentage = PageLocation.Percentage(spread.Last, _manifest.PageCount);
+        var location = PageLocation.Format(CurrentFirstPage);
+        var percentage = PageLocation.Percentage(CurrentLastPage, _manifest.PageCount);
         Book.CurrentEpubCfi = location;
         Book.PercentageCompleted = percentage;
         Book.LastReadAt = DateTime.UtcNow;
