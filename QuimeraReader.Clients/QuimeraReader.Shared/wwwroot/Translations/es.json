@@ -632,6 +632,7 @@
   "Account_UnavailableDesc": "Tu biblioteca descargada sigue disponible. Los datos de la cuenta aparecen cuando vuelve la conexión.",
   "Account_Retry": "Reintentar",
   "Account_OfflineCached": "Sin conexión: estos son los datos guardados en este dispositivo. Para cambiar la contraseña o cerrar sesión hace falta el servidor.",
+  "Account_OfflineForced": "Estás trabajando sin conexión: estos son los datos guardados en este dispositivo. Vuelve a conectar desde el menú ⋮ para cambiar la contraseña o cerrar sesión.",
   "Reader_ChapterTimeLeft": "{0} para acabar el capítulo",
   "Reader_LessThanAMinute": "menos de 1 min",
   "Reader_Minutes": "{0} min",

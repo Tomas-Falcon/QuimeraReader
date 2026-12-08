@@ -632,6 +632,7 @@
   "Account_UnavailableDesc": "Your downloaded library is still available. Account details show up when the connection is back.",
   "Account_Retry": "Retry",
   "Account_OfflineCached": "Offline: these are the details saved on this device. Changing the password or signing out needs the server.",
+  "Account_OfflineForced": "You're working offline: these are the details saved on this device. Reconnect from the ⋮ menu to change your password or sign out.",
   "Reader_ChapterTimeLeft": "{0} left in chapter",
   "Reader_LessThanAMinute": "under 1 min",
   "Reader_Minutes": "{0} min",
