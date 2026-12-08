@@ -627,5 +627,8 @@
   "Settings_PluginsAllowUnsignedDesc": "Solo para desarrollo (QUIMERA_PLUGINS_DEV). Un plugin sin firmar puede haber sido modificado por cualquiera.",
   "Settings_PluginsUnsignedOn": "Plugins sin firmar permitidos",
   "Settings_PluginsUnsignedOff": "Plugins sin firmar bloqueados",
-  "Settings_PluginsSaveError": "No se pudo cambiar el ajuste de plugins: {0}"
+  "Settings_PluginsSaveError": "No se pudo cambiar el ajuste de plugins: {0}",
+  "Account_Connecting": "Conectando con el servidor…",
+  "Account_UnavailableDesc": "Tu biblioteca descargada sigue disponible. Los datos de la cuenta aparecen cuando vuelve la conexión.",
+  "Account_Retry": "Reintentar"
 }

@@ -627,5 +627,8 @@
   "Settings_PluginsAllowUnsignedDesc": "Development only (QUIMERA_PLUGINS_DEV). An unsigned plugin may have been modified by anyone.",
   "Settings_PluginsUnsignedOn": "Unsigned plugins allowed",
   "Settings_PluginsUnsignedOff": "Unsigned plugins blocked",
-  "Settings_PluginsSaveError": "Could not change the plugin setting: {0}"
+  "Settings_PluginsSaveError": "Could not change the plugin setting: {0}",
+  "Account_Connecting": "Connecting to the server…",
+  "Account_UnavailableDesc": "Your downloaded library is still available. Account details show up when the connection is back.",
+  "Account_Retry": "Retry"
 }

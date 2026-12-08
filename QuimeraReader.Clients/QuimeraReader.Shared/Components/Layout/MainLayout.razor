@@ -151,20 +151,12 @@ else
                     <span>@TranslationService["Nav_OfflineLibrary"]</span>
                 </a>
             }
-            @if (Auth.IsAdmin)
-            {
-                <a href="settings" class="mobile-nav-item @(IsRouteActive("settings") ? "active" : "")">
-                    <i class="bi bi-gear-fill"></i>
-                    <span>@TranslationService["Nav_Settings"]</span>
-                </a>
-            }
-            else
-            {
-                <a href="account" class="mobile-nav-item @(IsRouteActive("account") ? "active" : "")">
-                    <i class="bi bi-person-circle"></i>
-                    <span>@TranslationService["Nav_Account"]</span>
-                </a>
-            }
+            @* Siempre "Mi cuenta": antes cambiaba a "Ajustes" en cuanto el servidor confirmaba que eras admin y el botón
+               desaparecía al arrancar. Los ajustes siguen en el menú lateral y en la propia página de la cuenta. *@
+            <a href="account" class="mobile-nav-item @(IsRouteActive("account") || IsRouteActive("settings") ? "active" : "")">
+                <i class="bi bi-person-circle"></i>
+                <span>@TranslationService["Nav_Account"]</span>
+            </a>
         </nav>
     }
 
