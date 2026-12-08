@@ -1,4 +1,4 @@
-﻿using QuimeraReader.Shared.Services;
+using QuimeraReader.Shared.Services;
 
 namespace QuimeraReader.Mobile.Services;
 
@@ -28,6 +28,14 @@ public class MobileServerConfigService : IServerConfigService
     public string? AuthToken => CurrentToken;
 
     public void SaveAuthToken(string? token) => StoreToken(token);
+
+    private const string CachedUserKey = "CachedUser";
+    public string? CachedUserJson { get { var json = Preferences.Default.Get(CachedUserKey, ""); return string.IsNullOrEmpty(json) ? null : json; } }
+    public void SaveCachedUser(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) Preferences.Default.Remove(CachedUserKey);
+        else Preferences.Default.Set(CachedUserKey, json);
+    }
 
     /// <summary>
     /// Token de sesión en SecureStorage (Keystore en Android), cacheado en memoria. Estático para que lo usen también

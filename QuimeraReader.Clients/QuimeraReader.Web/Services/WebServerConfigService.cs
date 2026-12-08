@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using QuimeraReader.Shared.Services;
 
 namespace QuimeraReader.Web.Services;
@@ -6,10 +7,12 @@ namespace QuimeraReader.Web.Services;
 public class WebServerConfigService : IServerConfigService
 {
     private readonly NavigationManager _navManager;
+    private readonly IJSInProcessRuntime? _js;
 
-    public WebServerConfigService(NavigationManager navManager)
+    public WebServerConfigService(NavigationManager navManager, IJSRuntime js)
     {
         _navManager = navManager;
+        _js = js as IJSInProcessRuntime; // WebAssembly: localStorage se lee de forma síncrona
     }
 
     public bool NeedsConfiguration => false; // En web nunca lo necesita
@@ -30,4 +33,20 @@ public class WebServerConfigService : IServerConfigService
     }
 
     public bool UseNativeMediaProxy => false;
+
+    private const string CachedUserKey = "qr_cached_user";
+    public string? CachedUserJson
+    {
+        get { try { return _js?.Invoke<string?>("localStorage.getItem", CachedUserKey); } catch { return null; } }
+    }
+
+    public void SaveCachedUser(string? json)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(json)) _js?.InvokeVoid("localStorage.removeItem", CachedUserKey);
+            else _js?.InvokeVoid("localStorage.setItem", CachedUserKey, json);
+        }
+        catch { /* almacenamiento bloqueado (modo privado): sin caché */ }
+    }
 }

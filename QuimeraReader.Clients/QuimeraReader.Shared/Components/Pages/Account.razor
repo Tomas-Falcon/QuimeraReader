@@ -12,6 +12,14 @@
 
     @if (Auth.User is { } user)
     {
+        @if (Auth.UserIsCached)
+        {
+            <div class="alert alert-secondary d-flex align-items-center gap-2 small" role="status">
+                <i class="bi bi-wifi-off" aria-hidden="true"></i>
+                <span class="flex-grow-1">@TranslationService["Account_OfflineCached"]</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RetryAsync" disabled="@_busy">@TranslationService["Account_Retry"]</button>
+            </div>
+        }
         <RadzenCard class="mb-4">
             <dl class="row mb-0">
                 <dt class="col-sm-4">@TranslationService["Auth_UserName"]</dt>
@@ -34,13 +42,13 @@
             <h2 class="h5 fw-bold mb-3">@TranslationService["Auth_ChangePassword"]</h2>
             <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
                 <label class="form-label small fw-bold" for="qr-acc-current">@TranslationService["Auth_CurrentPassword"]</label>
-                <input id="qr-acc-current" type="password" class="form-control mb-3" @bind="_current" autocomplete="current-password" disabled="@_busy" />
+                <input id="qr-acc-current" type="password" class="form-control mb-3" @bind="_current" autocomplete="current-password" disabled="@(_busy || Auth.UserIsCached)" />
                 <label class="form-label small fw-bold" for="qr-acc-new">@TranslationService["Auth_NewPassword"]</label>
-                <input id="qr-acc-new" name="new-password" type="password" class="form-control mb-1" @bind="_new" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@_busy" />
+                <input id="qr-acc-new" name="new-password" type="password" class="form-control mb-1" @bind="_new" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@(_busy || Auth.UserIsCached)" />
                 <PasswordStrength Password="@_new" />
                 <label class="form-label small fw-bold" for="qr-acc-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
-                <input id="qr-acc-confirm" type="password" class="form-control mb-3" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@TranslationService["Auth_ChangePassword"]</button>
+                <input id="qr-acc-confirm" type="password" class="form-control mb-3" @bind="_confirm" autocomplete="new-password" disabled="@(_busy || Auth.UserIsCached)" />
+                <button type="submit" class="btn btn-primary" disabled="@(_busy || Auth.UserIsCached)">@TranslationService["Auth_ChangePassword"]</button>
             </form>
         </RadzenCard>
 
@@ -48,8 +56,8 @@
             <h2 class="h5 fw-bold mb-2">@TranslationService["Account_Sessions"]</h2>
             <p class="small text-muted">@TranslationService["Account_SessionsDesc"]</p>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-outline-secondary" @onclick="() => Auth.LogoutAsync()" disabled="@_busy">@TranslationService["Nav_Logout"]</button>
-                <button type="button" class="btn btn-outline-danger" @onclick="() => Auth.LogoutAsync(everywhere: true)" disabled="@_busy">@TranslationService["Account_LogoutEverywhere"]</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => Auth.LogoutAsync()" disabled="@(_busy || Auth.UserIsCached)">@TranslationService["Nav_Logout"]</button>
+                <button type="button" class="btn btn-outline-danger" @onclick="() => Auth.LogoutAsync(everywhere: true)" disabled="@(_busy || Auth.UserIsCached)">@TranslationService["Account_LogoutEverywhere"]</button>
             </div>
         </RadzenCard>
     }

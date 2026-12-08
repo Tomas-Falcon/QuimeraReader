@@ -1,4 +1,4 @@
-﻿namespace QuimeraReader.Shared.Services;
+namespace QuimeraReader.Shared.Services;
 
 public interface IServerConfigService
 {
@@ -21,4 +21,11 @@ public interface IServerConfigService
     /// cargarse directamente desde el servidor (necesario en MAUI Android con servidores http://).
     /// </summary>
     bool UseNativeMediaProxy { get; }
+
+    /// <summary>
+    /// Datos básicos del último usuario que entró (nombre, rol, caducidad) en JSON, para enseñar "Mi cuenta" sin
+    /// conexión. No es una credencial: el servidor sigue decidiendo qué puede hacer.
+    /// </summary>
+    string? CachedUserJson => null;
+    void SaveCachedUser(string? json) { }
 }

@@ -13,6 +13,7 @@
 @inject QuimeraReader.Shared.Services.IScanService ScanService
 @inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @inject QuimeraReader.Shared.Services.ToastService ToastService
+@inject QuimeraReader.Shared.Services.IReadingService ReadingService
 @using Microsoft.Extensions.Logging
 @inject ILogger<ReaderPlayer> Logger
 @inject IJSRuntime JS
@@ -925,7 +926,7 @@
     private string PercentLabel => $"{Math.Round(_displayPercentage, 1).ToString("0.#", CultureInfo.CurrentCulture)} %";
 
     // Pie: "Pág. 3 de 12 del capítulo · 37,2 %"
-    private string FooterPosition => string.IsNullOrEmpty(PageLabel) ? PercentLabel : $"{PageLabel} · {PercentLabel}";
+    private string FooterPosition => string.Join(" · ", new[] { PageLabel, ChapterTimeLeftLabel, PercentLabel }.Where(x => !string.IsNullOrEmpty(x)));
 
     // ---------- Índice y notas ----------
     private bool _showToc = false;
@@ -1048,6 +1049,8 @@
     {
         _epubDisplayed = true;
         StateHasChanged();
+        // Velocidad de lectura del usuario (para "quedan X min del capítulo"); sin conexión se usa la última conocida
+        _ = LoadReadingStatsAsync();
         // El índice se carga ya: el pie y la franja inmersiva muestran el capítulo actual
         await LoadTocAsync();
     }
@@ -1105,7 +1108,107 @@
     }
 
     [JSInvokable]
-    public Task OnPageHidden() => FlushPendingPageSaveAsync();
+    public async Task OnPageHidden()
+    {
+        await FlushPendingPageSaveAsync();
+        // Lo leído hasta aquí se guarda ya: puede que la app no vuelva (la cierra el sistema)
+        _readingTracker.Pause();
+        await SaveReadingSessionAsync(showSummary: false);
+    }
+
+    // ---------- Ritmo de lectura ----------
+    // Se mide cuánto tarda el usuario en cada página para estimar lo que le queda con SU velocidad, no con una media.
+    private readonly QuimeraReader.Shared.Components.Reader.ReadingSessionTracker _readingTracker = new(DateTime.UtcNow);
+    private string? _trackedCfi;
+
+    private async Task LoadReadingStatsAsync()
+    {
+        await ReadingService.GetStatsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void TrackPage(string cfi, double? percentage, bool userTurned)
+    {
+        if (cfi == _trackedCfi) return; // el mismo aviso repetido de epub.js
+        _trackedCfi = cfi;
+        if (userTurned) _readingTracker.UserTurnedPage(DateTime.UtcNow, percentage);
+        else _readingTracker.PageShown(DateTime.UtcNow, percentage);
+        _ = MeasurePageWordsAsync(cfi);
+    }
+
+    private async Task MeasurePageWordsAsync(string cfi)
+    {
+        try
+        {
+            if (_epubJsModule == null) return;
+            var text = await _epubJsModule.InvokeAsync<string>("getVisiblePageText");
+            if (cfi != _trackedCfi) return; // ya pasó a otra página
+            _readingTracker.SetPageWords(QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.CountWords(text));
+            await InvokeAsync(StateHasChanged);
+        }
+        catch { /* sin texto visible (imagen, carga): esa página no cuenta */ }
+    }
+
+    /// <summary>Palabras por minuto: las del usuario (servidor), si no las de este rato, si no una media de adulto.</summary>
+    private int EffectiveWordsPerMinute =>
+        ReadingService.CachedStats?.WordsPerMinute
+        ?? _readingTracker.SessionWordsPerMinute
+        ?? QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.DefaultWordsPerMinute;
+
+    private double? ChapterMinutesLeft
+    {
+        get
+        {
+            if (_chapterPages <= 0) return null;
+            var pageWords = _readingTracker.AveragePageWords > 0 ? _readingTracker.AveragePageWords : _readingTracker.CurrentPageWords;
+            if (pageWords < QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.MinPageWords) return null;
+            var pagesLeft = Math.Max(0, _chapterPages - Math.Max(1, _chapterPage));
+            // De la página actual se cuenta la mitad: probablemente ya va por el medio
+            var words = pagesLeft * (double)pageWords + _readingTracker.CurrentPageWords * 0.5;
+            return QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.MinutesFor(words, EffectiveWordsPerMinute);
+        }
+    }
+
+    // Las "páginas" de epub.js (_totalPages) son bloques de 1600 caracteres: sirven para medir lo que falta del libro
+    private double? BookMinutesLeft => _totalPages > 0
+        ? QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.MinutesFor(
+            (1 - Math.Clamp(_displayPercentage, 0, 100) / 100.0) * _totalPages * 1600 / QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.CharsPerWord,
+            EffectiveWordsPerMinute)
+        : null;
+
+    private string FormatMinutes(double minutes)
+    {
+        if (minutes < 1) return TranslationService["Reader_LessThanAMinute"];
+        var total = (int)Math.Round(minutes);
+        return total < 60
+            ? string.Format(TranslationService["Reader_Minutes"], total)
+            : string.Format(TranslationService["Reader_HoursMinutes"], total / 60, total % 60);
+    }
+
+    private string? ChapterTimeLeftLabel => ChapterMinutesLeft is { } m
+        ? string.Format(TranslationService["Reader_ChapterTimeLeft"], FormatMinutes(m))
+        : null;
+
+    /// <summary>Envía el rato de lectura al servidor y, al salir del libro, enseña un resumen de lo leído.</summary>
+    private async Task SaveReadingSessionAsync(bool showSummary)
+    {
+        var t = _readingTracker;
+        if (t.ActiveSeconds < 20) return; // abrir y cerrar no es un rato de lectura
+        var session = new QuimeraReader.Shared.Services.ReadingSessionDto(BookId, t.StartedAt, DateTime.UtcNow, t.ActiveSeconds, t.WordsRead,
+            t.StartPercentage, t.EndPercentage);
+        var progress = t.EndPercentage.HasValue && t.StartPercentage.HasValue ? t.EndPercentage.Value - t.StartPercentage.Value : 0;
+        var readFor = FormatMinutes(t.ActiveSeconds / 60.0);
+        t.Restart(DateTime.UtcNow);
+        try { await ReadingService.SaveSessionAsync(session); } catch { }
+
+        if (!showSummary || session.ActiveSeconds < 60) return;
+        var summary = progress >= 0.1
+            ? string.Format(TranslationService["Reader_SessionSummary"], readFor, progress.ToString("0.#", CultureInfo.CurrentCulture))
+            : string.Format(TranslationService["Reader_SessionSummaryShort"], readFor);
+        if (BookMinutesLeft is { } left && _displayPercentage < 99.5)
+            summary += " " + string.Format(TranslationService["Reader_BookTimeLeft"], FormatMinutes(left));
+        ToastService.ShowSuccess(summary);
+    }
 
     // ---------- Selección ----------
     // La selección del libro se vació (toque en otro sitio) o se hizo clic fuera de la cápsula: se cierra la cápsula.
@@ -1684,6 +1787,7 @@
         _chapterPage = chapterPage;
         _chapterPages = chapterPages;
         double? scaledPercentage = percentage >= 0 ? (percentage * 100.0) : null;
+        TrackPage(cfi, scaledPercentage, userNavigated && !IsProgrammaticEpubMove && !_isPlaying);
         
         if (Book != null)
         {
@@ -2366,6 +2470,7 @@
         _immersiveControlsHideCts?.Cancel();
         // La última página pasada aún no se había guardado (guardado con retardo)
         try { await FlushPendingPageSaveAsync(); } catch { }
+        try { await SaveReadingSessionAsync(showSummary: true); } catch { }
         _positionSaveCts?.Dispose();
         if (_hasReadThisSession && Book != null && (!string.IsNullOrEmpty(Book.CurrentEpubCfi) || _currentTime > 0 || Book.PercentageCompleted.HasValue))
         {

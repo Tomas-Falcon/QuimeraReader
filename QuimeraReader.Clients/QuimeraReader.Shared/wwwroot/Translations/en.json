@@ -630,5 +630,22 @@
   "Settings_PluginsSaveError": "Could not change the plugin setting: {0}",
   "Account_Connecting": "Connecting to the server…",
   "Account_UnavailableDesc": "Your downloaded library is still available. Account details show up when the connection is back.",
-  "Account_Retry": "Retry"
+  "Account_Retry": "Retry",
+  "Account_OfflineCached": "Offline: these are the details saved on this device. Changing the password or signing out needs the server.",
+  "Reader_ChapterTimeLeft": "{0} left in chapter",
+  "Reader_LessThanAMinute": "under 1 min",
+  "Reader_Minutes": "{0} min",
+  "Reader_HoursMinutes": "{0} h {1} min",
+  "Reader_SessionSummary": "You read for {0} and moved ahead {1}%.",
+  "Reader_SessionSummaryShort": "You read for {0}.",
+  "Reader_BookTimeLeft": "About {0} left to finish the book.",
+  "Home_ContinueReading": "Continue reading",
+  "Home_ContinueBook": "Continue reading {0}",
+  "Home_ContinueButton": "Continue reading",
+  "Home_BookDetails": "Book details",
+  "Home_LastReadToday": "read today",
+  "Home_LastReadYesterday": "read yesterday",
+  "Home_LastReadDaysAgo": "{0} days ago",
+  "Home_ReadToday": "{0} min read today",
+  "Home_StreakKeep": "{0}-day reading streak"
 }

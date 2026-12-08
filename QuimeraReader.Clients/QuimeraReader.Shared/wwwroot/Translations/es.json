@@ -630,5 +630,22 @@
   "Settings_PluginsSaveError": "No se pudo cambiar el ajuste de plugins: {0}",
   "Account_Connecting": "Conectando con el servidor…",
   "Account_UnavailableDesc": "Tu biblioteca descargada sigue disponible. Los datos de la cuenta aparecen cuando vuelve la conexión.",
-  "Account_Retry": "Reintentar"
+  "Account_Retry": "Reintentar",
+  "Account_OfflineCached": "Sin conexión: estos son los datos guardados en este dispositivo. Para cambiar la contraseña o cerrar sesión hace falta el servidor.",
+  "Reader_ChapterTimeLeft": "{0} para acabar el capítulo",
+  "Reader_LessThanAMinute": "menos de 1 min",
+  "Reader_Minutes": "{0} min",
+  "Reader_HoursMinutes": "{0} h {1} min",
+  "Reader_SessionSummary": "Leíste {0} y avanzaste un {1} %.",
+  "Reader_SessionSummaryShort": "Leíste {0}.",
+  "Reader_BookTimeLeft": "Te quedan ~{0} para terminar el libro.",
+  "Home_ContinueReading": "Seguir leyendo",
+  "Home_ContinueBook": "Seguir leyendo {0}",
+  "Home_ContinueButton": "Seguir leyendo",
+  "Home_BookDetails": "Ver ficha",
+  "Home_LastReadToday": "leído hoy",
+  "Home_LastReadYesterday": "leído ayer",
+  "Home_LastReadDaysAgo": "hace {0} días",
+  "Home_ReadToday": "Hoy llevas {0} min de lectura",
+  "Home_StreakKeep": "Llevas {0} días seguidos leyendo"
 }

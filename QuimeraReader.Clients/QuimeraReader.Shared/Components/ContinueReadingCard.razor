@@ -1,0 +1,99 @@
+@namespace QuimeraReader.Shared.Components
+@using QuimeraReader.Shared.Models
+@inject NavigationManager NavManager
+@inject QuimeraReader.Shared.Services.IBookService BookService
+@inject QuimeraReader.Shared.Services.IReadingService ReadingService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+@* El libro que se estaba leyendo, grande y con un solo toque para seguir: la portada no debería obligar a elegir *@
+@if (Book != null)
+{
+    <section class="qr-continue" aria-label="@TranslationService["Home_ContinueReading"]">
+        <button type="button" class="qr-continue-cover" @onclick="Open" aria-label="@string.Format(TranslationService["Home_ContinueBook"], Book.Title)">
+            @if (_coverSrc != null)
+            {
+                <img src="@_coverSrc" alt="" loading="eager" fetchpriority="high" />
+            }
+            else
+            {
+                <span class="qr-continue-cover-fallback" aria-hidden="true"><i class="bi bi-book"></i></span>
+            }
+        </button>
+        <div class="qr-continue-body">
+            <span class="qr-continue-eyebrow">@TranslationService["Home_ContinueReading"]</span>
+            <h2 class="qr-continue-title">@Book.Title</h2>
+            @if (Book.Authors.Any())
+            {
+                <p class="qr-continue-author">@string.Join(", ", Book.Authors)</p>
+            }
+            <div class="qr-continue-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)Percent)">
+                <span style="width: @(Percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+            </div>
+            <p class="qr-continue-meta">
+                @Percent.ToString("0", System.Globalization.CultureInfo.CurrentCulture) %
+                @if (LastReadLabel is { } last)
+                {
+                    <span> · @last</span>
+                }
+            </p>
+            @if (ReadingService.CachedStats is { MinutesToday: > 0 } today)
+            {
+                <p class="qr-continue-today"><i class="bi bi-check2-circle" aria-hidden="true"></i> @string.Format(TranslationService["Home_ReadToday"], today.MinutesToday)</p>
+            }
+            else if (ReadingService.CachedStats is { StreakDays: > 1 } streak)
+            {
+                <p class="qr-continue-today"><i class="bi bi-fire" aria-hidden="true"></i> @string.Format(TranslationService["Home_StreakKeep"], streak.StreakDays)</p>
+            }
+            <div class="qr-continue-actions">
+                <button type="button" class="btn btn-primary" @onclick="Open">
+                    <i class="bi bi-book-half" aria-hidden="true"></i> @TranslationService["Home_ContinueButton"]
+                </button>
+                <a class="btn btn-link btn-sm" href="@($"book/{Book.Id}")">@TranslationService["Home_BookDetails"]</a>
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public Book? Book { get; set; }
+
+    private string? _coverSrc;
+
+    private double Percent => Math.Clamp(Book?.PercentageCompleted ?? 0, 0, 100);
+
+    private string? LastReadLabel
+    {
+        get
+        {
+            if (Book?.LastReadAt is not { } at) return null;
+            var days = (DateTime.Now.Date - at.ToLocalTime().Date).Days;
+            return days switch
+            {
+                <= 0 => TranslationService["Home_LastReadToday"],
+                1 => TranslationService["Home_LastReadYesterday"],
+                _ => string.Format(TranslationService["Home_LastReadDaysAgo"], days),
+            };
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _coverSrc = null;
+        if (Book == null) return;
+        if (!string.IsNullOrEmpty(Book.LocalCoverPath))
+            _coverSrc = BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource(Book.LocalCoverPath, BookService.BaseAddress));
+        else if (Book.HasCover)
+            _coverSrc = BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.LargeWidth));
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Minutos de hoy y racha: si no hay conexión se queda sin esa línea
+        await ReadingService.GetStatsAsync();
+    }
+
+    private void Open()
+    {
+        if (Book != null) NavManager.NavigateTo($"read/{Book.Id}");
+    }
+}

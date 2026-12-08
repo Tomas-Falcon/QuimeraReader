@@ -78,9 +78,32 @@ public sealed class AuthStateService
 
     private void Set(AuthStatus status, CurrentUser? user)
     {
+        // Sin servidor se enseñan los datos guardados del último usuario ("Mi cuenta" sin conexión)
+        if (status == AuthStatus.Offline && user == null) user = LoadCachedUser();
         Status = status;
         User = user;
+        if (status is AuthStatus.LoggedIn or AuthStatus.MustChangePassword && user != null) SaveCachedUser(user);
+        else if (status is AuthStatus.LoggedOut or AuthStatus.SetupRequired) SaveCachedUser(null);
         Changed?.Invoke();
+    }
+
+    /// <summary>true si <see cref="User"/> son los datos guardados en el dispositivo y no los del servidor.</summary>
+    public bool UserIsCached => Status == AuthStatus.Offline && User != null;
+
+    private CurrentUser? LoadCachedUser()
+    {
+        try
+        {
+            var json = _config.CachedUserJson;
+            return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<CurrentUser>(json);
+        }
+        catch { return null; }
+    }
+
+    private void SaveCachedUser(CurrentUser? user)
+    {
+        try { _config.SaveCachedUser(user == null ? null : JsonSerializer.Serialize(user)); }
+        catch { /* sin almacenamiento: no pasa nada, solo no habrá datos sin conexión */ }
     }
 
     private void OnSessionExpired()
