@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Un plugin externo marcaría esta referencia con Private=false / ExcludeAssets=runtime:
+         el servidor ya trae los contratos y los comparte con todos los plugins. -->
+    <ProjectReference Include="..\QuimeraReader.Plugins.Abstractions\QuimeraReader.Plugins.Abstractions.csproj" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- El manifiesto va dentro de la .dll: el servidor lo lee así cuando el plugin viene incluido.
+         Para instalarlo como externo se copia plugin.json junto a las .dll (ver README.md). -->
+    <EmbeddedResource Include="plugin.json" LogicalName="plugin.json" />
+  </ItemGroup>
+
+</Project>

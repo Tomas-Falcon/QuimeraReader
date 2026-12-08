@@ -195,7 +195,7 @@ public class BooksController : ControllerBase
 
     [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetBook(int id)
+    public async Task<IActionResult> GetBook(int id, [FromServices] BookFormatRegistry formats)
     {
         var book = await _dbContext.Books
             .Include(b => b.Authors).ThenInclude(ba => ba.Author)
@@ -242,7 +242,10 @@ public class BooksController : ControllerBase
             PercentageCompleted = state.PercentageCompleted,
             ReadingStatus = state.ReadingStatus,
             EpubLocationsCache = book.EpubLocationsCache,
-            TotalPages = book.TotalPages
+            TotalPages = book.TotalPages,
+            // Formato del archivo ("epub", "comic"…) y visor que deben usar las apps ("epub" o "pages")
+            Format = formats.FormatOf(book.EpubFilePath),
+            Reader = formats.ReaderOf(book.EpubFilePath)
         });
     }
 
@@ -529,8 +532,9 @@ public class BooksController : ControllerBase
         string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
         bool isAudio = audioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
 
-        if (!file.FileName.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) && !isAudio)
-            return BadRequest("Solo se permiten archivos .epub o audios compatibles (.mp3, .m4b, .m4a, .wav).");
+        var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
+        if (!formats.IsBookFile(file.FileName) && !isAudio)
+            return BadRequest($"Solo se permiten libros ({string.Join(", ", new[] { ".epub" }.Concat(formats.Extensions))}) o audios compatibles (.mp3, .m4b, .m4a, .wav).");
 
         // El nombre lo envía el cliente: nunca se usa tal cual para construir rutas
         string safeFileName = LibraryPathUtils.SafeFileName(file.FileName);

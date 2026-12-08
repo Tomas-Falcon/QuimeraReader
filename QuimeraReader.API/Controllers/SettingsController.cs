@@ -92,15 +92,15 @@ public class SettingsController : ControllerBase
     /// <summary>Estado de los interruptores de plugins (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
     [Authorize(Policy = Policies.Admin)]
     [HttpGet("plugins")]
-    public async Task<ActionResult<PluginStatusDto>> GetPluginStatus()
+    public async Task<ActionResult<PluginStatusDto>> GetPluginStatus([FromServices] PluginCatalog catalog)
     {
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync()));
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins));
     }
 
     /// <summary>Interruptor «Permitir plugins sin firmar»: solo existe con QUIMERA_PLUGINS y QUIMERA_PLUGINS_DEV activos.</summary>
     [Authorize(Policy = Policies.Admin)]
     [HttpPut("plugins/allow-unsigned")]
-    public async Task<ActionResult<PluginStatusDto>> SetAllowUnsigned([FromBody] bool allow)
+    public async Task<ActionResult<PluginStatusDto>> SetAllowUnsigned([FromBody] bool allow, [FromServices] PluginCatalog catalog)
     {
         if (!_plugins.DevMode)
             return Conflict(new { Error = "Hace falta QUIMERA_PLUGINS=true y QUIMERA_PLUGINS_DEV=true para permitir plugins sin firmar." });
@@ -111,7 +111,7 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
 
         _logger.LogWarning("Plugins sin firmar {State} por {User}", allow ? "permitidos" : "bloqueados", User.Identity?.Name);
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow));
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow, catalog.Plugins));
     }
 
     // Fuera del modo desarrollo el valor guardado no cuenta: desactivar la variable cierra la puerta aunque el ajuste siga en true
@@ -122,7 +122,8 @@ public class SettingsController : ControllerBase
         return bool.TryParse(value, out var allow) && allow;
     }
 
-    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned);
+    /// <summary>Plugins: los incluidos siempre aparecen; los externos, cargados o con el motivo por el que no.</summary>
+    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned, IReadOnlyList<PluginInfo>? Plugins = null);
 
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("whisper/download")]

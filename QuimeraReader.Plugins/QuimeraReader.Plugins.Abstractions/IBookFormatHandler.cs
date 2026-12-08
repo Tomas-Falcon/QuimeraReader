@@ -1,0 +1,74 @@
+namespace QuimeraReader.Plugins;
+
+/// <summary>Cómo se lee un formato en las apps.</summary>
+public enum ReaderKind
+{
+    /// <summary>Texto reflujable con epub.js (lo resuelve el núcleo; ningún plugin lo usa hoy).</summary>
+    Epub,
+    /// <summary>Una imagen por página (cómic, manga, escaneos): las apps usan su visor de páginas.</summary>
+    Pages,
+}
+
+/// <summary>
+/// Un formato de libro que el núcleo no conoce. Registrarlo (en <see cref="IQuimeraPlugin.ConfigureServices"/>, como
+/// singleton de IBookFormatHandler) basta para que el servidor:
+/// <list type="bullet">
+/// <item>recoja sus archivos al escanear la carpeta de entrada y al subirlos;</item>
+/// <item>los importe con el mismo flujo que un EPUB (duplicados, caché de metadatos, proveedores, organización);</item>
+/// <item>sirva sus páginas en <c>GET api/media/books/{id}/pages</c> y <c>/pages/{n}</c>.</item>
+/// </list>
+/// Las apps no cargan código de plugins: abren estos libros con su visor de páginas (<see cref="ReaderKind.Pages"/>).
+/// </summary>
+public interface IBookFormatHandler
+{
+    /// <summary>Identificador corto del formato, que las apps reciben en el libro (p. ej. "comic").</summary>
+    string FormatId { get; }
+
+    /// <summary>Extensiones que reconoce, en minúsculas y con punto (".cbz").</summary>
+    IReadOnlyCollection<string> Extensions { get; }
+
+    ReaderKind ReaderKind { get; }
+
+    /// <summary>Lee los metadatos incrustados y la portada. Lanza si el archivo está dañado o no es del formato.</summary>
+    Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>Abre el archivo para servir sus páginas. Quien llama libera el resultado.</summary>
+    IPageSource OpenPages(string path);
+}
+
+/// <summary>Las páginas de un libro de imágenes, en orden de lectura.</summary>
+public interface IPageSource : IDisposable
+{
+    int PageCount { get; }
+
+    /// <summary>Sentido de lectura que declara el archivo (p. ej. manga). Las apps dejan cambiarlo.</summary>
+    ReadingDirection Direction { get; }
+
+    /// <summary>Abre la imagen de la página <paramref name="index"/> (desde 0) y devuelve también su tipo MIME.</summary>
+    (Stream Content, string ContentType) OpenPage(int index);
+}
+
+/// <summary>Sentido de lectura de las páginas.</summary>
+public enum ReadingDirection
+{
+    LeftToRight,
+    /// <summary>Manga: la página siguiente está a la izquierda.</summary>
+    RightToLeft,
+}
+
+/// <summary>Metadatos incrustados en el archivo. Todo es opcional: lo que falte lo completan los proveedores.</summary>
+public sealed record BookFileMetadata
+{
+    public string? Title { get; init; }
+    public IReadOnlyList<string> Authors { get; init; } = [];
+    public string? Description { get; init; }
+    public IReadOnlyList<string> Categories { get; init; } = [];
+    public IReadOnlyList<string> Isbns { get; init; } = [];
+    public string? SeriesName { get; init; }
+    public double? SeriesVolume { get; init; }
+    public string? Language { get; init; }
+    public int? PageCount { get; init; }
+    public ReadingDirection Direction { get; init; } = ReadingDirection.LeftToRight;
+    /// <summary>Portada (JPEG, PNG, WebP…), normalmente la primera página.</summary>
+    public byte[]? CoverImage { get; init; }
+}

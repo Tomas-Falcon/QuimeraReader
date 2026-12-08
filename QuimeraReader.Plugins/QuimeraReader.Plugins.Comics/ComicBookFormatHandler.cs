@@ -1,0 +1,45 @@
+namespace QuimeraReader.Plugins.Comics;
+
+/// <summary>CBZ (zip), CBR (rar) y CB7 (7z): una imagen por página, en orden natural de nombre.</summary>
+public sealed class ComicBookFormatHandler : IBookFormatHandler
+{
+    public const string Id = "comic";
+
+    private readonly string _cacheRoot;
+
+    /// <param name="cacheRoot">
+    /// Dónde se descomprimen una sola vez los archivos "sólidos" (RAR sólido, 7z), en los que leer una página suelta
+    /// obliga a descomprimir todo lo anterior. Por defecto, una carpeta en el temporal del sistema.
+    /// </param>
+    public ComicBookFormatHandler(string? cacheRoot = null)
+    {
+        _cacheRoot = cacheRoot ?? Path.Combine(Path.GetTempPath(), "quimera-comics");
+    }
+
+    public string FormatId => Id;
+
+    public IReadOnlyCollection<string> Extensions { get; } = [".cbz", ".cbr", ".cb7"];
+
+    public ReaderKind ReaderKind => ReaderKind.Pages;
+
+    public Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default)
+    {
+        using var archive = ComicArchive.Open(path, _cacheRoot);
+        if (archive.PageCount == 0) throw new InvalidDataException($"'{Path.GetFileName(path)}' no contiene imágenes");
+
+        var (xml, cover) = archive.ReadForImport(0);
+        var info = xml != null ? ComicInfo.Parse(xml) : null;
+        // ComicInfo.xml puede marcar otra página como portada (p. ej. la 0 es una página de créditos)
+        if (info?.CoverPageIndex is { } coverIndex && coverIndex > 0 && coverIndex < archive.PageCount)
+            cover = archive.ReadForImport(coverIndex).Page ?? cover;
+
+        var metadata = (info?.ToMetadata() ?? new BookFileMetadata()) with
+        {
+            PageCount = archive.PageCount,
+            CoverImage = cover,
+        };
+        return Task.FromResult(metadata);
+    }
+
+    public IPageSource OpenPages(string path) => ComicArchive.Open(path, _cacheRoot);
+}

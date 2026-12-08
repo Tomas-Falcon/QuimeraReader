@@ -21,26 +21,43 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
     private readonly AppDbContext _dbContext;
     private readonly AudioAlignmentQueue _queue;
     private readonly ILogger<EpubScannerService> _logger;
+    private readonly BookFormatRegistry _formats;
 
     /// <summary>Resultado del último ScanEpubAsync: Imported, Duplicate (se ignoró) o Relinked (recuperó un libro sin archivo).</summary>
     public string LastScanOutcome { get; private set; } = "";
     private static readonly SemaphoreSlim _scanLock = new(1, 1);
 
-    public EpubScannerService(IEnumerable<IMetadataProvider> providers, HttpClient httpClient, AppDbContext dbContext, AudioAlignmentQueue queue, ILogger<EpubScannerService> logger)
+    public EpubScannerService(IEnumerable<IMetadataProvider> providers, HttpClient httpClient, AppDbContext dbContext, AudioAlignmentQueue queue, ILogger<EpubScannerService> logger,
+        BookFormatRegistry? formats = null)
     {
         _providers = providers;
         _httpClient = httpClient;
         _dbContext = dbContext;
         _queue = queue;
         _logger = logger;
+        _formats = formats ?? new BookFormatRegistry([]);
     }
 
+    /// <summary>
+    /// Importa un libro: un EPUB o cualquier formato de plugin (<see cref="BookFormatRegistry"/>). Los formatos de
+    /// plugin pasan por el mismo flujo (duplicados, caché de metadatos, organización en la biblioteca) con los metadatos
+    /// que su <see cref="QuimeraReader.Plugins.IBookFormatHandler"/> lee del archivo.
+    /// </summary>
     public async Task<Book> ScanEpubAsync(string sourceFilePath, string preferredProviderName, string? originalFileName = null, bool forceMove = false)
     {
-        EpubBook epubBook = await EpubReader.ReadBookAsync(sourceFilePath);
-        string bookTitle = string.IsNullOrWhiteSpace(epubBook.Title) && !string.IsNullOrWhiteSpace(originalFileName) 
-            ? Path.GetFileNameWithoutExtension(originalFileName) 
-            : (epubBook.Title ?? "Sin Título");
+        var formatHandler = _formats.Find(originalFileName ?? sourceFilePath) ?? _formats.Find(sourceFilePath);
+        EpubBook? epubBook = null;
+        QuimeraReader.Plugins.BookFileMetadata? fileMeta = null;
+        if (formatHandler != null) fileMeta = await formatHandler.ReadMetadataAsync(sourceFilePath);
+        else epubBook = await EpubReader.ReadBookAsync(sourceFilePath);
+
+        string? embeddedTitle = epubBook != null ? epubBook.Title : fileMeta!.Title;
+        // Sin título incrustado: el nombre del archivo (un cómic sin ComicInfo.xml casi nunca trae otro)
+        string? nameFallback = originalFileName ?? (formatHandler != null ? Path.GetFileName(sourceFilePath) : null);
+        string bookTitle = string.IsNullOrWhiteSpace(embeddedTitle) && !string.IsNullOrWhiteSpace(nameFallback)
+            ? Path.GetFileNameWithoutExtension(nameFallback)
+            : (embeddedTitle ?? "Sin Título");
+        List<string> embeddedAuthors = epubBook != null ? (epubBook.AuthorList ?? new List<string>()) : fileMeta!.Authors.ToList();
             
         // El mismo archivo (mismo hash) es el mismo libro aunque venga de otra ruta: si ya lo tenemos con su
         // archivo no se toca; si su archivo se perdió, se vuelve a enlazar a este.
@@ -60,7 +77,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         }
 
         // Si no, el mismo título solo es el mismo libro si comparte algún autor (antes bastaba el título y se mezclaban ediciones y obras distintas)
-        var epubAuthors = (epubBook.AuthorList ?? new List<string>()).Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
+        var epubAuthors = embeddedAuthors.Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
         var book = sameFile.FirstOrDefault();
         if (book == null)
         {
@@ -136,9 +153,9 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         }
 
         // Evitamos duplicar autores ya existentes
-        if (cached == null && epubBook.AuthorList != null)
+        if (cached == null)
         {
-            foreach (var authorName in epubBook.AuthorList)
+            foreach (var authorName in embeddedAuthors)
             {
                 if (!book.Authors.Any(a => a.Author != null && a.Author.Name == authorName))
                 {
@@ -157,7 +174,12 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             .ToDictionaryAsync(s => s.Key, s => s.Value);
 
         List<string> extractedIsbns = new();
-        if (epubBook.Schema?.Package?.Metadata?.Identifiers != null)
+        if (fileMeta != null)
+        {
+            await ApplyFileMetadataAsync(book, fileMeta, cached == null);
+            extractedIsbns = fileMeta.Isbns.ToList();
+        }
+        if (epubBook?.Schema?.Package?.Metadata?.Identifiers != null)
         {
             foreach (var id in epubBook.Schema.Package.Metadata.Identifiers)
             {
@@ -206,7 +228,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         }
 
         // Extraer la sinopsis directamente del EPUB (dc:description)
-        if (string.IsNullOrWhiteSpace(book.Description) && epubBook.Schema?.Package?.Metadata?.Descriptions != null)
+        if (string.IsNullOrWhiteSpace(book.Description) && epubBook?.Schema?.Package?.Metadata?.Descriptions != null)
         {
             var epubDescription = epubBook.Schema.Package.Metadata.Descriptions.FirstOrDefault()?.Description;
             if (!string.IsNullOrWhiteSpace(epubDescription))
@@ -218,7 +240,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         }
 
         // Extraer categorías/subjects directamente del EPUB (dc:subject)
-        if (cached == null && epubBook.Schema?.Package?.Metadata?.Subjects != null)
+        if (cached == null && epubBook?.Schema?.Package?.Metadata?.Subjects != null)
         {
             foreach (var subjectRaw in epubBook.Schema.Package.Metadata.Subjects)
             {
@@ -252,7 +274,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
 
         // Saga declarada en el propio EPUB (calibre:series / belongs-to-collection). Antes no se leía y
         // ningún proveedor la rellenaba, así que nunca se creaban sagas.
-        if (epubBook.Schema?.Package?.Metadata?.MetaItems != null)
+        if (epubBook?.Schema?.Package?.Metadata?.MetaItems != null)
         {
             var seriesInfo = EpubSeriesParser.Parse(epubBook.Schema.Package.Metadata.MetaItems
                 .Select(m => new EpubMeta(m.Name, m.Content, m.Id, m.Refines, m.Property)));
@@ -265,14 +287,16 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         bool hasTitle = !string.IsNullOrWhiteSpace(book.Title);
         bool hasAuthor = book.Authors.Any();
         bool hasSynopsis = !string.IsNullOrWhiteSpace(book.Description);
-        bool hasCover = epubBook.CoverImage != null;
+        bool hasCover = (epubBook?.CoverImage ?? fileMeta?.CoverImage) != null;
 
         var fallbackName = originalFileName ?? Path.GetFileNameWithoutExtension(sourceFilePath);
         var query = hasTitle ? book.Title : Path.GetFileNameWithoutExtension(fallbackName);
         var authorHint = book.Authors.FirstOrDefault()?.Author?.Name;
         
-        // Con metadatos en caché no se consulta ningún servicio externo
-        var orderedProviders = cached != null
+        // Con metadatos en caché no se consulta ningún servicio externo. Tampoco para formatos de plugin: los
+        // proveedores son de libros y, sin ISBN, "Akira 3" acababa con la sinopsis y la portada de otra obra. Sus
+        // metadatos salen del archivo (ComicInfo.xml); el administrador puede buscar más a mano desde el libro.
+        var orderedProviders = cached != null || formatHandler != null
             ? Enumerable.Empty<IMetadataProvider>()
             : _providers.OrderByDescending(p => p.ProviderName == preferredProviderName);
 
@@ -413,7 +437,11 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         Directory.CreateDirectory(bookSubDir);
 
         // Mover o crear Symlink basado en IngestionMode
-        string newEpubPath = Path.Combine(bookSubDir, $"{safeTitle}.epub");
+        // El archivo conserva la extensión de su formato (.cbz…): de ella sale el formato del libro (BookFormatRegistry)
+        string fileExtension = formatHandler != null
+            ? FormatExtension(formatHandler, originalFileName, sourceFilePath)
+            : ".epub";
+        string newEpubPath = Path.Combine(bookSubDir, $"{safeTitle}{fileExtension}");
         settingsDict.TryGetValue("IngestionMode", out var ingestionMode);
         if (forceMove) ingestionMode = "MoveAndOrganize";
         
@@ -516,7 +544,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         }
 
         // Carátula: la del EPUB salvo que no haya o la de internet sea claramente más grande
-        byte[]? finalCoverBytes = CoverPolicy.Choose(epubBook.CoverImage, apiCoverBytes);
+        byte[]? finalCoverBytes = CoverPolicy.Choose(epubBook?.CoverImage ?? fileMeta?.CoverImage, apiCoverBytes);
         if (finalCoverBytes != null)
         {
             string coverPath = Path.Combine(bookSubDir, "cover.jpg");
@@ -529,7 +557,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         hasTitle = !string.IsNullOrWhiteSpace(book.Title);
         hasAuthor = book.Authors.Any();
         hasSynopsis = !string.IsNullOrWhiteSpace(book.Description);
-        hasCover = !string.IsNullOrWhiteSpace(book.CoverImagePath) || epubBook.CoverImage != null;
+        hasCover = !string.IsNullOrWhiteSpace(book.CoverImagePath) || (epubBook?.CoverImage ?? fileMeta?.CoverImage) != null;
         
         settingsDict.TryGetValue("GoogleBooksApiKey", out var googleBooksKey);
         bool hasGoogleBooksKey = !string.IsNullOrWhiteSpace(googleBooksKey);
@@ -561,6 +589,46 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
 
 
         return book;
+    }
+
+    /// <summary>Extensión con la que se guarda un libro de plugin: la del archivo si el formato la reconoce.</summary>
+    internal static string FormatExtension(QuimeraReader.Plugins.IBookFormatHandler handler, string? originalFileName, string sourceFilePath)
+    {
+        foreach (var name in new[] { originalFileName, sourceFilePath })
+        {
+            var ext = Path.GetExtension(name ?? "").ToLowerInvariant();
+            if (handler.Extensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return ext;
+        }
+        return handler.Extensions.First().ToLowerInvariant();
+    }
+
+    // Metadatos que un formato de plugin leyó del archivo (p. ej. ComicInfo.xml): sinopsis, ISBN, páginas y, si no
+    // vienen de la caché, categorías y saga. Título y autores ya se aplicaron con los del EPUB.
+    private async Task ApplyFileMetadataAsync(Book book, QuimeraReader.Plugins.BookFileMetadata meta, bool applyCategoriesAndSeries)
+    {
+        if (string.IsNullOrWhiteSpace(book.Description) && !string.IsNullOrWhiteSpace(meta.Description))
+            book.Description = DescriptionText.Clean(meta.Description);
+        if (string.IsNullOrWhiteSpace(book.Isbn) && meta.Isbns.Count > 0)
+            book.Isbn = meta.Isbns[0];
+        if (meta.PageCount is > 0)
+            book.TotalPages = meta.PageCount;
+        if (!applyCategoriesAndSeries) return;
+
+        foreach (var catName in meta.Categories.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (book.Categories.Any(c => c.Category?.Name == catName)) continue;
+            var category = _dbContext.ChangeTracker.Entries<Category>().Select(e => e.Entity).FirstOrDefault(c => c.Name == catName)
+                           ?? await _dbContext.Set<Category>().FirstOrDefaultAsync(c => c.Name == catName);
+            if (category == null)
+            {
+                category = new Category { Name = catName, IsUserGenerated = false };
+                _dbContext.Add(category);
+            }
+            book.Categories.Add(new BookCategory { Category = category });
+        }
+
+        if (!string.IsNullOrWhiteSpace(meta.SeriesName))
+            await SeriesAssigner.ApplyAsync(_dbContext, book, new EpubSeriesInfo(meta.SeriesName.Trim(), meta.SeriesVolume));
     }
 
     // Un resultado de otro autor es otro libro: sus datos y su portada no sirven (p. ej. "Drive" de Corey recibía la

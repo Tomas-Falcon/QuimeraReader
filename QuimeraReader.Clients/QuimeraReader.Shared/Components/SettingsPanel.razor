@@ -312,6 +312,25 @@
                                 </div>
                             }
                         }
+                        @if (_pluginStatus?.Plugins is { Count: > 0 } plugins)
+                        {
+                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginsLoaded"]</h6>
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach (var plugin in plugins)
+                                {
+                                    <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
+                                        <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : "error")" class="@(plugin.Loaded ? "text-success" : "text-warning")" />
+                                        <span class="fw-semibold">@plugin.Name</span>
+                                        <span class="text-muted">@plugin.Version</span>
+                                        <span class="badge bg-secondary">@(plugin.Source == "bundled" ? TranslationService["Settings_PluginBundled"] : TranslationService["Settings_PluginExternal"])</span>
+                                        @if (!plugin.Loaded && !string.IsNullOrEmpty(plugin.Error))
+                                        {
+                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginNotLoaded"], plugin.Error)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
                     </RadzenCard>
 
                     <RadzenCard class="mb-4 qr-panel qr-panel-danger">

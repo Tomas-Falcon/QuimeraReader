@@ -5,6 +5,10 @@
     <Project Path="QuimeraReader.Domain/QuimeraReader.Domain.csproj" />
     <Project Path="QuimeraReader.Infrastructure/QuimeraReader.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Plugins/">
+    <Project Path="QuimeraReader.Plugins/QuimeraReader.Plugins.Abstractions/QuimeraReader.Plugins.Abstractions.csproj" />
+    <Project Path="QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/QuimeraReader.Plugins.Comics.csproj" />
+  </Folder>
   <Folder Name="/Clients/">
     <Project Path="QuimeraReader.Clients/QuimeraReader.Mobile/QuimeraReader.Mobile.csproj" />
     <Project Path="QuimeraReader.Clients/QuimeraReader.Shared/QuimeraReader.Shared.csproj" />

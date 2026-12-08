@@ -1,0 +1,10 @@
+{
+  "id": "quimera.comics",
+  "name": "Cómics y manga",
+  "author": "QuimeraReader",
+  "version": "1.0.0",
+  "description": "Lee CBZ, CBR y CB7 con portada y metadatos de ComicInfo.xml.",
+  "contract": "1.0",
+  "assembly": "QuimeraReader.Plugins.Comics.dll",
+  "permissions": [ "book-formats" ]
+}

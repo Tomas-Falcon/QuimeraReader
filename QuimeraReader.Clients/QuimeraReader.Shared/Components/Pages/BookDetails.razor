@@ -124,7 +124,14 @@ else
                         }
                         @if (_book.HasEpub)
                         {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-book"></i> @Translation["Badge_Ebook"]</RadzenBadge>
+                            @if (_book.IsPageBook)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-images"></i> @Translation["Badge_Comic"]</RadzenBadge>
+                            }
+                            else
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-book"></i> @Translation["Badge_Ebook"]</RadzenBadge>
+                            }
                         }
                         @if (_book.HasAudio)
                         {
