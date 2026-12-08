@@ -343,8 +343,6 @@
   "Settings_Diagnostics": "Diagnóstico y Logs Remotos",
   "Settings_DiagnosticsDesc": "Los logs de Android se envían automáticamente al servidor cada 10s. También puedes enviar un evento de prueba ahora mismo.",
   "Settings_SendLogs": "Enviar Logs",
-  "Settings_AdvancedServerAdmin": "Administración Avanzada del Servidor",
-  "Settings_AdvancedServerAdminDesc": "Muestra carpetas del servidor, claves de IA/Whisper, tareas de escaneo y control del contenedor Docker.",
   "Settings_ModelReady": "Modelo Listo",
   "Settings_WhisperModeLocal": "Plug & Play: Ejecutar Whisper localmente en este Servidor",
   "Settings_WhisperModeExternal": "API Externa: Conectar a OpenAI o red local (Ollama / LLMStudio)",

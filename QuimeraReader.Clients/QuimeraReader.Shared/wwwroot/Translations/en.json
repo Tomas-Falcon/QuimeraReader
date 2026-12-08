@@ -199,8 +199,6 @@
   "Settings_Diagnostics": "Diagnostics and remote logs",
   "Settings_DiagnosticsDesc": "Android logs are sent to the server automatically every 10 s. You can also send a test event right now.",
   "Settings_SendLogs": "Send logs",
-  "Settings_AdvancedServerAdmin": "Advanced server administration",
-  "Settings_AdvancedServerAdminDesc": "Shows server folders, AI/Whisper keys, scan tasks and Docker container controls.",
   "Settings_ModelReady": "Model ready",
   "Settings_WhisperModeLocal": "Plug & Play: run Whisper locally on this server",
   "Settings_WhisperModeExternal": "External API: connect to OpenAI or a local network (Ollama / LLMStudio)",
