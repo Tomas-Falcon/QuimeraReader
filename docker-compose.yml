@@ -21,6 +21,11 @@ services:
       # - QUIMERA_TRUSTED_PROXIES=127.0.0.0/8,::1/128,172.16.0.0/12,10.0.0.0/8
       # Intentos de login por IP y minuto (por defecto 5)
       # - QUIMERA_LOGIN_RATE_LIMIT=5
+      # Plugins de servidor (ver "Plugins" en el README). Un plugin corre con los permisos del servidor.
+      # QUIMERA_PLUGINS=true los habilita; QUIMERA_PLUGINS_DEV=true (requiere el anterior) muestra en Ajustes
+      # el interruptor «Permitir plugins sin firmar», solo para desarrollar plugins propios.
+      - QUIMERA_PLUGINS=false
+      - QUIMERA_PLUGINS_DEV=false
       # Debe coincidir con --http-api-token de Watchtower (botón "Actualizar" de Ajustes)
       - WATCHTOWER_TOKEN=${WATCHTOWER_TOKEN:-quimera}
     volumes:

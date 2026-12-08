@@ -618,5 +618,14 @@
   "Audio_Unlink": "Unlink from book",
   "Audio_UnlinkTitle": "Unlink audio",
   "Audio_Unlinked": "Audio unlinked: it is now unassigned.",
-  "Audio_VariantsHint": "Versions of the same audio: choose one"
+  "Audio_VariantsHint": "Versions of the same audio: choose one",
+  "Settings_Plugins": "Plugins",
+  "Settings_PluginsUnknown": "Could not read the server's plugin status.",
+  "Settings_PluginsDisabledDesc": "Plugins are turned off. To use them, the server admin has to set <code>QUIMERA_PLUGINS=true</code> on the container and restart it.",
+  "Settings_PluginsEnabledDesc": "Plugins are enabled on this server. A plugin runs with the same permissions as the server, so only install ones you trust. Installing from here is coming in a future version.",
+  "Settings_PluginsAllowUnsigned": "Allow unsigned plugins",
+  "Settings_PluginsAllowUnsignedDesc": "Development only (QUIMERA_PLUGINS_DEV). An unsigned plugin may have been modified by anyone.",
+  "Settings_PluginsUnsignedOn": "Unsigned plugins allowed",
+  "Settings_PluginsUnsignedOff": "Unsigned plugins blocked",
+  "Settings_PluginsSaveError": "Could not change the plugin setting: {0}"
 }

@@ -618,5 +618,14 @@
   "Audio_Unlink": "Desvincular del libro",
   "Audio_UnlinkTitle": "Desvincular audio",
   "Audio_Unlinked": "Audio desvinculado: ahora está sin asignar.",
-  "Audio_VariantsHint": "Versiones del mismo audio: elige cuál escuchar"
+  "Audio_VariantsHint": "Versiones del mismo audio: elige cuál escuchar",
+  "Settings_Plugins": "Plugins",
+  "Settings_PluginsUnknown": "No se pudo leer el estado de los plugins del servidor.",
+  "Settings_PluginsDisabledDesc": "Los plugins están desactivados. Para usarlos, el administrador del servidor tiene que poner <code>QUIMERA_PLUGINS=true</code> en el contenedor y reiniciarlo.",
+  "Settings_PluginsEnabledDesc": "Los plugins están habilitados en este servidor. Un plugin corre con los mismos permisos que el servidor, así que instala solo los que sean de confianza. La instalación desde aquí llegará en una próxima versión.",
+  "Settings_PluginsAllowUnsigned": "Permitir plugins sin firmar",
+  "Settings_PluginsAllowUnsignedDesc": "Solo para desarrollo (QUIMERA_PLUGINS_DEV). Un plugin sin firmar puede haber sido modificado por cualquiera.",
+  "Settings_PluginsUnsignedOn": "Plugins sin firmar permitidos",
+  "Settings_PluginsUnsignedOff": "Plugins sin firmar bloqueados",
+  "Settings_PluginsSaveError": "No se pudo cambiar el ajuste de plugins: {0}"
 }

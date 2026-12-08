@@ -1,4 +1,5 @@
 using QuimeraReader.API.Security;
+using QuimeraReader.API.Plugins;
 using Microsoft.AspNetCore.Authorization;
 using System.IO;
 using System.Linq;
@@ -17,11 +18,13 @@ public class SettingsController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
     private readonly ILogger<SettingsController> _logger;
+    private readonly PluginOptions _plugins;
 
-    public SettingsController(AppDbContext dbContext, ILogger<SettingsController> logger)
+    public SettingsController(AppDbContext dbContext, ILogger<SettingsController> logger, PluginOptions plugins)
     {
         _dbContext = dbContext;
         _logger = logger;
+        _plugins = plugins;
     }
 
     // Los secretos nunca salen del servidor: se devuelve una máscara y, si el cliente la reenvía al guardar, se conserva el valor actual
@@ -45,6 +48,10 @@ public class SettingsController : ControllerBase
     public async Task<IActionResult> SaveSetting([FromBody] SystemSetting setting)
     {
         if (SecretKeys.Contains(setting.Key) && setting.Value == SecretMask) return Ok();
+
+        // Solo se cambia desde su propio endpoint, que comprueba QUIMERA_PLUGINS_DEV
+        if (setting.Key == PluginOptions.AllowUnsignedSettingKey)
+            return BadRequest(new { Error = "Usa PUT api/settings/plugins/allow-unsigned." });
 
         if ((setting.Key == "LibraryRootPath" || setting.Key == "IncomingScanFolder")
             && QuimeraReader.Application.Common.LibraryPathUtils.IsEphemeralContainerPath(setting.Value))
@@ -82,8 +89,43 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
         return Ok();
     }
+    /// <summary>Estado de los interruptores de plugins (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
     [Authorize(Policy = Policies.Admin)]
-        [HttpPost("whisper/download")]
+    [HttpGet("plugins")]
+    public async Task<ActionResult<PluginStatusDto>> GetPluginStatus()
+    {
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync()));
+    }
+
+    /// <summary>Interruptor «Permitir plugins sin firmar»: solo existe con QUIMERA_PLUGINS y QUIMERA_PLUGINS_DEV activos.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPut("plugins/allow-unsigned")]
+    public async Task<ActionResult<PluginStatusDto>> SetAllowUnsigned([FromBody] bool allow)
+    {
+        if (!_plugins.DevMode)
+            return Conflict(new { Error = "Hace falta QUIMERA_PLUGINS=true y QUIMERA_PLUGINS_DEV=true para permitir plugins sin firmar." });
+
+        var existing = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == PluginOptions.AllowUnsignedSettingKey);
+        if (existing != null) existing.Value = allow.ToString();
+        else _dbContext.SystemSettings.Add(new SystemSetting { Key = PluginOptions.AllowUnsignedSettingKey, Value = allow.ToString() });
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogWarning("Plugins sin firmar {State} por {User}", allow ? "permitidos" : "bloqueados", User.Identity?.Name);
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow));
+    }
+
+    // Fuera del modo desarrollo el valor guardado no cuenta: desactivar la variable cierra la puerta aunque el ajuste siga en true
+    private async Task<bool> AllowUnsignedAsync()
+    {
+        if (!_plugins.DevMode) return false;
+        var value = await _dbContext.SystemSettings.Where(s => s.Key == PluginOptions.AllowUnsignedSettingKey).Select(s => s.Value).FirstOrDefaultAsync();
+        return bool.TryParse(value, out var allow) && allow;
+    }
+
+    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned);
+
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("whisper/download")]
     public async Task<IActionResult> DownloadWhisperModel([FromServices] QuimeraReader.Infrastructure.Services.AudioAlignmentQueue queue)
     {
         string modelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";

@@ -125,6 +125,9 @@ services:
       - PGID=1000
       - TZ=Europe/Madrid
       - QUIMERA_DB_PATH=/config/quimerareader.db
+      # Server plugins (see "Plugins" below). Leave both off unless you need them.
+      - QUIMERA_PLUGINS=false
+      - QUIMERA_PLUGINS_DEV=false
       # Must match Watchtower's API token (used by the "Update" button in Settings)
       - WATCHTOWER_TOKEN=your_secure_token
     volumes:
@@ -153,6 +156,8 @@ services:
 | `QUIMERA_ADMIN_USER` / `QUIMERA_ADMIN_PASSWORD` | Optional. Create the first admin at startup when the server has no users yet (password at least 8 characters). Remove them afterwards. |
 | `QUIMERA_TRUSTED_PROXIES` | Comma-separated IPs/CIDRs whose `X-Forwarded-For`/`X-Forwarded-Proto` are trusted. Default: `127.0.0.0/8,::1/128,172.16.0.0/12,10.0.0.0/8`. |
 | `QUIMERA_LOGIN_RATE_LIMIT` | Sign-in attempts per IP per minute (default 5). Accounts are also locked for 15 minutes after 5 wrong passwords. |
+| `QUIMERA_PLUGINS` | `false` by default. `true` enables server plugins and the *Settings → System → Plugins* section. See [Plugins](#plugins). |
+| `QUIMERA_PLUGINS_DEV` | `false` by default. Only counts when `QUIMERA_PLUGINS=true`. Shows the *Allow unsigned plugins* switch, meant for people developing their own plugins. |
 | `QUIMERA_KEYS_DIR` | Where the Data Protection keys are stored (default `<config>/keys`, next to the database). Keep it in the `/config` volume. |
 
 #### First start (creating the admin)
@@ -166,6 +171,21 @@ services:
 
 - Forgotten admin password: `docker exec quimerareader dotnet QuimeraReader.API.dll admin reset-password <user>` prints a temporary password, unlocks the account and closes its sessions.
 - Lost device: *My account > Sign out on every device*, or an admin uses *Sign out sessions* on that user.
+
+#### Plugins
+
+QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). This release ships the switches; loading and installing plugins arrive in the next ones.
+
+- **`QUIMERA_PLUGINS=true`** turns plugins on. While it is `false` (the default) no plugin is loaded and the install section does not exist, so a stolen admin session cannot put code on your server.
+- **`QUIMERA_PLUGINS_DEV=true`** (requires the previous one) shows the *Allow unsigned plugins* switch in *Settings → System → Plugins*. Use it only while you develop and test your own plugins. Turning the variable off closes the door again, even if the switch was left on.
+
+Plugins come in three trust levels:
+
+1. **Verified:** signed with the QuimeraReader project key after a review.
+2. **Signed by its author:** proves that nobody tampered with it and that every version comes from the same author, but not that it is safe. The server remembers the author's key for each plugin id and rejects an update signed with a different key.
+3. **Unsigned:** only installable with both variables set to `true` and the switch on.
+
+> **Warning:** a plugin runs with the same permissions as the server: it can read your library, your database and your users. Trust levels tell you who made a plugin; they do not sandbox it. Install only plugins you trust.
 
 #### Public tunnel
 

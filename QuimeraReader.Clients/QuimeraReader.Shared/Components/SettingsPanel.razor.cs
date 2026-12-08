@@ -124,6 +124,7 @@ public partial class SettingsPanel : ComponentBase
             if (ShowServerAdminTabs)
             {
                 _isWhisperDownloaded = await SettingsService.CheckWhisperModelStatusAsync();
+                _pluginStatus = await SettingsService.GetPluginStatusAsync();
             }
         }
         catch (Exception ex)
@@ -425,6 +426,27 @@ public partial class SettingsPanel : ComponentBase
         finally
         {
             _isRestoring = false;
+        }
+    }
+
+    private PluginStatus? _pluginStatus;
+    private bool _pluginBusy;
+
+    private async Task ToggleAllowUnsignedAsync(bool allow)
+    {
+        _pluginBusy = true;
+        try
+        {
+            _pluginStatus = await SettingsService.SetAllowUnsignedPluginsAsync(allow) ?? _pluginStatus;
+            ShowMessage(TranslationService[allow ? "Settings_PluginsUnsignedOn" : "Settings_PluginsUnsignedOff"], true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+        }
+        finally
+        {
+            _pluginBusy = false;
         }
     }
 

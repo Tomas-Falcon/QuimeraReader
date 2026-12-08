@@ -212,6 +212,9 @@
       - PGID=1000
       - TZ=Europe/Madrid
       - QUIMERA_DB_PATH=/config/quimerareader.db
+      # Plugins de servidor: déjalos en false si no los necesitas
+      - QUIMERA_PLUGINS=false
+      - QUIMERA_PLUGINS_DEV=false
       # Debe coincidir con el token de Watchtower (botón Actualizar de Ajustes)
       - WATCHTOWER_TOKEN=cambiame
     volumes:
@@ -240,6 +243,14 @@
             <li>En Ajustes, apunta la carpeta de entrada a <code>/media</code> y la de biblioteca a <code>/library</code>. Los libros nuevos se importan solos.</li>
             <li>Crea cuentas para el resto de la casa en Usuarios.</li>
         </ol>
+
+        <h3>Plugins</h3>
+        <p>QuimeraReader se está abriendo a plugins de servidor: extensiones que corren dentro del servidor y pueden añadir servicios, reaccionar a eventos, exponer endpoints o aportar fuentes de metadatos y portadas. Vienen desactivados:</p>
+        <ul>
+            <li><code>QUIMERA_PLUGINS=true</code> los habilita. Con <code>false</code> (por defecto) no se carga ninguno.</li>
+            <li><code>QUIMERA_PLUGINS_DEV=true</code> (requiere el anterior) muestra en Ajustes el interruptor «Permitir plugins sin firmar». Úsalo solo mientras desarrollas tus propios plugins.</li>
+        </ul>
+        <p>Hay tres niveles de confianza: <strong>verificado</strong> (firmado por el proyecto tras revisarlo), <strong>firmado por su autor</strong> (nadie lo modificó, pero no garantiza que sea seguro) y <strong>sin firmar</strong> (solo con las dos variables y el interruptor). Un plugin corre con los mismos permisos que el servidor: instala solo los que sean de confianza.</p>
         <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener">Guía completa de instalación y opciones en GitHub (en inglés)</a></p>
 
         <h2 id="preguntas" class="section-title">Preguntas frecuentes</h2>

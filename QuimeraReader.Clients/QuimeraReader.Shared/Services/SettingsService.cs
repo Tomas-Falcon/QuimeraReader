@@ -12,7 +12,12 @@ public interface ISettingsService
     Task<bool> CheckWhisperModelStatusAsync();
     Task RestartServerAsync();
     Task UpdateContainerAsync();
+    Task<PluginStatus?> GetPluginStatusAsync();
+    Task<PluginStatus?> SetAllowUnsignedPluginsAsync(bool allow);
 }
+
+/// <summary>Interruptores de plugins del servidor (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
+public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned);
 
 public class SettingsService : ISettingsService
 {
@@ -128,5 +133,25 @@ public class SettingsService : ISettingsService
             _logger.LogError(ex, "[SettingsService] Error al intentar actualizar el contenedor.");
             throw;
         }
+    }
+
+    public async Task<PluginStatus?> GetPluginStatusAsync()
+    {
+        try
+        {
+            return await _httpClient.GetFromJsonAsync<PluginStatus>("api/settings/plugins");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[SettingsService] No se pudo leer el estado de los plugins.");
+            return null;
+        }
+    }
+
+    public async Task<PluginStatus?> SetAllowUnsignedPluginsAsync(bool allow)
+    {
+        var response = await _httpClient.PutAsJsonAsync("api/settings/plugins/allow-unsigned", allow);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<PluginStatus>();
     }
 }

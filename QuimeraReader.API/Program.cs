@@ -63,6 +63,9 @@ builder.Services.AddScoped<IMetadataProvider, GoodreadsScraperProvider>();
 builder.Services.AddScoped<IMetadataProvider, StoryGraphScraperProvider>();
 
 // Registrar servicios de infraestructura
+// Interruptores de plugins (adr/0002): ambos false por defecto
+var pluginOptions = QuimeraReader.API.Plugins.PluginOptions.FromConfiguration(builder.Configuration);
+builder.Services.AddSingleton(pluginOptions);
 builder.Services.AddSingleton<LibraryScanState>();
 builder.Services.AddSingleton<AudioAlignmentQueue>();
 builder.Services.AddScoped<EpubScannerService>();
@@ -184,6 +187,11 @@ if (cliMode)
 
 // Roles, primer administrador (código de un solo uso en el log o QUIMERA_ADMIN_USER) y reparto de los datos anteriores
 await app.Services.GetRequiredService<UserBootstrapper>().InitializeAsync(app.Services, app.Configuration);
+
+if (pluginOptions.Enabled)
+    app.Logger.LogWarning("Plugins habilitados (QUIMERA_PLUGINS). Modo desarrollo: {Dev}. Un plugin corre con los permisos del servidor.", pluginOptions.DevMode);
+if (QuimeraReader.API.Plugins.PluginOptions.DevIgnored(app.Configuration))
+    app.Logger.LogWarning("QUIMERA_PLUGINS_DEV se ignora porque QUIMERA_PLUGINS no está activo.");
 
 // Índices de búsqueda (FTS5): se crean/reconstruyen en segundo plano para no retrasar el arranque
 // (la primera vez indexa toda la biblioteca; después solo si están descuadrados con Books/Authors)
