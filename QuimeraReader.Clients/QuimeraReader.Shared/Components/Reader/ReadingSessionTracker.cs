@@ -44,7 +44,6 @@ public sealed class ReadingSessionTracker
     /// <summary>Se muestra una página (al abrir, al pasar o tras un salto). Su texto llega después con <see cref="SetPageWords"/>.</summary>
     public void PageShown(DateTime nowUtc, double? percentage)
     {
-        StartPercentage ??= percentage;
         _pageShownAt = nowUtc;
         _pagePercentage = percentage;
         _pageWords = 0;
@@ -63,6 +62,9 @@ public sealed class ReadingSessionTracker
     /// <summary>El usuario pasó de página: si leyó la anterior a un ritmo creíble, cuenta.</summary>
     public void UserTurnedPage(DateTime nowUtc, double? newPercentage)
     {
+        // El progreso del rato se cuenta desde la página en la que estaba al pasar por primera vez, no desde donde
+        // epub.js colocó el libro al abrirlo (a veces el principio del capítulo, antes de ir a la posición guardada)
+        StartPercentage ??= _pagePercentage;
         var forward = newPercentage.HasValue && _pagePercentage.HasValue ? newPercentage > _pagePercentage : true;
         if (forward && _pageShownAt is { } shownAt && _pageWords >= MinPageWords)
         {
