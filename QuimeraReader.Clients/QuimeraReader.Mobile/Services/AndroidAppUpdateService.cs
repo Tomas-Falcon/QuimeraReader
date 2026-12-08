@@ -17,7 +17,10 @@ public sealed class AndroidAppUpdateService : AppUpdateServiceBase
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == "QuimeraUpdateChannel")?.Value;
 
-    public override string CurrentVersion => AppInfo.Current.VersionString;
+    // La versión de MinVer (p. ej. 1.0.21-preview.0.3): versionName del APK se queda en 1.0.0 porque se fija antes
+    public override string CurrentVersion { get; } =
+        typeof(AndroidAppUpdateService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            .Split('+')[0] is { Length: > 0 } v ? v : AppInfo.Current.VersionString;
 
     // En Android BuildString es el versionCode
     public override int CurrentVersionCode => int.TryParse(AppInfo.Current.BuildString, out var code) ? code : 0;
