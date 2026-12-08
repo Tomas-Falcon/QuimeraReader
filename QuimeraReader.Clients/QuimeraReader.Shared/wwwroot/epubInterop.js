@@ -328,15 +328,47 @@ function applyLayout(force, cfi) {
 // Muestra un CFI y se asegura de que quede a la vista. epub.js a veces se queda una página antes cuando el CFI cae justo
 // al principio de una página (o de la segunda columna): el texto guardado quedaba en la página siguiente y, al volver,
 // parecía que se había perdido una página. Si el CFI está después del final de lo visible, se avanza una.
+// Al saltar a otro capítulo es peor: las fuentes y el interlineado del lector se aplican después de calcular la página
+// y el texto se recoloca, así que epub.js se quedaba al principio del capítulo. Se espera a que la maquetación se asiente
+// y se corrige hasta que el CFI quede a la vista.
 async function displayExactCfi(r, cfi) {
     await r.display(cfi);
+    for (var attempt = 0; attempt < 5; attempt++) {
+        await waitForLayout(r);
+        var where = cfiPlacement(r, cfi);
+        if (where === 0 || where === null) return;
+        if (attempt < 2) await r.display(cfi);
+        else if (where > 0) await r.next();
+        else await r.prev();
+    }
+}
+
+// -1: el CFI está antes de lo visible, 0: se ve, 1: está después; null si no se puede saber
+function cfiPlacement(r, cfi) {
     try {
         var loc = r.currentLocation();
-        var end = loc && loc.end && loc.end.cfi;
-        if (end && typeof ePub !== "undefined" && ePub.CFI && new ePub.CFI().compare(cfi, end) > 0) {
-            await r.next();
+        if (!loc || !loc.start || !loc.end || typeof ePub === "undefined" || !ePub.CFI) return null;
+        var cmp = new ePub.CFI();
+        if (cmp.compare(cfi, loc.start.cfi) < 0) return -1;
+        if (cmp.compare(cfi, loc.end.cfi) > 0) return 1;
+        return 0;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Espera a las fuentes del capítulo visible y a que el navegador pinte la nueva maquetación
+async function waitForLayout(r) {
+    try {
+        var fonts = (r.getContents() || []).map(function (c) {
+            return c && c.document && c.document.fonts ? c.document.fonts.ready : null;
+        }).filter(Boolean);
+        if (fonts.length) {
+            await Promise.race([Promise.all(fonts), new Promise(function (ok) { setTimeout(ok, 1500); })]);
         }
     } catch (e) {}
+    await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
+    await new Promise(function (ok) { setTimeout(ok, 150); });
 }
 
 // Ejecuta un cambio que recoloca el texto (interlineado, alineación...) y vuelve al mismo punto del libro

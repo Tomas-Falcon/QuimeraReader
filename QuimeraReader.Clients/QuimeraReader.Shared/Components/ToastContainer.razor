@@ -12,7 +12,7 @@
                 </div>
                 @if (toast.Action != null)
                 {
-                    <button type="button" class="btn btn-sm btn-light fw-bold ms-auto me-1" @onclick="() => RunActionAsync(toast)">@toast.ActionText</button>
+                    <button type="button" class="btn btn-sm btn-light fw-bold ms-auto me-1 text-nowrap flex-shrink-0" @onclick="() => RunActionAsync(toast)">@toast.ActionText</button>
                 }
                 <button type="button" class="btn-close btn-close-white me-2 m-auto" @onclick="() => RemoveToast(toast)" aria-label="Close"></button>
             </div>
