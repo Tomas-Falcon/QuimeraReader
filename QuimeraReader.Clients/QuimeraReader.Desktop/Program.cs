@@ -49,6 +49,7 @@ public class Program
         // Core Shared Services
         appBuilder.Services.AddScoped<IBookService, BookService>();
         appBuilder.Services.AddScoped<ISettingsService, SettingsService>();
+        appBuilder.Services.AddScoped<QuimeraReader.Shared.Services.IReadingService, QuimeraReader.Shared.Services.ReadingService>();
         appBuilder.Services.AddScoped<IScanService, ScanService>();
         appBuilder.Services.AddScoped<ITranslationService, TranslationService>();
         appBuilder.Services.AddScoped<ToastService>();

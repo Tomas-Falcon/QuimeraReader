@@ -10,6 +10,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
 {
     public DbSet<UserSession> UserSessions { get; set; } = null!;
     public DbSet<UserBookState> UserBookStates { get; set; } = null!;
+    public DbSet<ReadingSession> ReadingSessions { get; set; } = null!;
 
     public DbSet<Book> Books { get; set; } = null!;
     public DbSet<Author> Authors { get; set; } = null!;
@@ -212,6 +213,14 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
             e.HasIndex(s => s.BookId);
             e.HasIndex(s => new { s.UserId, s.ReadingStatus, s.LastReadAt });
             e.HasIndex(s => new { s.UserId, s.IsAvailableOffline });
+        });
+
+        modelBuilder.Entity<ReadingSession>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Book>().WithMany().HasForeignKey(s => s.BookId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(s => new { s.UserId, s.EndedAt });
         });
 
         modelBuilder.Entity<BookAnnotation>(e =>

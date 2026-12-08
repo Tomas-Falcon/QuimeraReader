@@ -1,4 +1,4 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @inject QuimeraReader.Shared.Interfaces.INetworkStateService NetworkStateService
 @implements IDisposable
 
@@ -60,12 +60,12 @@ else
         @if (!IsReadingMode)
         {
             <RadzenHeader class="pt-safe qr-header">
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center qr-header-start">
                     <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" aria-label="@TranslationService["Layout_ToggleMenu"]" />
                     <a href="/" class="qr-brand ms-1">QuimeraReader</a>
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 qr-header-end">
                     @if (Auth.IsAdmin && _scanStatus != null && _scanStatus.IsScanning)
                     {
                         <div class="qr-scan-progress d-none d-md-inline-flex" role="status" title="@TranslationService["Layout_ScanningLibrary"]">
@@ -87,7 +87,7 @@ else
                         {
                             <span class="qr-status-dot" aria-hidden="true"></span>
                         }
-                        <span>@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        <span class="qr-status-label">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
                     </span>
 
                     <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
@@ -151,20 +151,12 @@ else
                     <span>@TranslationService["Nav_OfflineLibrary"]</span>
                 </a>
             }
-            @if (Auth.IsAdmin)
-            {
-                <a href="settings" class="mobile-nav-item @(IsRouteActive("settings") ? "active" : "")">
-                    <i class="bi bi-gear-fill"></i>
-                    <span>@TranslationService["Nav_Settings"]</span>
-                </a>
-            }
-            else
-            {
-                <a href="account" class="mobile-nav-item @(IsRouteActive("account") ? "active" : "")">
-                    <i class="bi bi-person-circle"></i>
-                    <span>@TranslationService["Nav_Account"]</span>
-                </a>
-            }
+            @* Siempre "Mi cuenta": antes cambiaba a "Ajustes" en cuanto el servidor confirmaba que eras admin y el botón
+               desaparecía al arrancar. Los ajustes siguen en el menú lateral y en la propia página de la cuenta. *@
+            <a href="account" class="mobile-nav-item @(IsRouteActive("account") || IsRouteActive("settings") ? "active" : "")">
+                <i class="bi bi-person-circle"></i>
+                <span>@TranslationService["Nav_Account"]</span>
+            </a>
         </nav>
     }
 
@@ -506,6 +498,42 @@ else
 
             // Un único re-render del layout solo si algo visual cambió (ya no hay spinner que bloquee @Body)
             if (changed) StateHasChanged();
+
+            _ = NotifyAppUpdateAsync();
+        }
+    }
+
+    /// <summary>
+    /// Android: al abrir la app (como mucho cada 6 h) mira si hay una versión nueva y avisa una vez por versión,
+    /// con un botón que la descarga e instala. El detalle y la opción de desactivarlo están en "Mi cuenta".
+    /// </summary>
+    private async Task NotifyAppUpdateAsync()
+    {
+        try
+        {
+            var updates = (QuimeraReader.Shared.Services.IAppUpdateService?)ServiceProvider.GetService(typeof(QuimeraReader.Shared.Services.IAppUpdateService));
+            if (updates is null) return;
+            await Task.Delay(TimeSpan.FromSeconds(5), _cts.Token); // que primero cargue la biblioteca
+            var available = await updates.CheckIfDueAsync();
+            if (available is null || updates.WasNotified(available)) return;
+            updates.MarkNotified(available);
+            await InvokeAsync(() => ToastService.ShowWithAction(
+                string.Format(TranslationService["Update_AvailableToast"], available.Version),
+                TranslationService["Update_Install"],
+                async () =>
+                {
+                    ToastService.ShowInfo(TranslationService["Update_Downloading"]);
+                    var result = await updates.DownloadAndInstallAsync();
+                    if (result == QuimeraReader.Shared.Services.AppInstallResult.NeedsPermission)
+                        ToastService.ShowInfo(TranslationService["Update_NeedsPermission"]);
+                    else if (result == QuimeraReader.Shared.Services.AppInstallResult.Failed)
+                        ToastService.ShowError(TranslationService["Update_Failed"]);
+                }));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AppUpdate] {ex.Message}");
         }
     }
 

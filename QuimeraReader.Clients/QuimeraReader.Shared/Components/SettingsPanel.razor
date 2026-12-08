@@ -64,20 +64,12 @@
 
                         @if (IsMobileClient)
                         {
-                            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom gap-3 pt-1">
+                            <div class="d-flex justify-content-between align-items-center gap-3 pt-1">
                                 <div>
                                     <h6 class="fw-bold mb-1"><i class="bi bi-bug me-2 text-warning"></i> @TranslationService["Settings_Diagnostics"]</h6>
                                     <p class="text-muted small mb-0">@TranslationService["Settings_DiagnosticsDesc"]</p>
                                 </div>
                                 <RadzenButton Text="@TranslationService["Settings_SendLogs"]" Icon="send" Click="SendDiagnosticLogAsync" IsBusy="@_isSendingLogs" ButtonStyle="Radzen.ButtonStyle.Info" Size="Radzen.ButtonSize.Small" />
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center gap-3 pt-1">
-                                <div>
-                                    <h6 class="fw-bold mb-1"><i class="bi bi-shield-lock me-2 text-info"></i> @TranslationService["Settings_AdvancedServerAdmin"]</h6>
-                                    <p class="text-muted small mb-0">@TranslationService["Settings_AdvancedServerAdminDesc"]</p>
-                                </div>
-                                <RadzenSwitch @bind-Value="_showAdvancedServerSettings" />
                             </div>
                         }
                     </RadzenCard>
@@ -294,6 +286,32 @@
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_UpdateAndRestart"]" Icon="system_update_alt" Click="UpdateContainerAsync" ButtonStyle="Radzen.ButtonStyle.Danger" />
                         </div>
+                    </RadzenCard>
+
+                    <RadzenCard class="mb-4 qr-panel">
+                        <h2 class="qr-section-title"><RadzenIcon Icon="extension" /> @TranslationService["Settings_Plugins"]</h2>
+                        @if (_pluginStatus == null)
+                        {
+                            <p class="text-muted small mb-0">@TranslationService["Settings_PluginsUnknown"]</p>
+                        }
+                        else if (!_pluginStatus.Enabled)
+                        {
+                            <p class="text-muted small mb-0">@((MarkupString)TranslationService["Settings_PluginsDisabledDesc"])</p>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mb-3">@TranslationService["Settings_PluginsEnabledDesc"]</p>
+                            @if (_pluginStatus.DevMode)
+                            {
+                                <div class="d-flex justify-content-between align-items-center gap-3 border-top pt-3">
+                                    <div>
+                                        <h6 class="mb-1 fw-bold text-warning">@TranslationService["Settings_PluginsAllowUnsigned"]</h6>
+                                        <p class="mb-0 text-muted small">@TranslationService["Settings_PluginsAllowUnsignedDesc"]</p>
+                                    </div>
+                                    <RadzenSwitch Value="@_pluginStatus.AllowUnsigned" ValueChanged="@((bool v) => ToggleAllowUnsignedAsync(v))" Disabled="@_pluginBusy" aria-label="@TranslationService["Settings_PluginsAllowUnsigned"]" />
+                                </div>
+                            }
+                        }
                     </RadzenCard>
 
                     <RadzenCard class="mb-4 qr-panel qr-panel-danger">

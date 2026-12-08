@@ -1,0 +1,65 @@
+using System.Text.Json.Serialization;
+
+namespace QuimeraReader.Shared.Services;
+
+/// <summary>
+/// android-update.json que el CI publica junto al APK en cada release (ver build-clients.yml).
+/// </summary>
+public sealed record AppUpdateManifest(
+    [property: JsonPropertyName("versionCode")] int VersionCode,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("channel")] string Channel,
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("apk")] string Apk,
+    [property: JsonPropertyName("commit")] string? Commit = null,
+    [property: JsonPropertyName("publishedAt")] DateTime? PublishedAt = null);
+
+/// <summary>
+/// Reglas puras de la actualización desde la app: de dónde se lee el manifiesto, si es más nuevo que lo instalado
+/// y desde dónde se descarga el APK. Sin dependencias de plataforma para poder probarlas.
+/// </summary>
+public static class AppUpdatePolicy
+{
+    public const string Repository = "Tomas-Falcon/QuimeraReader";
+    public const string ManifestFileName = "android-update.json";
+    public const string DevChannel = "dev";
+    public const string StableChannel = "stable";
+
+    /// <summary>Entre comprobaciones automáticas (al abrir la app). La manual desde "Mi cuenta" no espera.</summary>
+    public static readonly TimeSpan AutoCheckInterval = TimeSpan.FromHours(6);
+
+    /// <summary>
+    /// dev sigue la pre-release rodante dev-latest; stable, la última release estable. Un canal desconocido
+    /// (o vacío: build local) no busca actualizaciones.
+    /// </summary>
+    public static string? ManifestUrl(string? channel) => channel switch
+    {
+        DevChannel => $"https://github.com/{Repository}/releases/download/dev-latest/{ManifestFileName}",
+        StableChannel => $"https://github.com/{Repository}/releases/latest/download/{ManifestFileName}",
+        _ => null
+    };
+
+    /// <summary>
+    /// Hay actualización si el manifiesto es del mismo canal y su versionCode supera al instalado.
+    /// Con versionCode 1 (build local o anterior a numerarlas) cualquier build del CI es más nueva.
+    /// </summary>
+    public static bool IsNewer(AppUpdateManifest? manifest, string? channel, int installedVersionCode) =>
+        manifest is not null
+        && string.Equals(manifest.Channel, channel, StringComparison.OrdinalIgnoreCase)
+        && manifest.VersionCode > installedVersionCode
+        && IsSafeAssetName(manifest.Apk)
+        && IsSafeAssetName(manifest.Tag);
+
+    public static string ApkUrl(AppUpdateManifest manifest) =>
+        $"https://github.com/{Repository}/releases/download/{Uri.EscapeDataString(manifest.Tag)}/{Uri.EscapeDataString(manifest.Apk)}";
+
+    public static bool ShouldAutoCheck(DateTime? lastCheckUtc, DateTime nowUtc) =>
+        lastCheckUtc is null || nowUtc - lastCheckUtc.Value >= AutoCheckInterval || lastCheckUtc.Value > nowUtc;
+
+    /// <summary>Nombre de archivo sin rutas ni caracteres raros (el manifiesto llega de la red).</summary>
+    public static bool IsSafeAssetName(string? name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name.Length <= 200
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
+        && !name.Contains("..");
+}

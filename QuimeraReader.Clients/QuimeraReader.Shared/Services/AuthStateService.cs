@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -78,9 +78,35 @@ public sealed class AuthStateService
 
     private void Set(AuthStatus status, CurrentUser? user)
     {
+        // Sin servidor se enseñan los datos guardados del último usuario ("Mi cuenta" sin conexión)
+        if (status == AuthStatus.Offline && user == null) user = LoadCachedUser();
         Status = status;
         User = user;
+        if (status is AuthStatus.LoggedIn or AuthStatus.MustChangePassword && user != null) SaveCachedUser(user);
+        else if (status is AuthStatus.LoggedOut or AuthStatus.SetupRequired) SaveCachedUser(null);
         Changed?.Invoke();
+    }
+
+    /// <summary>true si <see cref="User"/> son los datos guardados en el dispositivo y no los del servidor.</summary>
+    public bool UserIsCached => Status == AuthStatus.Offline && User != null;
+
+    /// <summary>Último usuario guardado en el dispositivo (para enseñarlo mientras se comprueba la sesión).</summary>
+    public CurrentUser? CachedUser => LoadCachedUser();
+
+    private CurrentUser? LoadCachedUser()
+    {
+        try
+        {
+            var json = _config.CachedUserJson;
+            return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<CurrentUser>(json);
+        }
+        catch { return null; }
+    }
+
+    private void SaveCachedUser(CurrentUser? user)
+    {
+        try { _config.SaveCachedUser(user == null ? null : JsonSerializer.Serialize(user)); }
+        catch { /* sin almacenamiento: no pasa nada, solo no habrá datos sin conexión */ }
     }
 
     private void OnSessionExpired()
@@ -97,7 +123,11 @@ public sealed class AuthStateService
     {
         try
         {
-            var status = await _http.GetFromJsonAsync<StatusResponse>("api/auth/status", cancellationToken);
+            // Sin servidor (VPN apagada) cada dirección del nombre espera su propio timeout de conexión y se iba a
+            // ~40 s: la comprobación de sesión se corta antes y la app pasa a los datos guardados
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            var status = await _http.GetFromJsonAsync<StatusResponse>("api/auth/status", timeout.Token);
             if (status == null) { Set(AuthStatus.Offline, User); return; }
             PublicAccess = status.PublicAccess;
 

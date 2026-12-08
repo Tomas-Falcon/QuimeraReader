@@ -79,12 +79,16 @@
 
     @if (string.IsNullOrWhiteSpace(_searchQuery) && !IsCatalogPage)
     {
-        @if (_readingBooks != null && _readingBooks.Any())
+        @if (ContinueBook is { } continueBook)
+        {
+            <ContinueReadingCard Book="continueBook" />
+        }
+        @if (_readingBooks != null && _readingBooks.Any(b => b.Id != ContinueBook?.Id))
         {
             <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Reading"]</h4>
             <div class="netflix-row mb-4">
                 @{ var eagerReading = 0; }
-                @foreach (var book in _readingBooks)
+                @foreach (var book in _readingBooks.Where(b => b.Id != ContinueBook?.Id))
                 {
                     @* Las primeras portadas de la primera fila se ven al cargar: sin lazy y con prioridad alta *@
                     <div class="netflix-item" @key="book.Id"><BookCard Book="book" Eager="@(eagerReading++ < 6)" /></div>
@@ -347,6 +351,12 @@
     private List<Book> _readingBooks = new();
     private int _readingPage = 1;
     private bool _hasMoreReading = false;
+
+    // El último libro abierto va arriba en grande ("Seguir leyendo"); el resto de "Leyendo" queda en la fila
+    private Book? ContinueBook => _readingBooks?
+        .Where(b => b.LastReadAt != null)
+        .OrderByDescending(b => b.LastReadAt)
+        .FirstOrDefault();
     private bool _isLoadingReading = false;
     private ElementReference _loadMoreReadingElement;
     private bool _readingScrollInitialized = false;

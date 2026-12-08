@@ -70,6 +70,15 @@ jobs:
           $bytes = [Convert]::FromBase64String("${{ secrets.ANDROID_KEYSTORE_BASE64 }}")
           [IO.File]::WriteAllBytes("${{ github.workspace }}/release.keystore", $bytes)
 
+      # versionCode = número de ejecución de este workflow: sube en cada build (dev, tag o manual), así Android
+      # instala encima y la app puede saber si hay una más nueva. El canal decide qué release consulta la app:
+      # dev -> dev-latest; stable -> la última release estable
+      - name: Determine Android version and update channel
+        shell: pwsh
+        run: |
+          $channel = if ("${{ github.ref }}" -eq "refs/heads/dev") { "dev" } else { "stable" }
+          "ANDROID_UPDATE_CHANNEL=$channel" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Publish & Sign Android APK
         run: |
           dotnet publish QuimeraReader.Clients/QuimeraReader.Mobile/QuimeraReader.Mobile.csproj `
@@ -81,6 +90,8 @@ jobs:
             -p:AndroidSigningKeyAlias="${{ secrets.ANDROID_KEY_ALIAS }}" `
             -p:AndroidSigningKeyPass="${{ secrets.ANDROID_KEY_PASSWORD }}" `
             -p:AndroidSigningStorePass="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" `
+            -p:ApplicationVersion=${{ github.run_number }} `
+            -p:QuimeraUpdateChannel=$env:ANDROID_UPDATE_CHANNEL `
             -p:PublishTrimmed=false `
             -p:RunAOTCompilation=false `
             -nodeReuse:false
@@ -242,6 +253,19 @@ jobs:
           done
           ls -la
 
+      # android-update.json: lo lee la app Android para avisar de una versión nueva y descargarla
+      # (releases/download/dev-latest/... para dev, releases/latest/download/... para la estable)
+      - name: Write Android update manifest
+        shell: bash
+        run: |
+          cd ./release-assets
+          APK=$(ls QuimeraReader-*-Android.apk 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then echo "Sin APK: no hay manifiesto de actualización"; exit 0; fi
+          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then CHANNEL=dev; else CHANNEL=stable; fi
+          VERSION="${APK#QuimeraReader-}"; VERSION="${VERSION%-Android.apk}"
+          jq -n --argjson code ${{ github.run_number }} --arg version "$VERSION" --arg channel "$CHANNEL"                 --arg tag "${{ steps.tag_name.outputs.TAG }}" --arg apk "$APK" --arg commit "${GITHUB_SHA}"                 --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"                 '{versionCode:$code, version:$version, channel:$channel, tag:$tag, apk:$apk, commit:$commit, publishedAt:$date}'                 > android-update.json
+          cat android-update.json
+
       # dev-latest es una pre-release "rodante": se borra (con su tag) para recrearla apuntando al commit actual
       - name: Remove previous dev-latest pre-release
         if: github.ref == 'refs/heads/dev'
@@ -264,5 +288,6 @@ jobs:
             ./release-assets/*.apk
             ./release-assets/*.zip
             ./release-assets/*.tar.gz
+            ./release-assets/android-update.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

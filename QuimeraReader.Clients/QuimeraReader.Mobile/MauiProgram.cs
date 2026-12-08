@@ -83,6 +83,7 @@ public static class MauiProgram
 
         builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, QuimeraReader.Shared.Services.SettingsService>();
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.IReadingService, QuimeraReader.Shared.Services.ReadingService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.IScanService, QuimeraReader.Shared.Services.ScanService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.ITranslationService, QuimeraReader.Shared.Services.TranslationService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.ToastService>();
@@ -92,6 +93,10 @@ public static class MauiProgram
         builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.ILocalBookRepository, QuimeraReader.Mobile.Data.LocalBookRepository>();
         builder.Services.AddSingleton<QuimeraReader.Shared.Interfaces.IOfflineSyncWorker, QuimeraReader.Mobile.Services.MauiOfflineSyncWorker>();
         builder.Services.AddSingleton<QuimeraReader.Shared.Interfaces.ILocalMediaServer, QuimeraReader.Mobile.Services.MobileLocalMediaServer>();
+#if ANDROID
+        // Actualizar la app desde la propia app (APK de las releases de GitHub)
+        builder.Services.AddSingleton<QuimeraReader.Shared.Services.IAppUpdateService, QuimeraReader.Mobile.Services.AndroidAppUpdateService>();
+#endif
 
 
 		return builder.Build();

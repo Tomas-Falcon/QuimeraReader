@@ -247,6 +247,9 @@
       - PGID=1000
       - TZ=Europe/Madrid
       - QUIMERA_DB_PATH=/config/quimerareader.db
+      # Server plugins: leave both off unless you need them
+      - QUIMERA_PLUGINS=false
+      - QUIMERA_PLUGINS_DEV=false
       # Must match Watchtower's token (Update button in Settings)
       - WATCHTOWER_TOKEN=change_me
     volumes:
@@ -275,6 +278,14 @@
             <li>In Settings, point the incoming folder to <code>/media</code> and the library folder to <code>/library</code>. New books are imported automatically.</li>
             <li>Create accounts for the rest of your household under Users.</li>
         </ol>
+
+        <h3>Plugins</h3>
+        <p>QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events, expose endpoints or provide metadata and cover sources. They ship turned off:</p>
+        <ul>
+            <li><code>QUIMERA_PLUGINS=true</code> enables them. With <code>false</code> (the default) none is loaded.</li>
+            <li><code>QUIMERA_PLUGINS_DEV=true</code> (requires the previous one) shows the <em>Allow unsigned plugins</em> switch in Settings. Use it only while you develop your own plugins.</li>
+        </ul>
+        <p>There are three trust levels: <strong>verified</strong> (signed by the project after a review), <strong>signed by its author</strong> (nobody tampered with it, but that does not make it safe) and <strong>unsigned</strong> (only with both variables and the switch on). A plugin runs with the same permissions as the server, so install only the ones you trust.</p>
         <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener">Full installation guide and options on GitHub</a></p>
 
         <h2 id="faq" class="section-title">Frequently asked questions</h2>

@@ -42,6 +42,10 @@ public class DesktopServerConfigService : IServerConfigService
 
     public void SaveAuthToken(string? token) => StoreToken(token);
 
+    private const string CachedUserKey = "CachedUser";
+    public string? CachedUserJson { get { var json = DesktopPreferences.Get(CachedUserKey, ""); return string.IsNullOrEmpty(json) ? null : json; } }
+    public void SaveCachedUser(string? json) => DesktopPreferences.Set(CachedUserKey, json ?? "");
+
     /// <summary>
     /// Token de sesión guardado en disco: cifrado con DPAPI (ligado al usuario de Windows) o, en Linux/macOS, en un
     /// archivo legible solo por el usuario. Estático para que lo use también el proxy de medios de loopback.

@@ -37,7 +37,8 @@
 
         <!-- Versions -->
         <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <!-- versionCode de Android: el CI pasa el número de ejecución (-p:ApplicationVersion); en local queda 1 -->
+        <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <WindowsPackageType>None</WindowsPackageType>
@@ -51,6 +52,11 @@
       <JavaSdkDirectory Condition="Exists('C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot')">C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot</JavaSdkDirectory>
     <AndroidEnableMultiDex>true</AndroidEnableMultiDex>
   </PropertyGroup>
+
+    <!-- Canal de actualizaciones (dev / stable) que fija el CI; sin canal (builds locales) la app no busca actualizaciones -->
+    <ItemGroup Condition="'$(QuimeraUpdateChannel)' != ''">
+        <AssemblyMetadata Include="QuimeraUpdateChannel" Value="$(QuimeraUpdateChannel)" />
+    </ItemGroup>
 
     <ItemGroup>
         <!-- App Icon -->

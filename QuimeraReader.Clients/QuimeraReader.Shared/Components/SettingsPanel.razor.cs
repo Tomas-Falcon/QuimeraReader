@@ -43,10 +43,11 @@ public partial class SettingsPanel : ComponentBase
     private string _openAiEndpoint = "https://api.openai.com/v1/";
     private bool _isDownloadingWhisper = false;
     private bool _isWhisperDownloaded = false;
-    private bool _showAdvancedServerSettings = false;
 
     private bool IsMobileClient => ServerConfig?.GetType().Name.Contains("Mobile", StringComparison.OrdinalIgnoreCase) == true;
-    private bool ShowServerAdminTabs => !IsMobileClient || _showAdvancedServerSettings;
+    // La página ya es solo para administradores (AdminOnly): el admin gestiona el servidor (plugins incluidos) desde
+    // cualquier dispositivo, sin un interruptor escondido en la app
+    private bool ShowServerAdminTabs => true;
 
     private class OptionItem
     {
@@ -124,6 +125,7 @@ public partial class SettingsPanel : ComponentBase
             if (ShowServerAdminTabs)
             {
                 _isWhisperDownloaded = await SettingsService.CheckWhisperModelStatusAsync();
+                _pluginStatus = await SettingsService.GetPluginStatusAsync();
             }
         }
         catch (Exception ex)
@@ -425,6 +427,27 @@ public partial class SettingsPanel : ComponentBase
         finally
         {
             _isRestoring = false;
+        }
+    }
+
+    private PluginStatus? _pluginStatus;
+    private bool _pluginBusy;
+
+    private async Task ToggleAllowUnsignedAsync(bool allow)
+    {
+        _pluginBusy = true;
+        try
+        {
+            _pluginStatus = await SettingsService.SetAllowUnsignedPluginsAsync(allow) ?? _pluginStatus;
+            ShowMessage(TranslationService[allow ? "Settings_PluginsUnsignedOn" : "Settings_PluginsUnsignedOff"], true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+        }
+        finally
+        {
+            _pluginBusy = false;
         }
     }
 
