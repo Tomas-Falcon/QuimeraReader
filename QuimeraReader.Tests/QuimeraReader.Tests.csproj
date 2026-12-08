@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -35,6 +35,8 @@
     <Compile Include="..\QuimeraReader.Clients\Common\LocalSchemaSync.cs" Link="Data\LocalSchemaSync.cs" />
     <!-- Rangos HTTP de los servidores de medios de los clientes (Shared es una librería Razor: se enlaza solo este archivo) -->
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\LocalMediaFile.cs" Link="Clients\LocalMediaFile.cs" />
+    <!-- Reglas de la actualización desde la app (manifiesto, canal y versionCode) -->
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\AppUpdatePolicy.cs" Link="Clients\AppUpdatePolicy.cs" />
     <Compile Include="..\QuimeraReader.Clients\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
   </ItemGroup>
 </Project>

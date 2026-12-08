@@ -647,5 +647,19 @@
   "Home_LastReadYesterday": "leído ayer",
   "Home_LastReadDaysAgo": "hace {0} días",
   "Home_ReadToday": "Hoy llevas {0} min de lectura",
-  "Home_StreakKeep": "Llevas {0} días seguidos leyendo"
+  "Home_StreakKeep": "Llevas {0} días seguidos leyendo",
+  "Update_Title": "Aplicación",
+  "Update_Installed": "Versión instalada: {0} (compilación {1})",
+  "Update_ChannelDev": "pruebas",
+  "Update_Check": "Buscar actualizaciones",
+  "Update_Checking": "Buscando actualizaciones…",
+  "Update_UpToDate": "Tienes la última versión.",
+  "Update_Available": "Hay una versión nueva: {0}",
+  "Update_AvailableToast": "Hay una versión nueva de QuimeraReader ({0}).",
+  "Update_Install": "Actualizar",
+  "Update_Downloading": "Descargando actualización…",
+  "Update_Installing": "Confirma la instalación en la ventana de Android. La app se reiniciará con la versión nueva.",
+  "Update_NeedsPermission": "Permite que QuimeraReader instale apps en la pantalla que se abrió, vuelve y toca Actualizar otra vez.",
+  "Update_Failed": "No se pudo comprobar o descargar la actualización. Revisa la conexión e inténtalo de nuevo.",
+  "Update_AutoCheck": "Avisarme cuando haya una versión nueva"
 }

@@ -1,9 +1,10 @@
-@page "/account"
+﻿@page "/account"
 @namespace QuimeraReader.Shared.Components.Pages
 @using QuimeraReader.Shared.Services
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject AuthStateService Auth
 @inject ToastService ToastService
+@inject IServiceProvider ServiceProvider
 
 <AppPageTitle Text="@TranslationService["Nav_Account"]" />
 
@@ -52,7 +53,7 @@
             </form>
         </RadzenCard>
 
-        <RadzenCard>
+        <RadzenCard class="mb-4">
             <h2 class="h5 fw-bold mb-2">@TranslationService["Account_Sessions"]</h2>
             <p class="small text-muted">@TranslationService["Account_SessionsDesc"]</p>
             <div class="d-flex flex-wrap gap-2">
@@ -61,7 +62,8 @@
             </div>
         </RadzenCard>
     }
-    else
+
+    @if (Auth.User is null)
     {
         @* Al abrir la app la sesión todavía se está comprobando: no es lo mismo que estar sin servidor *@
         @if (Auth.Status == AuthStatus.Unknown)
@@ -80,6 +82,59 @@
             </EmptyState>
         }
     }
+
+    @if (_updates is { IsEnabled: true } updates)
+    {
+        <RadzenCard>
+            <h2 class="h5 fw-bold mb-2">@TranslationService["Update_Title"]</h2>
+            <p class="small text-muted mb-3">
+                @string.Format(TranslationService["Update_Installed"], updates.CurrentVersion, updates.CurrentVersionCode)
+                @if (updates.Channel == AppUpdatePolicy.DevChannel) { <span class="badge text-bg-secondary ms-1">@TranslationService["Update_ChannelDev"]</span> }
+            </p>
+
+            @switch (updates.State)
+            {
+                case AppUpdateState.Checking:
+                    <p class="small mb-3" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@TranslationService["Update_Checking"]</p>
+                    break;
+                case AppUpdateState.UpToDate:
+                    <p class="small mb-3" role="status"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>@TranslationService["Update_UpToDate"]</p>
+                    break;
+                case AppUpdateState.Failed:
+                    <p class="small text-danger mb-3" role="status">@TranslationService["Update_Failed"]</p>
+                    break;
+                case AppUpdateState.NeedsPermission:
+                    <p class="small mb-3" role="status">@TranslationService["Update_NeedsPermission"]</p>
+                    break;
+                case AppUpdateState.Installing:
+                    <p class="small mb-3" role="status">@TranslationService["Update_Installing"]</p>
+                    break;
+            }
+
+            @if (updates.Available is { } available)
+            {
+                <p class="mb-2 fw-bold">@string.Format(TranslationService["Update_Available"], available.Version)</p>
+                @if (updates.State == AppUpdateState.Downloading)
+                {
+                    <div class="progress mb-3" role="progressbar" aria-label="@TranslationService["Update_Downloading"]" aria-valuenow="@ProgressPercent(updates)" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: @(ProgressPercent(updates))%"></div>
+                    </div>
+                }
+                <button type="button" class="btn btn-primary me-2 mb-2" @onclick="InstallUpdateAsync" disabled="@(updates.State is AppUpdateState.Downloading or AppUpdateState.Checking)">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                    @(updates.State == AppUpdateState.Downloading ? TranslationService["Update_Downloading"] : TranslationService["Update_Install"])
+                </button>
+            }
+            <button type="button" class="btn btn-outline-secondary mb-2" @onclick="CheckUpdatesAsync" disabled="@(updates.State is AppUpdateState.Downloading or AppUpdateState.Checking)">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i> @TranslationService["Update_Check"]
+            </button>
+
+            <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="qr-acc-autoupdate" checked="@updates.AutoCheck" @onchange="e => updates.AutoCheck = e.Value is true" />
+                <label class="form-check-label small" for="qr-acc-autoupdate">@TranslationService["Update_AutoCheck"]</label>
+            </div>
+        </RadzenCard>
+    }
 </div>
 
 @code {
@@ -90,7 +145,30 @@
 
     private string RoleText(string role) => TranslationService[role == "Admin" ? "Users_RoleAdmin" : "Users_RoleReader"];
 
-    protected override void OnInitialized() => Auth.Changed += HandleAuthChanged;
+    // Solo existe en las apps que saben instalarse solas (Android)
+    private IAppUpdateService? _updates;
+
+    protected override void OnInitialized()
+    {
+        Auth.Changed += HandleAuthChanged;
+        _updates = (IAppUpdateService?)ServiceProvider.GetService(typeof(IAppUpdateService));
+        if (_updates is not null) _updates.Changed += HandleAuthChanged;
+    }
+
+    private static int ProgressPercent(IAppUpdateService updates) => (int)Math.Round((updates.DownloadProgress ?? 0) * 100);
+
+    private async Task CheckUpdatesAsync()
+    {
+        if (_updates is null) return;
+        await _updates.CheckAsync();
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_updates is null) return;
+        var result = await _updates.DownloadAndInstallAsync();
+        if (result == AppInstallResult.Failed) ToastService.ShowError(TranslationService["Update_Failed"]);
+    }
 
     private void HandleAuthChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -101,7 +179,11 @@
         finally { _busy = false; }
     }
 
-    protected override void Dispose(bool disposing) => Auth.Changed -= HandleAuthChanged;
+    protected override void Dispose(bool disposing)
+    {
+        Auth.Changed -= HandleAuthChanged;
+        if (_updates is not null) _updates.Changed -= HandleAuthChanged;
+    }
 
     private async Task ChangePasswordAsync()
     {

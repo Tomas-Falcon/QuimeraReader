@@ -1,4 +1,4 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @inject QuimeraReader.Shared.Interfaces.INetworkStateService NetworkStateService
 @implements IDisposable
 
@@ -498,6 +498,42 @@ else
 
             // Un único re-render del layout solo si algo visual cambió (ya no hay spinner que bloquee @Body)
             if (changed) StateHasChanged();
+
+            _ = NotifyAppUpdateAsync();
+        }
+    }
+
+    /// <summary>
+    /// Android: al abrir la app (como mucho cada 6 h) mira si hay una versión nueva y avisa una vez por versión,
+    /// con un botón que la descarga e instala. El detalle y la opción de desactivarlo están en "Mi cuenta".
+    /// </summary>
+    private async Task NotifyAppUpdateAsync()
+    {
+        try
+        {
+            var updates = (QuimeraReader.Shared.Services.IAppUpdateService?)ServiceProvider.GetService(typeof(QuimeraReader.Shared.Services.IAppUpdateService));
+            if (updates is null) return;
+            await Task.Delay(TimeSpan.FromSeconds(5), _cts.Token); // que primero cargue la biblioteca
+            var available = await updates.CheckIfDueAsync();
+            if (available is null || updates.WasNotified(available)) return;
+            updates.MarkNotified(available);
+            await InvokeAsync(() => ToastService.ShowWithAction(
+                string.Format(TranslationService["Update_AvailableToast"], available.Version),
+                TranslationService["Update_Install"],
+                async () =>
+                {
+                    ToastService.ShowInfo(TranslationService["Update_Downloading"]);
+                    var result = await updates.DownloadAndInstallAsync();
+                    if (result == QuimeraReader.Shared.Services.AppInstallResult.NeedsPermission)
+                        ToastService.ShowInfo(TranslationService["Update_NeedsPermission"]);
+                    else if (result == QuimeraReader.Shared.Services.AppInstallResult.Failed)
+                        ToastService.ShowError(TranslationService["Update_Failed"]);
+                }));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AppUpdate] {ex.Message}");
         }
     }
 
