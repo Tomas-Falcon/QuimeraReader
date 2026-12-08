@@ -1,4 +1,4 @@
-@using QuimeraReader.Shared.Models
+﻿@using QuimeraReader.Shared.Models
 @using QuimeraReader.Shared.Services
 @using Microsoft.JSInterop
 @using System.Text.Json
@@ -14,6 +14,7 @@
 @inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @inject QuimeraReader.Shared.Services.ToastService ToastService
 @inject QuimeraReader.Shared.Services.IReadingService ReadingService
+@inject QuimeraReader.Shared.Interfaces.INetworkStateService NetworkStateService
 @using Microsoft.Extensions.Logging
 @inject ILogger<ReaderPlayer> Logger
 @inject IJSRuntime JS
@@ -359,7 +360,25 @@
             {
                 <audio @ref="_audioElement" src="@GetCurrentTrackUrl()" class="d-none" preload="metadata" />
                 <!-- Reproductor: botones del lector (rd-*), sin Bootstrap btn-outline-light (en oscuro se volvía blanco sobre blanco) -->
-                <div class="player-controls rd-player @(_isImmersiveMode ? "d-none" : "")" role="group" aria-label="@TranslationService["Audio_Player"]">
+                <div class="player-controls rd-player @(_isImmersiveMode ? "d-none" : "") @(PlayerCompact ? "is-compact" : "")" role="group" aria-label="@TranslationService["Audio_Player"]">
+                    @if (PlayerCompact)
+                    {
+                        @* Leyendo sin audio: una sola fila pequeña en vez de dos barras y cinco botones (más texto en pantalla) *@
+                        <div class="rd-player-row is-compact">
+                            <button type="button" class="rd-play is-small" @onclick="ToggleAudioPlayPauseAsync" aria-label="@PlayPauseLabel" title="@PlayPauseLabel">
+                                <i class="bi bi-play-fill is-play" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="rd-compact-label" @onclick="ExpandPlayer" aria-label="@TranslationService["Audio_ShowPlayer"]">
+                                <span>@TranslationService["Audio_ListenFromHere"]</span>
+                                <span class="rd-time">@FormatTime(DisplayedTime) / @FormatTime(_audioDuration)</span>
+                            </button>
+                            <button type="button" class="rd-btn rd-icon" @onclick="ExpandPlayer" aria-label="@TranslationService["Audio_ShowPlayer"]" title="@TranslationService["Audio_ShowPlayer"]">
+                                <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
                     <div class="rd-player-row">
                         <span class="rd-time" aria-hidden="true">@FormatTime(DisplayedTime)</span>
                         <input type="range"
@@ -412,6 +431,7 @@
                             }
                         </div>
                     </div>
+                    }
                 </div>
             }
         </div>
@@ -1107,6 +1127,65 @@
         if (pending != null && _hasReadThisSession) await SavePagePositionAsync(pending.Value.Cfi, pending.Value.Percentage);
     }
 
+    // ---------- Continuidad entre dispositivos ----------
+    // Hora (UTC) de la última posición que este lector conoce como suya: al abrir el libro o al guardar. Una posición
+    // del servidor posterior y distinta es de otro dispositivo (leíste en la web y vuelves al teléfono).
+    private DateTime _positionBaselineUtc = DateTime.UtcNow;
+    private bool _checkingRemotePosition;
+
+    [JSInvokable]
+    public async Task OnPageVisible()
+    {
+        _readingTracker.Restart(DateTime.UtcNow);
+        await CheckRemotePositionAsync();
+    }
+
+    /// <summary>
+    /// Si mientras la app estaba en segundo plano se avanzó en otro dispositivo, no se pisa ese progreso: deja de
+    /// contar como leído aquí hasta que el usuario pase de página, y ofrece ir a donde lo dejó.
+    /// </summary>
+    private async Task CheckRemotePositionAsync()
+    {
+        if (Book == null || _checkingRemotePosition || NetworkStateService.IsOffline) return;
+        _checkingRemotePosition = true;
+        try
+        {
+            var remote = await BookService.GetBookAsync(BookId);
+            if (remote?.LastReadAt is not { } remoteReadAt || string.IsNullOrEmpty(remote.CurrentEpubCfi)) return;
+            var remoteUtc = remoteReadAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(remoteReadAt, DateTimeKind.Utc) : remoteReadAt.ToUniversalTime();
+            if (!QuimeraReader.Shared.Services.ReadingContinuity.IsRemoteProgressNewer(remote.CurrentEpubCfi, remoteUtc, Book.CurrentEpubCfi, _positionBaselineUtc)) return;
+
+            // Que salir del lector (o un guardado pendiente) no vuelva a escribir la posición vieja encima
+            _pendingPageSave = null;
+            _hasReadThisSession = false;
+            _positionBaselineUtc = remoteUtc;
+            var remoteCfi = remote.CurrentEpubCfi;
+            var remotePercentage = remote.PercentageCompleted;
+            var pctText = remotePercentage is { } p ? p.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) : "?";
+            await InvokeAsync(() => ToastService.ShowWithAction(
+                string.Format(TranslationService["Reader_RemoteProgress"], pctText),
+                TranslationService["Reader_RemoteProgressGo"],
+                async () =>
+                {
+                    if (_epubJsModule == null || Book == null) return;
+                    MarkProgrammaticEpubMove();
+                    if (await _epubJsModule.InvokeAsync<bool>("displayCfi", remoteCfi))
+                    {
+                        Book.CurrentEpubCfi = remoteCfi;
+                        if (remotePercentage.HasValue) Book.PercentageCompleted = remotePercentage;
+                    }
+                }));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "[Reader] No se pudo comprobar la posición del servidor del libro {BookId}", BookId);
+        }
+        finally
+        {
+            _checkingRemotePosition = false;
+        }
+    }
+
     [JSInvokable]
     public async Task OnPageHidden()
     {
@@ -1597,8 +1676,22 @@
     private bool _playerInitialized = false;
     private IJSObjectReference? _epubJsModule;
 
+    private bool? _renderedPlayerCompact;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // El reproductor pasó de recogido a completo: el visor encogió y hay que volver a maquetar en el mismo punto
+        if (Book?.HasAudio == true && _renderedPlayerCompact != PlayerCompact)
+        {
+            var wasCompact = _renderedPlayerCompact;
+            _renderedPlayerCompact = PlayerCompact;
+            if (wasCompact.HasValue && _epubJsModule != null && !_showAudiobookMode)
+            {
+                MarkProgrammaticEpubMove();
+                try { await _epubJsModule.InvokeVoidAsync("resizeEpub"); } catch { }
+            }
+        }
+
         if (!_playerInitialized && Book != null && !_isLoading)
         {
             _playerInitialized = true;
@@ -1852,6 +1945,7 @@
                 }
             }
             await BookService.UpdatePositionAsync(BookId, epubCfi: cfi, audioPosition: audioPosition, percentage: percentage, audioTrackNumber: audioTrack);
+            _positionBaselineUtc = DateTime.UtcNow;
         }
         catch (Exception ex)
         {
@@ -2565,8 +2659,15 @@
             : $"{ts.Minutes:D2}:{ts.Seconds:D2}";
     }
 
+    // El reproductor completo aparece al escuchar (o al pedirlo) y ya no se encoge: cambiar de alto recoloca la página
+    private bool _playerExpanded;
+    private bool PlayerCompact => !_playerExpanded && !_isPlaying && !_showAudiobookMode;
+
+    private void ExpandPlayer() => _playerExpanded = true;
+
     private async Task ToggleAudioPlayPauseAsync()
     {
+        _playerExpanded = true;
         if (_jsModule != null)
         {
             await _jsModule.InvokeVoidAsync("togglePlayPause", _audioElement);

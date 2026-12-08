@@ -325,6 +325,20 @@ function applyLayout(force, cfi) {
     }
 }
 
+// Muestra un CFI y se asegura de que quede a la vista. epub.js a veces se queda una página antes cuando el CFI cae justo
+// al principio de una página (o de la segunda columna): el texto guardado quedaba en la página siguiente y, al volver,
+// parecía que se había perdido una página. Si el CFI está después del final de lo visible, se avanza una.
+async function displayExactCfi(r, cfi) {
+    await r.display(cfi);
+    try {
+        var loc = r.currentLocation();
+        var end = loc && loc.end && loc.end.cfi;
+        if (end && typeof ePub !== "undefined" && ePub.CFI && new ePub.CFI().compare(cfi, end) > 0) {
+            await r.next();
+        }
+    } catch (e) {}
+}
+
 // Ejecuta un cambio que recoloca el texto (interlineado, alineación...) y vuelve al mismo punto del libro
 function keepPosition(change, delay) {
     var r = window.epubRendition;
@@ -332,7 +346,7 @@ function keepPosition(change, delay) {
     change();
     if (r && cfi) {
         setTimeout(function () {
-            try { r.display(cfi); } catch (e) {}
+            displayExactCfi(r, cfi).catch(function () {});
         }, delay || 120);
     }
 }
@@ -479,10 +493,28 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     });
 
     var hasValidInitialCfi = !!(lastCfi && typeof lastCfi === "string" && lastCfi.trim().length > 0);
-    var firstDisplay = rendition.display(hasValidInitialCfi ? lastCfi : undefined);
+    var firstDisplay = hasValidInitialCfi ? displayExactCfi(rendition, lastCfi) : rendition.display();
     Promise.resolve(firstDisplay).then(function () {
         // Libros de maquetación fija: sin columna limitada (se sabe al abrir el paquete)
         if (isFixedLayoutBook()) applyLayout(true);
+        // Las fuentes y el interlineado del lector se aplican después de pintar y recolocan el texto: la página guardada
+        // podía quedar una más allá de la que se ve. Cuando termina de maquetar se comprueba (si no se ha pasado de página).
+        if (hasValidInitialCfi) {
+            var openedAt = rendition.currentLocation();
+            var openedStart = openedAt && openedAt.start && openedAt.start.cfi;
+            var recheck = function () {
+                try {
+                    var loc = rendition.currentLocation();
+                    if (!loc || !loc.start || !loc.end || loc.start.cfi !== openedStart) return;
+                    var cmp = new ePub.CFI();
+                    if (cmp.compare(lastCfi, loc.start.cfi) < 0 || cmp.compare(lastCfi, loc.end.cfi) > 0) {
+                        displayExactCfi(rendition, lastCfi).catch(function () {});
+                    }
+                } catch (e) {}
+            };
+            setTimeout(recheck, 700);
+            setTimeout(recheck, 2000);
+        }
         if (dotNetRef) dotNetRef.invokeMethodAsync("OnEpubDisplayed").catch(e => {});
     }, function (err) {
         console.error("Error al mostrar el EPUB:", err);
@@ -838,7 +870,10 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
 
     // Al ocultar la pestaña o cerrar la app se guarda en el momento la posición pendiente (se guarda con retardo)
     const visibilityHandler = () => {
-        if (document.visibilityState === "hidden" && dotNetRef) dotNetRef.invokeMethodAsync("OnPageHidden").catch(e => {});
+        if (!dotNetRef) return;
+        // Al volver se pregunta al servidor si mientras tanto se leyó en otro dispositivo
+        if (document.visibilityState === "hidden") dotNetRef.invokeMethodAsync("OnPageHidden").catch(e => {});
+        else if (document.visibilityState === "visible") dotNetRef.invokeMethodAsync("OnPageVisible").catch(e => {});
     };
     document.addEventListener("visibilitychange", visibilityHandler);
     window._epubVisibilityHandler = visibilityHandler;
@@ -1008,7 +1043,7 @@ export async function displayCfi(cfi) {
     if (!r || !cfi) return false;
     window._epubUserNavigated = true;
     try {
-        await r.display(cfi);
+        await displayExactCfi(r, cfi);
         return true;
     } catch (e) {
         return false;

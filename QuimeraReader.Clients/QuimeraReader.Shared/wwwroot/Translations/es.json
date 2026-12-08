@@ -662,5 +662,9 @@
   "Update_Installing": "Confirma la instalación en la ventana de Android. La app se reiniciará con la versión nueva.",
   "Update_NeedsPermission": "Permite que QuimeraReader instale apps en la pantalla que se abrió, vuelve y toca Actualizar otra vez.",
   "Update_Failed": "No se pudo comprobar o descargar la actualización. Revisa la conexión e inténtalo de nuevo.",
-  "Update_AutoCheck": "Avisarme cuando haya una versión nueva"
+  "Update_AutoCheck": "Avisarme cuando haya una versión nueva",
+  "Reader_RemoteProgress": "Seguiste leyendo en otro dispositivo, hasta el {0} %.",
+  "Reader_RemoteProgressGo": "Ir allí",
+  "Audio_ListenFromHere": "Escuchar desde aquí",
+  "Audio_ShowPlayer": "Mostrar el reproductor"
 }
