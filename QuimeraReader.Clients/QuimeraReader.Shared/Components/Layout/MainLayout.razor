@@ -60,12 +60,12 @@ else
         @if (!IsReadingMode)
         {
             <RadzenHeader class="pt-safe qr-header">
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center qr-header-start">
                     <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" class="me-1" aria-label="@TranslationService["Layout_ToggleMenu"]" />
                     <a href="/" class="qr-brand ms-1">QuimeraReader</a>
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 qr-header-end">
                     @if (Auth.IsAdmin && _scanStatus != null && _scanStatus.IsScanning)
                     {
                         <div class="qr-scan-progress d-none d-md-inline-flex" role="status" title="@TranslationService["Layout_ScanningLibrary"]">
@@ -87,7 +87,7 @@ else
                         {
                             <span class="qr-status-dot" aria-hidden="true"></span>
                         }
-                        <span>@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        <span class="qr-status-label">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
                     </span>
 
                     <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->

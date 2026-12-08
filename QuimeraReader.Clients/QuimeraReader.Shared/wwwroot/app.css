@@ -1,4 +1,4 @@
-/* =====================================================================================================
+﻿/* =====================================================================================================
    QuimeraReader — estilos globales de la app.
    Los colores, espacios, radios, sombras, z-index y la escala tipográfica viven en css/tokens.css (--qr-*).
    Aquí no se fijan colores sueltos: todo sale de los tokens para que el tema claro y el oscuro funcionen.
@@ -599,7 +599,21 @@ body .rz-header.qr-header {
     box-shadow: none;
 }
 
+/* Con el aviso "Sin conexión" el título cede espacio (se corta con …) en vez de empujar el menú ⋮ fuera de la pantalla */
+.qr-header-start {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.qr-header-end {
+    flex: 0 0 auto;
+}
+
 .qr-brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-family: var(--qr-font-display);
     font-size: var(--qr-fs-lg);
     font-weight: var(--qr-fw-semibold);
@@ -639,6 +653,22 @@ body .rz-header.qr-header {
         color: var(--qr-text);
         border-color: color-mix(in srgb, var(--qr-warning) 60%, var(--qr-border));
         background: var(--qr-warning-soft);
+    }
+
+    /* Teléfonos estrechos: solo el icono (el texto sigue en el title y para lectores de pantalla) */
+    @media (max-width: 400px) {
+        .qr-status.is-offline .qr-status-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
+        .qr-status.is-offline {
+            padding: 4px var(--qr-space-2);
+        }
     }
 
     .qr-status.is-offline .qr-status-dot {
