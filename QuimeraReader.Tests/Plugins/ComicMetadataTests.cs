@@ -99,7 +99,7 @@ public sealed class ComicMetadataTests
             if (url.Contains("/statistics/")) return Json("""{"statistics":{"m1":{"rating":{"average":8.6,"distribution":{"1":1,"10":3}}}}}""");
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
-        var results = await new MangaDexProvider(http).SearchAsync(new MetadataQuery { Text = "Akira v03.cbz", Categories = ["Manga"] });
+        var results = await new MangaDexProvider(http).SearchAsync(new MetadataQuery { Text = "Akira v03.cbz", Categories = ["Manga"], Interactive = true });
 
         results.Should().ContainSingle();
         results[0].CoverImageUrl.Should().Be("https://uploads.mangadex.org/covers/m1/vol3.jpg");
@@ -107,6 +107,11 @@ public sealed class ComicMetadataTests
         results[0].Rating.Should().Be(4.3);
         results[0].RatingsCount.Should().Be(4);
         urls.Should().NotContain(u => u.Contains("/chapter") || u.Contains("at-home"));
+
+        // Al importar, sin portada: la del archivo es la de la edición que tienes
+        var imported = await new MangaDexProvider(http).SearchAsync(new MetadataQuery { Text = "Akira v03.cbz", Categories = ["Manga"] });
+        imported.Should().ContainSingle().Which.CoverImageUrl.Should().BeNull();
+        imported[0].Description.Should().Be("Neo Tokyo");
     }
 
     [Fact]

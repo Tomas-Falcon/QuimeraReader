@@ -53,7 +53,7 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
     /// <summary>Un número de la lista de una colección (sin créditos: esos vienen en el detalle).</summary>
     private sealed record IssueRef(Volume Volume, string Number, string? Name, string? Text, string DetailUrl, (double Start, double End)? Collects);
 
-    public override async Task<IReadOnlyList<MetadataResult>> SearchAsync(MetadataQuery query, CancellationToken cancellationToken = default)
+    protected override async Task<IReadOnlyList<MetadataResult>> FindAsync(MetadataQuery query, CancellationToken cancellationToken)
     {
         if (!query.Settings.TryGetValue(ApiKeySetting, out var key) || string.IsNullOrWhiteSpace(key)) return [];
         var (series, number) = Target(query);
