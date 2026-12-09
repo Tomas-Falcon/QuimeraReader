@@ -16,17 +16,34 @@ public interface ISettingsService
     Task<PluginStatus?> SetAllowUnsignedPluginsAsync(bool allow);
     /// <summary>Guarda un ajuste de un proveedor de plugin (vacío lo borra) y devuelve los ajustes actualizados.</summary>
     Task<List<PluginSettingInfo>?> SavePluginSettingAsync(string providerId, string key, string? value);
+    /// <summary>Activa o desactiva un plugin (se aplica al reiniciar).</summary>
+    Task<PluginStatus?> SetPluginEnabledAsync(string id, bool enabled);
+    /// <summary>Sube un .zip de plugin para instalarlo o actualizarlo al reiniciar.</summary>
+    Task<PluginStatus?> InstallPluginAsync(Stream zip, string fileName);
+    Task<PluginStatus?> UninstallPluginAsync(string id);
+    Task<PluginStatus?> CancelPendingPluginAsync(string id);
 }
 
 /// <summary>Interruptores de plugins del servidor (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
-public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null, List<PluginSettingInfo>? Settings = null);
+public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null, List<PluginSettingInfo>? Settings = null,
+    List<string>? Disabled = null, List<PendingPlugin>? Pending = null, List<PluginFormatInfo>? Formats = null, bool RestartRequired = false, bool CanInstall = false);
+
+/// <summary>Algo pendiente para el siguiente arranque: "install" (instalar o actualizar) o "remove".</summary>
+public sealed record PendingPlugin(string Id, string Action, string? Name = null, string? Version = null);
+
+/// <summary>Qué plugin abre una extensión. Active = false: ese plugin ya no está y sus libros no se abren. Contenders: otros que la piden.</summary>
+public sealed record PluginFormatInfo(string Extension, string FormatId, string PluginId, string PluginName, bool Active, List<string>? Contenders = null);
+
+/// <summary>El servidor rechazó un cambio de plugins; Message es su motivo.</summary>
+public sealed class PluginActionException(string message) : Exception(message);
 
 /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. una clave de API). Value es una máscara si es secreto.</summary>
 public sealed record PluginSettingInfo(string ProviderId, string ProviderName, string Key, string LabelEn, string? LabelEs,
     string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value);
 
 /// <summary>Un plugin del servidor: incluido ("bundled") o externo, cargado o con el motivo por el que no.</summary>
-public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false);
+public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false,
+    bool Disabled = false, string? Replaces = null, string? Description = null);
 
 public class SettingsService : ISettingsService
 {
@@ -169,5 +186,42 @@ public class SettingsService : ISettingsService
         var response = await _httpClient.PutAsJsonAsync("api/settings/plugins/settings", new { providerId, key, value });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<PluginSettingInfo>>();
+    }
+
+    public async Task<PluginStatus?> SetPluginEnabledAsync(string id, bool enabled) =>
+        await ReadStatusAsync(await _httpClient.PutAsJsonAsync($"api/settings/plugins/{Uri.EscapeDataString(id)}/enabled", enabled));
+
+    public async Task<PluginStatus?> InstallPluginAsync(Stream zip, string fileName)
+    {
+        using var content = new MultipartFormDataContent();
+        var file = new StreamContent(zip);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+        content.Add(file, "file", fileName);
+        return await ReadStatusAsync(await _httpClient.PostAsync("api/settings/plugins/install", content));
+    }
+
+    public async Task<PluginStatus?> UninstallPluginAsync(string id) =>
+        await ReadStatusAsync(await _httpClient.DeleteAsync($"api/settings/plugins/{Uri.EscapeDataString(id)}"));
+
+    public async Task<PluginStatus?> CancelPendingPluginAsync(string id) =>
+        await ReadStatusAsync(await _httpClient.PostAsync($"api/settings/plugins/{Uri.EscapeDataString(id)}/cancel", null));
+
+    // El servidor explica los rechazos en {"error": "..."}: se pasan tal cual a la interfaz
+    private static async Task<PluginStatus?> ReadStatusAsync(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            if (response.IsSuccessStatusCode) return await response.Content.ReadFromJsonAsync<PluginStatus>();
+            var body = await response.Content.ReadAsStringAsync();
+            string? error = null;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(body);
+                foreach (var p in doc.RootElement.EnumerateObject())
+                    if (p.Name.Equals("error", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == System.Text.Json.JsonValueKind.String) error = p.Value.GetString();
+            }
+            catch (System.Text.Json.JsonException) { }
+            throw new PluginActionException(error ?? $"HTTP {(int)response.StatusCode}");
+        }
     }
 }

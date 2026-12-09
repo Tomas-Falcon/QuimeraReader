@@ -451,6 +451,61 @@ public partial class SettingsPanel : ComponentBase
         }
     }
 
+
+    private bool IsPluginDisabled(string id) =>
+        _pluginStatus?.Disabled?.Any(d => d.Equals(id, StringComparison.OrdinalIgnoreCase)) == true;
+
+    private PendingPlugin? PendingFor(string id) =>
+        _pluginStatus?.Pending?.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    private string PendingText(PendingPlugin pending) => pending.Action == "remove"
+        ? TranslationService["Settings_PluginWillUninstall"]
+        : string.Format(TranslationService["Settings_PluginWillInstall"], pending.Version ?? "");
+
+    private async Task RunPluginActionAsync(Func<Task<PluginStatus?>> action, string successKey)
+    {
+        _pluginBusy = true;
+        try
+        {
+            _pluginStatus = await action() ?? _pluginStatus;
+            ShowMessage(TranslationService[successKey], true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+        }
+        finally
+        {
+            _pluginBusy = false;
+        }
+    }
+
+    private Task SetPluginEnabledAsync(PluginInfo plugin, bool enabled) =>
+        RunPluginActionAsync(() => SettingsService.SetPluginEnabledAsync(plugin.Id, enabled),
+            enabled ? "Settings_PluginEnabledSaved" : "Settings_PluginDisabledSaved");
+
+    private Task UninstallPluginAsync(PluginInfo plugin) =>
+        RunPluginActionAsync(() => SettingsService.UninstallPluginAsync(plugin.Id), "Settings_PluginUninstallSaved");
+
+    private Task CancelPendingPluginAsync(string id) =>
+        RunPluginActionAsync(() => SettingsService.CancelPendingPluginAsync(id), "Settings_PluginPendingCancelled");
+
+    private const long MaxPluginPackage = 64L * 1024 * 1024;
+
+    private async Task InstallPluginAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (!file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowMessage(TranslationService["Settings_PluginInstallNotZip"], false);
+            return;
+        }
+        await RunPluginActionAsync(async () =>
+        {
+            await using var stream = file.OpenReadStream(MaxPluginPackage);
+            return await SettingsService.InstallPluginAsync(stream, file.Name);
+        }, "Settings_PluginInstallSaved");
+    }
     // Lo que se está escribiendo en cada ajuste de plugin (clave: proveedor + ajuste)
     private readonly Dictionary<string, string> _pluginSettingDrafts = new();
 

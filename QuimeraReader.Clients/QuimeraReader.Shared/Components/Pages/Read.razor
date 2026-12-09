@@ -7,7 +7,17 @@
 
 <AppPageTitle Text="@TranslationService["Page_Reader"]" />
 
-@if (_pageBook != null)
+@if (_unavailable != null)
+{
+    @* Formato de un plugin desactivado o desinstalado: no se intenta abrir como EPUB *@
+    <div class="container py-5 text-center" role="alert">
+        <RadzenIcon Icon="extension_off" Style="font-size: 3rem;" class="text-muted mb-3" />
+        <h1 class="h5">@TranslationService["Reader_NeedsPluginTitle"]</h1>
+        <p class="text-muted">@string.Format(TranslationService[_unavailable.RequiredPlugin != null ? "Reader_NeedsPlugin" : "Reader_NeedsPluginUnknown"], _unavailable.RequiredPlugin)</p>
+        <a class="btn btn-outline-primary btn-sm" href="book/@BookId">@TranslationService["Reader_BackToBook"]</a>
+    </div>
+}
+else if (_pageBook != null)
 {
     @* Cómics, manga y demás formatos de páginas (plugins con ReaderKind.Pages) *@
     <PageReader @key="BookId" Book="@_pageBook" FromStart="@FromStart" />
@@ -31,6 +41,7 @@ else if (_resolved)
 
     private QuimeraReader.Shared.Models.Book? _pageBook;
     private bool _resolved;
+    private QuimeraReader.Shared.Models.Book? _unavailable;
     private int? _resolvedFor;
 
     // El visor depende del formato del libro, que solo trae el detalle. Un EPUB ya conocido abre su lector sin
@@ -41,9 +52,12 @@ else if (_resolved)
         if (_resolvedFor == BookId) return;
         _resolved = false;
         _pageBook = null;
+        _unavailable = null;
         var book = BookService.GetCachedBook(BookId);
         if (!Listen && book?.Reader != "epub") book = await BookService.GetBookAsync(BookId);
         _pageBook = book?.IsPageBook == true && !Listen ? book : null;
+        // Escuchar el audiolibro sigue funcionando: solo el archivo de lectura necesita el plugin
+        _unavailable = book?.IsUnavailable == true && !Listen ? book : null;
         _resolvedFor = BookId;
         _resolved = true;
     }

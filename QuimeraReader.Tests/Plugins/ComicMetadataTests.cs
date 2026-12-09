@@ -131,7 +131,7 @@ public sealed class ComicMetadataTests
     {
         var called = false;
         var http = Fake(_ => { called = true; return Json("{}"); });
-        var results = await new ComicVineProvider(http).SearchAsync(new MetadataQuery { Text = "Invencible #14-19.cbr" });
+        var results = await new ComicVineProvider(http, new ComicVineLimiter(delay: (_, _) => Task.CompletedTask)).SearchAsync(new MetadataQuery { Text = "Invencible #14-19.cbr" });
         results.Should().BeEmpty();
         called.Should().BeFalse();
     }

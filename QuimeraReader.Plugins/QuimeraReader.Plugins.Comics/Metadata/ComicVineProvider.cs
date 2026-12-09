@@ -13,7 +13,10 @@ public sealed class ComicVineProvider : ComicMetadataProvider
     public const string ApiKeySetting = "ApiKey";
     private const string Api = "https://comicvine.gamespot.com/api";
 
-    public ComicVineProvider(HttpClient? http = null) : base(http) { }
+    public ComicVineProvider(HttpClient? http = null, ComicVineLimiter? limiter = null) : base(http) =>
+        _limiter = limiter ?? SharedLimiter;
+
+    private readonly ComicVineLimiter _limiter;
 
     public override string Id => ProviderId;
     public override string Name => "Comic Vine";
@@ -35,7 +38,7 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         // 1) Las colecciones ("volumes" en Comic Vine) con ese nombre; la de más números primero entre las igual de parecidas
         using var search = await GetJsonAsync(
             $"{Api}/search/?api_key={Uri.EscapeDataString(key)}&format=json&resources=volume&limit=10&query={Uri.EscapeDataString(series)}"
-            + "&field_list=id,name,start_year,count_of_issues,publisher,image,description,deck", cancellationToken);
+            + "&field_list=id,name,start_year,count_of_issues,publisher,image,description,deck,site_detail_url", cancellationToken);
         if (search == null) return [];
 
         var volumes = Items(Prop(search.RootElement, "results"))
@@ -64,17 +67,26 @@ public sealed class ComicVineProvider : ComicMetadataProvider
 
     private async Task<JsonDocument?> GetJsonAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await Http.GetAsync(url, cancellationToken);
-        if (!response.IsSuccessStatusCode) return null;
-        var doc = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
+        var body = await _limiter.GetAsync(Http, url, cancellationToken);
+        if (body == null) return null;
+        var doc = JsonDocument.Parse(body);
         // status_code 1 = OK; 100 = clave no válida; 107 = límite de peticiones
         if (Prop(doc.RootElement, "status_code") is { ValueKind: JsonValueKind.Number } status && status.GetInt32() != 1)
         {
+            if (status.GetInt32() == 107) _limiter.Block(url);
+            _limiter.Forget(url);
             doc.Dispose();
             return null;
         }
         return doc;
     }
+
+    /// <summary>
+    /// Las condiciones de Comic Vine: 200 peticiones por hora y recurso, nada de ráfagas, y guardar las respuestas para
+    /// no repetirlas. Compartido por todas las instancias (una importación grande hace muchas búsquedas seguidas).
+    /// </summary>
+    // Uno para todo el servidor: las condiciones de Comic Vine cuentan por clave, no por búsqueda
+    private static readonly ComicVineLimiter SharedLimiter = new();
 
     private async Task<MetadataResult?> IssueAsync(string key, int volumeId, double number, JsonElement volume, CancellationToken cancellationToken)
     {
@@ -86,7 +98,7 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         if (detailUrl == null || !detailUrl.StartsWith(Api, StringComparison.OrdinalIgnoreCase)) return null;
 
         using var detail = await GetJsonAsync(
-            $"{detailUrl}?api_key={Uri.EscapeDataString(key)}&format=json&field_list=name,issue_number,description,deck,image,person_credits",
+            $"{detailUrl}?api_key={Uri.EscapeDataString(key)}&format=json&field_list=name,issue_number,description,deck,image,person_credits,site_detail_url",
             cancellationToken);
         if (detail == null) return null;
         var issue = Prop(detail.RootElement, "results");
@@ -115,6 +127,7 @@ public sealed class ComicVineProvider : ComicMetadataProvider
             SeriesName = seriesName,
             SeriesNumber = number,
             CoverImageUrl = Image(issue) ?? Image(volume),
+            SourceUrl = Https(Str(issue, "site_detail_url")) ?? Https(Str(volume, "site_detail_url")),
         };
     }
 
@@ -129,6 +142,7 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         SeriesName = Str(volume, "name"),
         SeriesNumber = number,
         CoverImageUrl = Image(volume),
+        SourceUrl = Https(Str(volume, "site_detail_url")),
     };
 
     private static string? Image(JsonElement e)

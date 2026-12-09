@@ -195,12 +195,38 @@ if (pluginOptions.Enabled)
     app.Logger.LogWarning("Plugins habilitados (QUIMERA_PLUGINS). Modo desarrollo: {Dev}. Un plugin corre con los permisos del servidor.", pluginOptions.DevMode);
 if (QuimeraReader.API.Plugins.PluginOptions.DevIgnored(app.Configuration))
     app.Logger.LogWarning("QUIMERA_PLUGINS_DEV se ignora porque QUIMERA_PLUGINS no está activo.");
+foreach (var applied in pluginCatalog.AppliedAtStartup)
+    app.Logger.LogInformation("Plugins: {Change}", applied);
 foreach (var plugin in pluginCatalog.Plugins)
 {
     if (plugin.Loaded)
         app.Logger.LogInformation("Plugin {Id} {Version} cargado ({Source})", plugin.Id, plugin.Version, plugin.Source);
+    else if (plugin.Disabled)
+        app.Logger.LogInformation("Plugin {Id} desactivado desde Ajustes", plugin.Id);
     else
         app.Logger.LogWarning("Plugin {Id} no cargado: {Error}", plugin.Id, plugin.Error);
+}
+
+// Qué plugin atiende cada extensión: se recuerda para que, si se desactiva o se quita, sus libros digan qué les falta
+using (var scope = app.Services.CreateScope())
+{
+    var formats = app.Services.GetRequiredService<BookFormatRegistry>();
+    var current = new Dictionary<string, PluginFormatOwner>(StringComparer.OrdinalIgnoreCase);
+    foreach (var (ext, handler) in formats.Owners)
+    {
+        var pluginId = pluginCatalog.PluginOf(handler.GetType()) ?? "";
+        var name = pluginCatalog.Plugins.FirstOrDefault(p => p.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))?.Name ?? pluginId;
+        current[ext] = new PluginFormatOwner(pluginId, name, handler.FormatId);
+    }
+    try
+    {
+        formats.SetKnownOwners(await PluginFormatOwners.MergeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), current));
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "No se pudo guardar qué plugin atiende cada formato");
+        formats.SetKnownOwners(current);
+    }
 }
 
 // Índices de búsqueda (FTS5): se crean/reconstruyen en segundo plano para no retrasar el arranque

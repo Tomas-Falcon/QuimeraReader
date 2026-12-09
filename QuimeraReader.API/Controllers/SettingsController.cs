@@ -59,7 +59,7 @@ public class SettingsController : ControllerBase
             return BadRequest(new { Error = "Usa PUT api/settings/plugins/settings." });
 
         // Solo se cambia desde su propio endpoint, que comprueba QUIMERA_PLUGINS_DEV
-        if (setting.Key == PluginOptions.AllowUnsignedSettingKey)
+        if (setting.Key == PluginOptions.AllowUnsignedSettingKey || setting.Key == PluginStore.DisabledSettingKey || setting.Key == PluginFormatOwners.SettingKey)
             return BadRequest(new { Error = "Usa PUT api/settings/plugins/allow-unsigned." });
 
         if ((setting.Key == "LibraryRootPath" || setting.Key == "IncomingScanFolder")
@@ -103,7 +103,7 @@ public class SettingsController : ControllerBase
     [HttpGet("plugins")]
     public async Task<ActionResult<PluginStatusDto>> GetPluginStatus([FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
     {
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins, await PluginSettingsAsync(formats)));
+        return Ok(await BuildStatusAsync(catalog, formats));
     }
 
     /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. la clave de Comic Vine). Los secretos no se devuelven.</summary>
@@ -167,9 +167,129 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
 
         _logger.LogWarning("Plugins sin firmar {State} por {User}", allow ? "permitidos" : "bloqueados", User.Identity?.Name);
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow, catalog.Plugins, await PluginSettingsAsync(formats)));
+        return Ok(await BuildStatusAsync(catalog, formats));
     }
 
+    /// <summary>
+    /// Plugins: los incluidos siempre aparecen; los externos, cargados o con el motivo por el que no. <paramref name="Disabled"/>
+    /// es lo guardado (puede no coincidir con este arranque), <paramref name="Pending"/> lo que se instala o quita al
+    /// reiniciar y <paramref name="Formats"/> qué plugin abre cada extensión.
+    /// </summary>
+    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned, IReadOnlyList<PluginInfo>? Plugins = null,
+        IReadOnlyList<PluginSettingDto>? Settings = null, IReadOnlyList<string>? Disabled = null,
+        IReadOnlyList<PluginStore.PendingPlugin>? Pending = null, IReadOnlyList<PluginFormatDto>? Formats = null,
+        bool RestartRequired = false, bool CanInstall = false);
+
+    /// <summary>
+    /// Una extensión y el plugin que la abre. <paramref name="Active"/>: false si ese plugin ya no está cargado (sus libros
+    /// no se abren hasta reactivarlo). <paramref name="Contenders"/>: otros plugins cargados que también la piden y no la reciben.
+    /// </summary>
+    public sealed record PluginFormatDto(string Extension, string FormatId, string PluginId, string PluginName, bool Active,
+        IReadOnlyList<string> Contenders);
+
+    private async Task<PluginStatusDto> BuildStatusAsync(PluginCatalog catalog, BookFormatRegistry formats)
+    {
+        var disabledJson = await _dbContext.SystemSettings.AsNoTracking().Where(s => s.Key == PluginStore.DisabledSettingKey).Select(s => s.Value).FirstOrDefaultAsync();
+        var disabled = PluginStore.ParseDisabled(disabledJson);
+        var pending = PluginStore.ListPending(catalog.Directory);
+        var conflicts = formats.Conflicts;
+        string NameOf(Type t) => catalog.PluginOf(t) is { } id ? catalog.Plugins.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Name ?? id : "?";
+
+        var formatList = new List<PluginFormatDto>();
+        foreach (var (ext, handler) in formats.Owners.OrderBy(o => o.Key, StringComparer.Ordinal))
+        {
+            var contenders = conflicts.TryGetValue(ext, out var all)
+                ? all.Where(h => h != handler).Select(h => NameOf(h.GetType())).ToList() : new List<string>();
+            formatList.Add(new PluginFormatDto(ext, handler.FormatId, catalog.PluginOf(handler.GetType()) ?? "", NameOf(handler.GetType()), true, contenders));
+        }
+        // Las de plugins que estuvieron activos y ya no: sus libros siguen ahí
+        foreach (var (ext, owner) in formats.KnownOwners.Where(o => !formats.Owners.ContainsKey(o.Key)).OrderBy(o => o.Key, StringComparer.Ordinal))
+            formatList.Add(new PluginFormatDto(ext, owner.FormatId, owner.PluginId, owner.PluginName, false, []));
+
+        var restart = pending.Count > 0 || !disabled.SetEquals(catalog.DisabledAtStartup);
+        return new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins, await PluginSettingsAsync(formats),
+            disabled.Order(StringComparer.OrdinalIgnoreCase).ToList(), pending, formatList, restart, _plugins.Enabled);
+    }
+
+    /// <summary>
+    /// Activa o desactiva un plugin (también el incluido de cómics). Se aplica al reiniciar. Sus ajustes (claves de API) se
+    /// conservan, y sus libros siguen en la biblioteca: las apps dicen qué plugin les falta en vez de abrirlos.
+    /// </summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPut("plugins/{id}/enabled")]
+    public async Task<ActionResult<PluginStatusDto>> SetPluginEnabled(string id, [FromBody] bool enabled, [FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
+    {
+        var known = catalog.Plugins.Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        var setting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == PluginStore.DisabledSettingKey);
+        var disabled = PluginStore.ParseDisabled(setting?.Value);
+        // Reactivar uno que ya no está en el catálogo (se quitó su carpeta) sí se permite: limpia la lista
+        if (!known && enabled == false) return NotFound();
+        if (enabled) disabled.Remove(id); else disabled.Add(id);
+
+        var json = PluginStore.SerializeDisabled(disabled);
+        if (setting == null) _dbContext.SystemSettings.Add(new SystemSetting { Key = PluginStore.DisabledSettingKey, Value = json });
+        else setting.Value = json;
+        await _dbContext.SaveChangesAsync();
+        _logger.LogWarning("Plugin {Id} {State} por {User} (se aplica al reiniciar)", id, enabled ? "activado" : "desactivado", User.Identity?.Name);
+        return Ok(await BuildStatusAsync(catalog, formats));
+    }
+
+    /// <summary>
+    /// Instala o actualiza un plugin externo desde un .zip (plugin.json y sus .dll). Se valida y se deja preparado; se
+    /// carga al reiniciar, con las mismas condiciones que cualquier plugin externo (hoy: sin firmar, modo desarrollo).
+    /// Con el id de un incluido y una versión mayor, lo sustituye: así se actualiza el oficial sin publicar el servidor.
+    /// </summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("plugins/install")]
+    [RequestSizeLimit(PluginStore.MaxPackageBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PluginStore.MaxPackageBytes + 1024 * 1024)]
+    public async Task<ActionResult<PluginStatusDto>> InstallPlugin(IFormFile? file, [FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
+    {
+        if (!_plugins.Enabled)
+            return Conflict(new { Error = "Hace falta QUIMERA_PLUGINS=true en el servidor para instalar plugins." });
+        if (file == null || file.Length == 0) return BadRequest(new { Error = "Falta el archivo .zip del plugin." });
+        if (file.Length > PluginStore.MaxPackageBytes) return BadRequest(new { Error = "El paquete es demasiado grande." });
+        if (!file.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return BadRequest(new { Error = "El plugin tiene que ser un .zip." });
+
+        PluginStore.StageResult result;
+        await using (var stream = new MemoryStream())
+        {
+            await file.CopyToAsync(stream);
+            stream.Position = 0;
+            result = PluginStore.Stage(stream, catalog.Directory);
+        }
+        if (result.Error != null) return BadRequest(new { Error = result.Error });
+
+        var manifest = result.Manifest!;
+        var current = catalog.Plugins.FirstOrDefault(p => p.Id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase) && p.Loaded);
+        _logger.LogWarning("Plugin {Id} {Version} preparado para instalar por {User} (actual: {Current})", manifest.Id, manifest.Version,
+            User.Identity?.Name, current?.Version ?? "ninguno");
+        return Ok(await BuildStatusAsync(catalog, formats));
+    }
+
+    /// <summary>Desinstala un plugin externo al reiniciar. Los incluidos no se desinstalan: se desactivan.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpDelete("plugins/{id}")]
+    public async Task<ActionResult<PluginStatusDto>> UninstallPlugin(string id, [FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
+    {
+        if (!PluginStore.MarkForRemoval(catalog.Directory, id))
+        {
+            if (PluginLoader.BundledPlugins().Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
+                return Conflict(new { Error = "Los plugins incluidos no se desinstalan: desactívalo." });
+            return NotFound();
+        }
+        _logger.LogWarning("Plugin {Id} marcado para desinstalar por {User}", id, User.Identity?.Name);
+        return Ok(await BuildStatusAsync(catalog, formats));
+    }
+
+    /// <summary>Deshace una instalación o desinstalación pendiente.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("plugins/{id}/cancel")]
+    public async Task<ActionResult<PluginStatusDto>> CancelPendingPlugin(string id, [FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
+    {
+        if (!PluginStore.CancelPending(catalog.Directory, id)) return NotFound();
+        return Ok(await BuildStatusAsync(catalog, formats));
+    }
     // Fuera del modo desarrollo el valor guardado no cuenta: desactivar la variable cierra la puerta aunque el ajuste siga en true
     private async Task<bool> AllowUnsignedAsync()
     {
@@ -178,9 +298,6 @@ public class SettingsController : ControllerBase
         return bool.TryParse(value, out var allow) && allow;
     }
 
-    /// <summary>Plugins: los incluidos siempre aparecen; los externos, cargados o con el motivo por el que no.</summary>
-    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned, IReadOnlyList<PluginInfo>? Plugins = null,
-        IReadOnlyList<PluginSettingDto>? Settings = null);
 
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("whisper/download")]

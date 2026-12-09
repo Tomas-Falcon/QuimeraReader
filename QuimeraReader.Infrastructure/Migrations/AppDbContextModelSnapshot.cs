@@ -190,6 +190,12 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.Property<DateTime?>("LastReadAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MetadataSource")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MetadataSourceUrl")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("PercentageCompleted")
                         .HasColumnType("REAL");
 

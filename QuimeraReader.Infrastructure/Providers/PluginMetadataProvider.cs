@@ -51,6 +51,7 @@ public sealed class PluginMetadataProvider : IMetadataProvider
             AverageRating = best.Rating,
             RatingsCount = best.RatingsCount,
             Source = _inner.Name,
+            SourceUrl = SafeUrl(best.SourceUrl),
             Universe = best.Universe,
         };
     }
@@ -70,9 +71,14 @@ public sealed class PluginMetadataProvider : IMetadataProvider
                 Categories = r.Categories.ToList(),
                 Rating = r.Rating,
                 RatingsCount = r.RatingsCount,
+                SourceUrl = SafeUrl(r.SourceUrl),
             })
             .ToList();
     }
+
+    /// <summary>Solo enlaces https: lo que dé un plugin acaba como enlace en la ficha del libro.</summary>
+    public static string? SafeUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.ToString() : null;
 
     private async Task<IReadOnlyList<MetadataResult>> SearchAsync(string text, string? author, IEnumerable<string>? isbns,
         Dictionary<string, string>? settings, int maxResults, bool interactive)

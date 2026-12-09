@@ -112,3 +112,36 @@ incluidos (el de cómics es el primero). El siguiente paso, que va con la firma 
   instala.
 - Los oficiales que hoy van incluidos podrán salir del servidor y actualizarse desde el catálogo sin esperar a una
   versión nueva.
+
+## Gestión de plugins desde Ajustes
+
+*Ajustes → Sistema → Plugins* permite, sin tocar el servidor:
+
+- **Activar y desactivar** cualquier plugin, también el incluido de cómics (`Plugins_Disabled` en SystemSettings). Un
+  plugin cargado no se descarga en caliente: el cambio se aplica al reiniciar, y la pantalla lo avisa con un botón para
+  reiniciar.
+- **Instalar o actualizar** un externo subiendo su `.zip`: se valida el manifiesto, que la `.dll` exista, el tamaño y
+  que ninguna ruta salga de su carpeta; se descomprime en `/config/plugins/.staging/<id>` y sustituye a la versión
+  anterior al arrancar. Un externo con el id de un incluido y una **versión mayor** lo sustituye: así se actualiza el
+  oficial sin publicar el servidor (hoy, con las mismas condiciones que cualquier externo sin firmar). Si no carga, se
+  usa el incluido.
+- **Desinstalar** un externo (una marca en `.remove/<id>`, aplicada al arrancar). Los incluidos solo se desactivan.
+
+**Qué pasa con los libros de un plugin apagado.** Nada se borra. El servidor recuerda qué plugin atendía cada extensión
+(`Plugins_FormatOwners`), así que sus libros llegan a las apps con `Reader = "unavailable"` y `RequiredPlugin`: la ficha
+dice «Necesita el plugin X» y el lector no intenta abrirlos como EPUB. No se pueden subir ni importar archivos de ese
+formato, la auditoría de archivos no los da por perdidos y sus ajustes (la clave de Comic Vine) se conservan. Al
+reactivarlo, todo vuelve a funcionar.
+
+**Dos plugins para la misma extensión** (p. ej. una versión de la comunidad del de cómics): gana el primero que se
+registró y Ajustes lo muestra como conflicto; para usar el otro, se desactiva el que sobra.
+
+## Comic Vine: condiciones de uso
+
+La API de Comic Vine es gratuita para uso **no comercial** y pide: no más de 200 peticiones por recurso y hora, nada de
+ráfagas, guardar en caché las respuestas y **citarlos con un enlace** donde se muestren sus datos. El plugin lo cumple
+con `ComicVineLimiter` (180/hora por recurso, una petición cada 1,5 s, caché de 24 h sin la clave en la llave, y 15
+minutos sin preguntar si responden «límite superado») y devolviendo la ficha del resultado (`MetadataResult.SourceUrl`,
+contrato 1.2). El libro guarda `MetadataSource` y `MetadataSourceUrl`, y su ficha muestra «Datos: Comic Vine» con el
+enlace. Cada instalación usa su propia clave: QuimeraReader no reparte ni guarda datos de Comic Vine fuera de cada
+servidor.

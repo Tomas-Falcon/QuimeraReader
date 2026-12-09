@@ -408,6 +408,10 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             // Universo del proveedor (p. ej. la editorial que da Comic Vine), si la saga o el libro no tienen
             await UniverseAssigner.ApplyAsync(_dbContext, book, metadata.Universe);
 
+            // Quién dio los datos: la ficha del libro lo cita (Comic Vine lo exige en sus condiciones de uso)
+            book.MetadataSource = metadata.Source;
+            book.MetadataSourceUrl = metadata.SourceUrl;
+
             if (!string.IsNullOrWhiteSpace(metadata.CoverImageUri))
             {
                 try
@@ -752,6 +756,10 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
 
             // Universo del proveedor (p. ej. la editorial que da Comic Vine), si la saga o el libro no tienen
             await UniverseAssigner.ApplyAsync(_dbContext, book, metadata.Universe);
+
+            // Quién dio los datos: la ficha del libro lo cita (Comic Vine lo exige en sus condiciones de uso)
+            book.MetadataSource = metadata.Source;
+            book.MetadataSourceUrl = metadata.SourceUrl;
 
             if (!string.IsNullOrWhiteSpace(metadata.CoverImageUri))
             {

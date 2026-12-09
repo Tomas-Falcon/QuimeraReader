@@ -34,6 +34,16 @@ public sealed class BookFormatRegistry
     /// <summary>Extensiones de los plugins (".cbz"…), sin ".epub".</summary>
     public IReadOnlyCollection<string> Extensions => _byExtension.Keys;
 
+    /// <summary>Qué formato atiende cada extensión (el primero que la reclamó).</summary>
+    public IReadOnlyDictionary<string, IBookFormatHandler> Owners => _byExtension;
+
+    /// <summary>Extensiones que reclaman varios formatos: el primero gana y los demás no reciben esos archivos.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<IBookFormatHandler>> Conflicts =>
+        Handlers.SelectMany(h => h.Extensions.Select(e => (Ext: Normalize(e), Handler: h)))
+            .GroupBy(x => x.Ext, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Select(x => x.Handler).Distinct().Count() > 1)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<IBookFormatHandler>)g.Select(x => x.Handler).Distinct().ToList(), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>El formato de un archivo por su extensión, o null si es EPUB u otro que ningún plugin reconoce.</summary>
     public IBookFormatHandler? Find(string? path)
     {
@@ -45,11 +55,37 @@ public sealed class BookFormatRegistry
     public bool IsBookFile(string path) =>
         Path.GetExtension(path).Equals(".epub", StringComparison.OrdinalIgnoreCase) || Find(path) != null;
 
-    /// <summary>Identificador del formato que reciben las apps ("epub", "comic"…).</summary>
-    public string FormatOf(string? path) => Find(path)?.FormatId ?? EpubFormat;
+    /// <summary>Visor para un libro cuyo formato es de un plugin que no está activo: las apps no lo abren.</summary>
+    public const string UnavailableReader = "unavailable";
 
-    /// <summary>Visor que deben usar las apps: "epub" o "pages".</summary>
-    public string ReaderOf(string? path) => Find(path) is { } handler ? ReaderName(handler.ReaderKind) : EpubReader;
+    /// <summary>
+    /// Qué plugin atendía cada extensión (".cbz" → cómics), recordado de arranques anteriores en
+    /// <see cref="PluginFormatOwners"/>. Sirve para decir «necesita el plugin X» si ese plugin se desactiva o se quita.
+    /// </summary>
+    public IReadOnlyDictionary<string, PluginFormatOwner> KnownOwners { get; private set; } =
+        new Dictionary<string, PluginFormatOwner>(StringComparer.OrdinalIgnoreCase);
+
+    public void SetKnownOwners(IReadOnlyDictionary<string, PluginFormatOwner> owners) =>
+        KnownOwners = new Dictionary<string, PluginFormatOwner>(owners, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Extensiones de los plugins activos y de los que lo estuvieron (para no dar sus archivos por perdidos).</summary>
+    public IReadOnlyCollection<string> KnownExtensions => Extensions.Union(KnownOwners.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+
+    // Un libro sin archivo (solo audio) o un .epub lo lee el núcleo; cualquier otra extensión necesita su plugin
+    private static bool IsCoreFile(string? path) =>
+        string.IsNullOrEmpty(path) || Path.GetExtension(path).Equals(".epub", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Identificador del formato que reciben las apps ("epub", "comic"…).</summary>
+    public string FormatOf(string? path) =>
+        Find(path)?.FormatId ?? (IsCoreFile(path) ? EpubFormat : KnownOwners.GetValueOrDefault(Path.GetExtension(path))?.FormatId ?? "unknown");
+
+    /// <summary>Visor que deben usar las apps: "epub", "pages" o <see cref="UnavailableReader"/> si falta su plugin.</summary>
+    public string ReaderOf(string? path) =>
+        Find(path) is { } handler ? ReaderName(handler.ReaderKind) : IsCoreFile(path) ? EpubReader : UnavailableReader;
+
+    /// <summary>Nombre del plugin que hace falta para abrir el libro, si no está activo (null si se puede abrir o no se sabe).</summary>
+    public string? RequiredPluginOf(string? path) =>
+        Find(path) != null || IsCoreFile(path) ? null : KnownOwners.GetValueOrDefault(Path.GetExtension(path))?.PluginName;
 
     public static string ReaderName(ReaderKind kind) => kind switch
     {
