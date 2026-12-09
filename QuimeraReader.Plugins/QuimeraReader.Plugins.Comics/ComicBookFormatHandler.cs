@@ -22,6 +22,9 @@ public sealed class ComicBookFormatHandler : IBookFormatHandler
 
     public ReaderKind ReaderKind => ReaderKind.Pages;
 
+    // Las apps guardan las páginas para leer sin conexión (contrato 1.3).
+    public OfflineMode Offline => OfflineMode.Pages;
+
     public Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default) =>
         ReadMetadataAsync(path, null, cancellationToken);
 

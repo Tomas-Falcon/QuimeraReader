@@ -124,7 +124,7 @@ else
                         }
                         @if (_book.HasEpub)
                         {
-                            @if (_book.IsPageBook)
+                            @if (_book.IsPageBook || _book.Format == "comic")
                             {
                                 <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-images"></i> @Translation["Badge_Comic"]</RadzenBadge>
                             }
@@ -152,6 +152,21 @@ else
                     else
                     {
                         <p class="text-muted fst-italic mb-4">@Translation["BookDetails_NoDescription"]</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_book.MetadataSource))
+                    {
+                        @* Cita del servicio del que salieron los datos (Comic Vine lo exige en sus condiciones de uso) *@
+                        <p class="small text-muted mb-4">
+                            @Translation["BookDetails_DataFrom"]
+                            @if (!string.IsNullOrWhiteSpace(_book.MetadataSourceUrl) && _book.MetadataSourceUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <a href="@_book.MetadataSourceUrl" target="_blank" rel="noopener noreferrer">@_book.MetadataSource</a>
+                            }
+                            else
+                            {
+                                <span>@_book.MetadataSource</span>
+                            }
+                        </p>
                     }
                     
                     <div class="d-flex align-items-center gap-2 mt-4" style="max-width: 400px;">
@@ -181,6 +196,12 @@ else
                         @if (!_book.HasEpub && !_book.HasAudio)
                         {
                             <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="block" Text="@Translation["BookDetails_FileNotAvailable"]" />
+                        }
+                        else if (_book.IsUnavailable)
+                        {
+                            @* Su formato es de un plugin desactivado o desinstalado: no se abre hasta reactivarlo *@
+                            <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="extension_off"
+                                          Text="@(_book.RequiredPlugin != null ? string.Format(Translation["BookDetails_NeedsPlugin"], _book.RequiredPlugin) : Translation["Reader_NeedsPluginTitle"])" />
                         }
                         else
                         {
@@ -222,10 +243,9 @@ else
                     </div>
 
                     <div class="mt-4 pt-4" style="border-top: 1px solid var(--qr-border);">
-                        @if (_book.IsPageBook)
+                        @if (_book.IsUnavailable || !_book.CanGoOffline)
                         {
-                            @* El visor de cómics pide las páginas al servidor: descargar el archivo no permitiría leerlo sin conexión *@
-                            <p class="small text-muted mb-4"><i class="bi bi-cloud-slash me-2"></i>@Translation["Pages_NeedsConnection"]</p>
+                            @* Sin su plugin, o si su plugin no lo permite, no se descarga *@
                         }
                         else
                         {

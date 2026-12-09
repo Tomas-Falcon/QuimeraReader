@@ -188,7 +188,7 @@ public class BooksController : ControllerBase
             var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
             result = result with
             {
-                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath) }).ToList()
+                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath), RequiredPlugin = formats.RequiredPluginOf(b.FilePath), Offline = formats.OfflineOf(b.FilePath) }).ToList()
             };
             return Ok(result);
         }
@@ -251,7 +251,11 @@ public class BooksController : ControllerBase
             TotalPages = book.TotalPages,
             // Formato del archivo ("epub", "comic"…) y visor que deben usar las apps ("epub" o "pages")
             Format = formats.FormatOf(book.EpubFilePath),
-            Reader = formats.ReaderOf(book.EpubFilePath)
+            Reader = formats.ReaderOf(book.EpubFilePath),
+            RequiredPlugin = formats.RequiredPluginOf(book.EpubFilePath),
+            Offline = formats.OfflineOf(book.EpubFilePath),
+            MetadataSource = book.MetadataSource,
+            MetadataSourceUrl = book.MetadataSourceUrl
         });
     }
 
@@ -553,6 +557,8 @@ public class BooksController : ControllerBase
         bool isAudio = UploadAudioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
 
         var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
+        if (!isAudio && formats.RequiredPluginOf(file.FileName) is { } missingPlugin)
+            return BadRequest($"Para subir archivos {Path.GetExtension(file.FileName).ToLowerInvariant()} hace falta el plugin «{missingPlugin}», que está desactivado o no instalado.");
         if (!formats.IsBookFile(file.FileName) && !isAudio)
             return BadRequest($"Solo se permiten libros ({string.Join(", ", new[] { ".epub" }.Concat(formats.Extensions))}) o audios compatibles (.mp3, .m4b, .m4a, .wav).");
 

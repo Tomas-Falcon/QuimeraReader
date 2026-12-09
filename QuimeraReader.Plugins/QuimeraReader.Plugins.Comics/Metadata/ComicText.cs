@@ -43,6 +43,29 @@ public static partial class ComicText
         return 2.0 * common / (ta.Count + tb.Count);
     }
 
+    /// <summary>
+    /// Parecido letra a letra de 0 a 1 (distancia de edición): para variantes de una misma palabra en otro idioma
+    /// ("invencible" e "invincible" = 0,9), que <see cref="Similarity"/>, por palabras, da por distintas.
+    /// </summary>
+    public static double CharSimilarity(string? a, string? b)
+    {
+        var x = Normalize(a);
+        var y = Normalize(b);
+        if (x.Length == 0 || y.Length == 0) return 0;
+        if (x == y) return 1;
+        var previous = new int[y.Length + 1];
+        var current = new int[y.Length + 1];
+        for (var j = 0; j <= y.Length; j++) previous[j] = j;
+        for (var i = 1; i <= x.Length; i++)
+        {
+            current[0] = i;
+            for (var j = 1; j <= y.Length; j++)
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1));
+            (previous, current) = (current, previous);
+        }
+        return 1.0 - (double)previous[y.Length] / Math.Max(x.Length, y.Length);
+    }
+
     /// <summary>El mejor parecido entre <paramref name="wanted"/> y cualquiera de los títulos de un resultado.</summary>
     public static double BestSimilarity(string? wanted, IEnumerable<string?> titles) =>
         titles.Select(t => Similarity(wanted, t)).DefaultIfEmpty(0).Max();

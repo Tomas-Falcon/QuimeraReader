@@ -50,6 +50,13 @@ public class Book
 
     // Metadata Tracking
     public bool IsMetadataComplete { get; set; } = false;
+
+    /// <summary>
+    /// Servicio del que salieron los metadatos o la portada ("Comic Vine", "Google Books"…) y la ficha del libro allí.
+    /// La ficha del libro los cita: algunos servicios lo exigen en sus condiciones de uso.
+    /// </summary>
+    public string? MetadataSource { get; set; }
+    public string? MetadataSourceUrl { get; set; }
     
     // Sincronización
     public bool IsReadInHardcover { get; set; }

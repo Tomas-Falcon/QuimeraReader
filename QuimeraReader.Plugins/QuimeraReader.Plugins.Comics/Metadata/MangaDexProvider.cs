@@ -18,7 +18,7 @@ public sealed class MangaDexProvider : ComicMetadataProvider
     public override string Id => ProviderId;
     public override string Name => "MangaDex";
 
-    public override async Task<IReadOnlyList<MetadataResult>> SearchAsync(MetadataQuery query, CancellationToken cancellationToken = default)
+    protected override async Task<IReadOnlyList<MetadataResult>> FindAsync(MetadataQuery query, CancellationToken cancellationToken)
     {
         if (!MayMatchAsianCatalog(query)) return [];
         var (series, number) = Target(query);

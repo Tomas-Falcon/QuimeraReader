@@ -104,4 +104,9 @@ public sealed record MetadataResult
     public string? Universe { get; init; }
     /// <summary>Editorial tal como la da el servicio ("DC Comics").</summary>
     public string? Publisher { get; init; }
+    /// <summary>
+    /// (Contrato 1.2) Página https del resultado en el servicio. Si se aplica, la ficha del libro enlaza ahí con el
+    /// nombre del proveedor: algunos servicios (Comic Vine) exigen citarlos donde se muestran sus datos.
+    /// </summary>
+    public string? SourceUrl { get; init; }
 }

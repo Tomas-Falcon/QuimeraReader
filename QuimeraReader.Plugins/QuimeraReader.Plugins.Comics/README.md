@@ -2,9 +2,12 @@
 
 Reads comic and manga archives in QuimeraReader: the scanner imports them, the server serves their pages and every
 app (web, Android, Windows, desktop) opens them in a page viewer, either page by page (with manga mode and double
-page) or as a vertical scroll for webtoons, with zoom and progress synced across devices.
+page) or as a vertical scroll for webtoons, with zoom and progress synced across devices. The plugin declares
+`OfflineMode.Pages`, so turning on *Available offline* on a comic makes the apps save its pages to read it without a
+connection.
 
-It ships **built into the server** and is always on, but it is written exactly like a third-party plugin: it only
+It ships **built into the server** and is on by default (an admin can turn it off in *Settings → System → Plugins*:
+your comics stay in the library and open again when you turn it back on), but it is written exactly like a third-party plugin: it only
 uses the public contracts in [`QuimeraReader.Plugins.Abstractions`](../QuimeraReader.Plugins.Abstractions) and
 nothing from the server. Read it as the reference example for [writing your own plugin](../README.md).
 
@@ -82,9 +85,31 @@ How a match is chosen:
 - AniList and MangaDex only hold Asian comics. When importing, they apply their data only if the file says it's
   manga/manhwa/manhua/webtoon (ComicInfo) or the author is known: by title alone, Image Comics' "Invincible" matched
   a Korean manhwa with the same name. In the cover and metadata search the admin chooses, so they always answer.
+- Comic Vine picks **the issue** of a file in three steps:
+  1. It searches the series and adds the **original of every translation**: Comic Vine links Aleta's "Invencible"
+     (Spanish) to Image's "Invincible", which a search for "Invencible" never returns.
+  2. A file with a range ("Invencible #9-13") is a collected volume: it takes the volume that says it collects
+     exactly those issues ("Collects Invincible #9-13" is Aleta's volume 5). Collected editions are numbered by
+     volume, so their number 9 is not "#9".
+  3. Otherwise, that issue number in a series that isn't a collected edition (the original). When several series have
+     that number ("Marvel Team-Up" 1972, 1997, 2005…), the rest of the file's title decides: "Marvel Team-Up 14 -
+     Spider-Man Conoce a Invencible" is 2005's "Spider-Man Meets Invincible".
+
+  The universe is the story's (Image, Marvel), not the translator's (Aleta, Panini). On import, a numbered book only
+  takes the data of its issue: if the issue isn't found, nothing is applied (never the whole series' synopsis).
+  Issue lists are fetched once per series and cached, so importing 40 volumes of a series costs a handful of requests
+  plus one per volume.
 - Comic Vine needs an API key: *Settings → System → Plugins → Comic Vine API key* (free at
   comicvine.gamespot.com/api). Without it, it isn't queried. The key is stored on the server and never sent back.
 - **Only metadata and cover images** are requested. The plugin never downloads pages or chapters from any service.
+
+#### Comic Vine's terms
+
+Comic Vine's API is free for **non-commercial** use and asks for no more than 200 requests per resource per hour, no
+bursts, cached responses and a **link back** wherever its data is shown. The plugin follows them: every request goes
+through `ComicVineLimiter` (at most 180 per resource and hour, one every 1.5 s, responses cached for 24 h, and 15
+minutes of silence if Comic Vine says the limit was hit), and a book whose data came from Comic Vine shows *Data:
+Comic Vine* with a link to its page there. Each server uses its own key; nothing from Comic Vine leaves your server.
 
 
 ## How it plugs in

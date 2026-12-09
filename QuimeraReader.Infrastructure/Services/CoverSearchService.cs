@@ -56,6 +56,8 @@ public class CoverSearchService
         public List<string> Categories { get; set; } = new();
         public double? Rating { get; set; }
         public int? RatingsCount { get; set; }
+        /// <summary>Ficha del resultado en el servicio (https), para citarlo si se elige.</summary>
+        public string? SourceUrl { get; set; }
         /// <summary>El autor del resultado coincide con el del libro (los que no, suelen ser otro libro).</summary>
         public bool AuthorMatches { get; set; }
     }
@@ -70,6 +72,8 @@ public class CoverSearchService
         public List<string> Categories { get; set; } = new();
         public double? Rating { get; set; }
         public int? RatingsCount { get; set; }
+        /// <summary>Ficha del resultado elegido en el servicio, para citarlo en la ficha del libro.</summary>
+        public string? SourceUrl { get; set; }
     }
 
     public async Task<List<CoverOption>> SearchAsync(Book book, string? title, string? author, string? provider, CancellationToken cancellationToken = default)
@@ -154,6 +158,7 @@ public class CoverSearchService
                 Categories = c.Categories,
                 Rating = c.Rating,
                 RatingsCount = c.RatingsCount,
+                SourceUrl = c.SourceUrl,
                 AuthorMatches = bookAuthor == null || c.Authors.Count == 0 || CoverPolicy.AuthorsMatch(bookAuthor, c.Authors)
             });
         }
@@ -210,6 +215,12 @@ public class CoverSearchService
         await File.WriteAllBytesAsync(path, bytes!, cancellationToken);
         book.CoverImagePath = path;
         book.MarkCoverChanged(); // mismo nombre de archivo con otros bytes: la URL de la portada tiene que cambiar
+        if (request.Provider != EpubProvider && !string.IsNullOrWhiteSpace(request.Provider))
+        {
+            // La portada (y quizá la sinopsis) son de ese servicio: la ficha del libro lo cita
+            book.MetadataSource = request.Provider.Trim();
+            book.MetadataSourceUrl = QuimeraReader.Infrastructure.Providers.PluginMetadataProvider.SafeUrl(request.SourceUrl);
+        }
 
         if (request.FillMissingMetadata)
         {

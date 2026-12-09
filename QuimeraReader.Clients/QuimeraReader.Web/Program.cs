@@ -23,6 +23,7 @@ builder.Services.AddScoped<QuimeraReader.Shared.Services.UploadService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.CollectionsService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.INetworkStateService, QuimeraReader.Web.Services.WebNetworkStateService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.ILocalBookRepository, QuimeraReader.Web.Services.WebLocalBookRepository>();
+builder.Services.AddScoped<QuimeraReader.Shared.Services.IOfflinePageStore, QuimeraReader.Web.Services.WebOfflinePageStore>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.IOfflineSyncWorker, QuimeraReader.Web.Services.WebOfflineSyncWorker>();
 builder.Services.AddScoped<IServerConfigService, QuimeraReader.Web.Services.WebServerConfigService>();
 builder.Services.AddRadzenComponents();

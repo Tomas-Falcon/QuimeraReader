@@ -61,6 +61,8 @@ public class Program
         appBuilder.Services.AddScoped<ILocalBookRepository, DesktopLocalBookRepository>();
         appBuilder.Services.AddSingleton<IOfflineSyncWorker, DesktopOfflineSyncWorker>();
         appBuilder.Services.AddSingleton<ILocalMediaServer, DesktopLocalMediaServer>();
+        appBuilder.Services.AddSingleton<QuimeraReader.Shared.Services.IOfflinePageStore>(sp => new QuimeraReader.Shared.Services.FileOfflinePageStore(
+            DesktopStorage.AppDataDirectory, sp.GetService<ILocalMediaServer>()));
 
         // Register Root Component
         appBuilder.RootComponents.Add<Routes>("#app");

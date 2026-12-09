@@ -39,6 +39,19 @@ public record Book
     /// <summary>Visor con el que se abre: "epub" (null en datos antiguos) o "pages" (cómic, manga).</summary>
     public string? Reader { get; set; }
     public bool IsPageBook => Reader == "pages";
+    /// <summary>El formato es de un plugin desactivado o desinstalado: no se puede abrir (ver <see cref="RequiredPlugin"/>).</summary>
+    public bool IsUnavailable => Reader == "unavailable";
+    /// <summary>Plugin que hace falta para abrirlo, si no está activo.</summary>
+    public string? RequiredPlugin { get; set; }
+    /// <summary>Cómo se guarda sin conexión: "file" (EPUB, audio), "pages" (lo declara su plugin) o "none".</summary>
+    public string? Offline { get; set; }
+    /// <summary>Las apps guardan sus páginas para leerlo sin conexión (lo pide su plugin).</summary>
+    public bool OfflinePages => Offline == "pages";
+    /// <summary>Se puede descargar. Un servidor antiguo no manda Offline: entonces solo los EPUB y el audio.</summary>
+    public bool CanGoOffline => Offline is null ? !IsPageBook && !IsUnavailable : Offline != "none" || HasAudio;
+    /// <summary>Servicio del que salieron sus datos (p. ej. Comic Vine) y su ficha allí: se citan en el detalle.</summary>
+    public string? MetadataSource { get; set; }
+    public string? MetadataSourceUrl { get; set; }
     
     /// <summary>Versión de la portada en el servidor: cambia con cada portada nueva, así que la URL cambia sola.</summary>
     public long CoverVersion { get; init; }

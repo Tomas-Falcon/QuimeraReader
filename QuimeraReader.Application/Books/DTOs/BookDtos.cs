@@ -37,6 +37,13 @@ public record BookDto
     /// <summary>Formato ("epub", "comic"…) y visor ("epub" o "pages"): los rellena la API, que conoce los plugins.</summary>
     public string? Format { get; init; }
     public string? Reader { get; init; }
+    /// <summary>Plugin que hace falta para abrirlo si está desactivado o desinstalado (Reader = "unavailable").</summary>
+    public string? RequiredPlugin { get; init; }
+    /// <summary>Cómo se guarda para leer sin conexión: "file", "pages" (lo decide su plugin) o "none".</summary>
+    public string? Offline { get; init; }
+    /// <summary>Servicio del que salieron sus datos y su ficha allí, para citarlo.</summary>
+    public string? MetadataSource { get; init; }
+    public string? MetadataSourceUrl { get; init; }
 
     /// <summary>Ruta del archivo, solo para deducir Format y Reader en la API: nunca sale del servidor.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

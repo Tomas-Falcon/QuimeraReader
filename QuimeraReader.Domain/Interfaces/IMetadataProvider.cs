@@ -15,6 +15,8 @@ public class BookMetadata
     /// <summary>Votos de AverageRating: sin ellos no se sabe si la puntuación es fiable.</summary>
     public int? RatingsCount { get; set; }
     public string? Source { get; set; }
+    /// <summary>Página https del resultado en el servicio, para citarlo en la ficha del libro.</summary>
+    public string? SourceUrl { get; set; }
     /// <summary>Universo de la saga ("DC", "Marvel"), si el servicio lo sabe: se pone a la saga que aún no tiene.</summary>
     public string? Universe { get; set; }
 }
@@ -30,6 +32,8 @@ public class CoverCandidate
     public List<string> Categories { get; set; } = new();
     public double? Rating { get; set; }
     public int? RatingsCount { get; set; }
+    /// <summary>Página https del resultado en el servicio, para citarlo si se aplica.</summary>
+    public string? SourceUrl { get; set; }
 }
 
 public interface IMetadataProvider

@@ -296,7 +296,7 @@
                         }
                         else if (!_pluginStatus.Enabled)
                         {
-                            <p class="text-muted small mb-0">@((MarkupString)TranslationService["Settings_PluginsDisabledDesc"])</p>
+                            <p class="text-muted small mb-3">@((MarkupString)TranslationService["Settings_PluginsDisabledDesc"])</p>
                         }
                         else
                         {
@@ -312,6 +312,14 @@
                                 </div>
                             }
                         }
+                        @if (_pluginStatus?.RestartRequired == true)
+                        {
+                            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mt-3 mb-0 py-2 small" role="status">
+                                <RadzenIcon Icon="restart_alt" />
+                                <span class="flex-grow-1">@TranslationService["Settings_PluginsRestartNeeded"]</span>
+                                <RadzenButton Text="@TranslationService["Settings_RestartServer"]" Icon="restart_alt" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Warning" Click="RestartContainerAsync" />
+                            </div>
+                        }
                         @if (_pluginStatus?.Plugins is { Count: > 0 } plugins)
                         {
                             <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginsLoaded"]</h6>
@@ -319,8 +327,11 @@
                                 @* Los oficiales (publicados por QuimeraReader) primero *@
                                 @foreach (var plugin in plugins.OrderByDescending(p => p.Official))
                                 {
-                                    <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
-                                        <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : "error")" class="@(plugin.Loaded ? "text-success" : "text-warning")" />
+                                    var pending = PendingFor(plugin.Id);
+                                    var savedOn = !IsPluginDisabled(plugin.Id);
+                                    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-top">
+                                        <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : plugin.Disabled ? "pause_circle" : "error")"
+                                                    class="@(plugin.Loaded ? "text-success" : plugin.Disabled ? "text-muted" : "text-warning")" />
                                         <span class="fw-semibold">@plugin.Name</span>
                                         <span class="text-muted">@plugin.Version</span>
                                         @if (plugin.Official)
@@ -330,9 +341,92 @@
                                             </span>
                                         }
                                         <span class="badge bg-secondary">@(plugin.Source == "bundled" ? TranslationService["Settings_PluginBundled"] : TranslationService["Settings_PluginExternal"])</span>
-                                        @if (!plugin.Loaded && !string.IsNullOrEmpty(plugin.Error))
+                                        @if (!string.IsNullOrEmpty(plugin.Replaces))
+                                        {
+                                            <span class="badge bg-info text-dark">@string.Format(TranslationService["Settings_PluginReplaces"], plugin.Replaces)</span>
+                                        }
+                                        @if (plugin.Disabled)
+                                        {
+                                            <span class="badge bg-secondary">@TranslationService["Settings_PluginDisabled"]</span>
+                                        }
+                                        <span class="ms-auto d-flex align-items-center gap-2">
+                                            @if (plugin.Source != "bundled")
+                                            {
+                                                @if (pending?.Action == "remove")
+                                                {
+                                                    <RadzenButton Text="@TranslationService["Settings_PluginCancelPending"]" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Light"
+                                                                  Disabled="@_pluginBusy" Click="@(() => CancelPendingPluginAsync(plugin.Id))" />
+                                                }
+                                                else
+                                                {
+                                                    <RadzenButton Text="@TranslationService["Settings_PluginUninstall"]" Icon="delete" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Danger" Variant="Radzen.Variant.Outlined"
+                                                                  Disabled="@_pluginBusy" Click="@(() => UninstallPluginAsync(plugin))" />
+                                                }
+                                            }
+                                            <RadzenSwitch Value="@savedOn" ValueChanged="@((bool v) => SetPluginEnabledAsync(plugin, v))" Disabled="@_pluginBusy"
+                                                          aria-label="@string.Format(TranslationService["Settings_PluginToggle"], plugin.Name)" />
+                                        </span>
+                                        @if (!string.IsNullOrEmpty(plugin.Description))
+                                        {
+                                            <span class="text-muted w-100">@plugin.Description</span>
+                                        }
+                                        @if (!plugin.Loaded && !plugin.Disabled && !string.IsNullOrEmpty(plugin.Error))
                                         {
                                             <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginNotLoaded"], plugin.Error)</span>
+                                        }
+                                        @if (pending != null)
+                                        {
+                                            <span class="text-info w-100">@PendingText(pending)</span>
+                                        }
+                                        else if (savedOn == plugin.Disabled)
+                                        {
+                                            <span class="text-info w-100">@TranslationService[savedOn ? "Settings_PluginWillEnable" : "Settings_PluginWillDisable"]</span>
+                                        }
+                                    </li>
+                                }
+                                @* Paquetes nuevos (de un id que aún no existe) esperando al reinicio *@
+                                @foreach (var pending in (_pluginStatus.Pending ?? []).Where(p => p.Action == "install" && !plugins.Any(x => x.Id.Equals(p.Id, StringComparison.OrdinalIgnoreCase))))
+                                {
+                                    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-top">
+                                        <RadzenIcon Icon="schedule" class="text-info" />
+                                        <span class="fw-semibold">@(pending.Name ?? pending.Id)</span>
+                                        <span class="text-muted">@pending.Version</span>
+                                        <span class="text-info flex-grow-1">@PendingText(pending)</span>
+                                        <RadzenButton Text="@TranslationService["Settings_PluginCancelPending"]" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Light"
+                                                      Disabled="@_pluginBusy" Click="@(() => CancelPendingPluginAsync(pending.Id))" />
+                                    </li>
+                                }
+                            </ul>
+                            <p class="text-muted small mt-2 mb-0">@TranslationService["Settings_PluginsDisableKeepsData"]</p>
+                        }
+                        @if (_pluginStatus?.CanInstall == true)
+                        {
+                            <div class="border-top pt-3 mt-3">
+                                <h6 class="fw-bold mb-1">@TranslationService["Settings_PluginInstall"]</h6>
+                                <p class="text-muted small mb-2">@TranslationService["Settings_PluginInstallDesc"]</p>
+                                <label class="btn btn-sm btn-outline-primary mb-0 @(_pluginBusy ? "disabled" : "")" for="qr-plugin-zip">
+                                    <RadzenIcon Icon="upload_file" Style="font-size: 1.1em; vertical-align: -3px;" /> @TranslationService["Settings_PluginInstallPick"]
+                                </label>
+                                <InputFile id="qr-plugin-zip" class="d-none" accept=".zip,application/zip" OnChange="InstallPluginAsync" disabled="@_pluginBusy" />
+                            </div>
+                        }
+                        @if (_pluginStatus?.Formats is { Count: > 0 } pluginFormats)
+                        {
+                            @* Qué plugin abre cada extensión; las de un plugin apagado, en aviso; si dos la piden, quién gana *@
+                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginFormats"]</h6>
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach (var format in pluginFormats)
+                                {
+                                    <li class="d-flex flex-wrap gap-2 py-1 border-top">
+                                        <code>@format.Extension</code>
+                                        <span>→ @format.PluginName</span>
+                                        @if (!format.Active)
+                                        {
+                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginFormatInactive"], format.PluginName)</span>
+                                        }
+                                        @if (format.Contenders is { Count: > 0 } contenders)
+                                        {
+                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginFormatConflict"], string.Join(", ", contenders), format.PluginName)</span>
                                         }
                                     </li>
                                 }

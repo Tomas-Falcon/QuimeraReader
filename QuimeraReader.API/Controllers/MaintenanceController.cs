@@ -52,7 +52,7 @@ public class MaintenanceController : ControllerBase
             var (libraryRoot, incoming) = await GetFoldersAsync(db, token);
             // Con los formatos de los plugins: un cómic movido de carpeta también se reencuentra
             var formats = services.GetRequiredService<BookFormatRegistry>();
-            return await LibraryFileAudit.RunAsync(db, libraryRoot, new[] { libraryRoot, incoming, "/library", "/media" }!, apply, token, progress, formats.Extensions.Append(".epub"));
+            return await LibraryFileAudit.RunAsync(db, libraryRoot, new[] { libraryRoot, incoming, "/library", "/media" }!, apply, token, progress, formats.KnownExtensions.Append(".epub"));
         });
         return started ? Accepted(_runner.GetStatus(MissingFilesJob)) : Conflict(_runner.GetStatus(MissingFilesJob));
     }

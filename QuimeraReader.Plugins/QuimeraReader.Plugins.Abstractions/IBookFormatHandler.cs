@@ -15,7 +15,8 @@ public enum ReaderKind
 /// <list type="bullet">
 /// <item>recoja sus archivos al escanear la carpeta de entrada y al subirlos;</item>
 /// <item>los importe con el mismo flujo que un EPUB (duplicados, caché de metadatos, proveedores, organización);</item>
-/// <item>sirva sus páginas en <c>GET api/media/books/{id}/pages</c> y <c>/pages/{n}</c>.</item>
+/// <item>sirva sus páginas en <c>GET api/media/books/{id}/pages</c> y <c>/pages/{n}</c>;</item>
+/// <item>si lo declara (<see cref="Offline"/>), deje a las apps guardarlo para leer sin conexión.</item>
 /// </list>
 /// Las apps no cargan código de plugins: abren estos libros con su visor de páginas (<see cref="ReaderKind.Pages"/>).
 /// </summary>
@@ -42,6 +43,12 @@ public interface IBookFormatHandler
 
     /// <summary>Abre el archivo para servir sus páginas. Quien llama libera el resultado.</summary>
     IPageSource OpenPages(string path);
+
+    /// <summary>
+    /// Si sus libros se pueden leer sin conexión y cómo (contrato 1.3). Lo decide el plugin: por defecto
+    /// <see cref="OfflineMode.None"/>, así un formato no se descarga a los dispositivos sin que su plugin lo pida.
+    /// </summary>
+    OfflineMode Offline => OfflineMode.None;
 }
 
 /// <summary>Las páginas de un libro de imágenes, en orden de lectura.</summary>
@@ -60,6 +67,27 @@ public interface IPageSource : IDisposable
 
     /// <summary>Abre la imagen de la página <paramref name="index"/> (desde 0) y devuelve también su tipo MIME.</summary>
     (Stream Content, string ContentType) OpenPage(int index);
+
+    /// <summary>
+    /// La página que se guarda en el dispositivo para leer sin conexión (contrato 1.3, con <see cref="OfflineMode.Pages"/>).
+    /// Por defecto la misma que <see cref="OpenPage"/>; un plugin puede entregar otra (más ligera, recomprimida…).
+    /// </summary>
+    (Stream Content, string ContentType) OpenOfflinePage(int index) => OpenPage(index);
+}
+
+/// <summary>
+/// Cómo se lleva un libro de un formato a un dispositivo para leerlo sin conexión (contrato 1.3). Las apps no ejecutan
+/// código de plugins: ofrecen maneras genéricas de guardar un libro y el plugin elige cuál usa su formato.
+/// </summary>
+public enum OfflineMode
+{
+    /// <summary>No se puede leer sin conexión: las apps no ofrecen descargarlo.</summary>
+    None,
+    /// <summary>
+    /// Las apps guardan las páginas que entrega el plugin (<see cref="IPageSource.OpenOfflinePage"/>) y su índice, y
+    /// las leen con su visor de páginas. Solo para formatos con <see cref="ReaderKind.Pages"/>.
+    /// </summary>
+    Pages,
 }
 
 /// <summary>Sentido de lectura de las páginas.</summary>

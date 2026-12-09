@@ -21,7 +21,19 @@ public abstract class ComicMetadataProvider : IBookMetadataProvider
     public IReadOnlyCollection<string> FormatIds { get; } = [ComicBookFormatHandler.Id];
     public virtual IReadOnlyList<PluginSetting> Settings => [];
 
-    public abstract Task<IReadOnlyList<MetadataResult>> SearchAsync(MetadataQuery query, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Al importar (<see cref="MetadataQuery.Interactive"/> false) los resultados van sin portada: la de un cómic es su
+    /// primera página, la de la edición que tienes (la española de Aleta, no la original de Image). En el buscador de
+    /// portadas sí se ofrecen, y elige el usuario.
+    /// </summary>
+    public async Task<IReadOnlyList<MetadataResult>> SearchAsync(MetadataQuery query, CancellationToken cancellationToken = default)
+    {
+        var results = await FindAsync(query, cancellationToken);
+        return query.Interactive ? results : results.Select(r => r with { CoverImageUrl = null }).ToList();
+    }
+
+    /// <summary>La búsqueda de cada servicio.</summary>
+    protected abstract Task<IReadOnlyList<MetadataResult>> FindAsync(MetadataQuery query, CancellationToken cancellationToken);
 
     /// <summary>
     /// Qué serie y qué número buscar: los que trae la consulta (de ComicInfo.xml o de la saga del libro) o, si no, los

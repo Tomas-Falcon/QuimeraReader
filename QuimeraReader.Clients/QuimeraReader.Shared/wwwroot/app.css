@@ -814,6 +814,11 @@ body .rz-sidebar.qr-sidebar {
         padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
     }
 
+    /* El menú lateral llega hasta abajo: sin esto la barra inferior tapa su final (la versión) */
+    .qr-nav {
+        padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    }
+
     .playlist-drawer {
         position: fixed !important;
         left: 0 !important;

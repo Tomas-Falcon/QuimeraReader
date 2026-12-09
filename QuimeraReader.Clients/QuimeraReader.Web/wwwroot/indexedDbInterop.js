@@ -158,6 +158,83 @@ window.quimeraIndexedDb = {
         });
     },
     
+    // ---- Páginas de cómics (y otros libros de páginas) sin conexión: "page0", "page1"… y su índice en "pagesIndex" ----
+
+    /** Guarda el índice de páginas (JSON) una vez bajadas todas: marca el libro como completo. */
+    savePagesIndex: async function(bookId, indexJson) {
+        const db = await getDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction('book_files', 'readwrite');
+            const store = tx.objectStore('book_files');
+            const getReq = store.get(bookId);
+            getReq.onsuccess = () => {
+                const data = getReq.result || { id: bookId };
+                data.pagesIndex = indexJson;
+                const putReq = store.put(data);
+                putReq.onsuccess = () => resolve(true);
+                putReq.onerror = () => reject(putReq.error);
+            };
+            getReq.onerror = () => reject(getReq.error);
+        });
+    },
+
+    /** Qué páginas hay ya guardadas (para seguir una descarga interrumpida) y si el índice está. */
+    getPagesState: async function(bookId) {
+        const db = await getDb();
+        return new Promise((resolve, reject) => {
+            const request = db.transaction('book_files', 'readonly').objectStore('book_files').get(bookId);
+            request.onsuccess = () => {
+                const data = request.result || {};
+                const pages = Object.keys(data).filter(k => /^page\d+$/.test(k) && data[k]).map(k => parseInt(k.substring(4)));
+                resolve({ index: data.pagesIndex || null, pages: pages });
+            };
+            request.onerror = () => reject(request.error);
+        });
+    },
+
+    /** El índice y una URL blob: por página, o null si el libro no está completo. */
+    getPageSet: async function(bookId) {
+        const db = await getDb();
+        return new Promise((resolve, reject) => {
+            const request = db.transaction('book_files', 'readonly').objectStore('book_files').get(bookId);
+            request.onsuccess = () => {
+                const data = request.result;
+                if (!data || !data.pagesIndex) { resolve(null); return; }
+                const count = JSON.parse(data.pagesIndex).pageCount;
+                const urls = [];
+                for (let i = 0; i < count; i++) {
+                    const blob = data['page' + i];
+                    if (!blob) { resolve(null); return; }
+                    const key = bookId + ':page' + i;
+                    let url = objectUrls.get(key);
+                    if (!url) { url = URL.createObjectURL(blob); objectUrls.set(key, url); }
+                    urls.push(url);
+                }
+                resolve({ index: data.pagesIndex, urls: urls });
+            };
+            request.onerror = () => reject(request.error);
+        });
+    },
+
+    deletePages: async function(bookId) {
+        revokeUrls(bookId + ':page');
+        const db = await getDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction('book_files', 'readwrite');
+            const store = tx.objectStore('book_files');
+            const getReq = store.get(bookId);
+            getReq.onsuccess = () => {
+                const data = getReq.result;
+                if (!data) { resolve(true); return; }
+                for (const key of Object.keys(data)) if (/^page\d+$/.test(key) || key === 'pagesIndex') delete data[key];
+                const putReq = store.put(data);
+                putReq.onsuccess = () => resolve(true);
+                putReq.onerror = () => reject(putReq.error);
+            };
+            getReq.onerror = () => reject(getReq.error);
+        });
+    },
+
     // Sync Queue logic
     enqueueSync: async function(actionJson) {
         const db = await getDb();
