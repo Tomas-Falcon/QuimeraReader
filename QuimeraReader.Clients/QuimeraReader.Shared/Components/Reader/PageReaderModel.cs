@@ -155,13 +155,14 @@ public static class ReadingModes
     };
 
     /// <summary>
-    /// Lo que eligió el lector para este libro gana; si no eligió, lo que indica el archivo (un webtoon, en cascada);
-    /// si el archivo no dice nada, la última forma que el lector eligió en cualquier libro; y si no, página a página.
+    /// Lo que eligió el lector para este libro gana; si no eligió, lo que indica el archivo (un webtoon, en cascada); y
+    /// si no, página a página. La forma elegida en otro libro no cuenta: un cómic normal se abría en cascada (donde las
+    /// flechas no pasan página) solo porque la última elección fue en un webtoon. Las tiras muy altas pasan a cascada
+    /// aparte (<see cref="IsTallPage"/>).
     /// </summary>
-    public static ReadingMode Resolve(string? bookChoice, string? fileFlow, string? lastChoice) =>
+    public static ReadingMode Resolve(string? bookChoice, string? fileFlow) =>
         FromKey(bookChoice)
         ?? (fileFlow switch { "continuous" => ReadingMode.Cascade, "paged" => ReadingMode.Paged, _ => (ReadingMode?)null })
-        ?? FromKey(lastChoice)
         ?? ReadingMode.Paged;
 
     /// <summary>Una página mucho más alta que ancha (tira de webtoon).</summary>

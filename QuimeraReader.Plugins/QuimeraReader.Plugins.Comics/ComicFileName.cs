@@ -23,7 +23,7 @@ public sealed partial record ComicFileName(string Series, double? Number, double
         name = Collapse(BracketPattern().Replace(name, " "));
         if (name.Length == 0) return null;
 
-        foreach (var pattern in new[] { HashNumber(), VolumeWord(), ChapterWord(), TrailingNumber() })
+        foreach (var pattern in new[] { HashNumber(), VolumeWord(), ChapterWord(), NumberThenSubtitle(), TrailingNumber() })
         {
             var m = pattern.Match(name);
             if (!m.Success) continue;
@@ -61,6 +61,10 @@ public sealed partial record ComicFileName(string Series, double? Number, double
     // "One Piece - Chapter 1050", "Solo Leveling c120", "Naruto Cap. 5", "Bleach Capítulo 3"
     [GeneratedRegex(@"^(?<series>.+?)[\s\-–,]+(?:chapter|ch\.?|cap(?:[ií]tulo)?\.?|c)\s*(?<num>\d+(?:\.\d+)?)(?:\s*-\s*(?<end>\d+(?:\.\d+)?))?\b", RegexOptions.IgnoreCase)]
     private static partial Regex ChapterWord();
+
+    // "Marvel Team-Up 14 - Spider-Man conoce a Invencible": número y, tras un guion o dos puntos, el título del número
+    [GeneratedRegex(@"^(?<series>.*?\D)\s+#?(?<num>\d{1,4}(?:\.\d+)?)(?:\s*-\s*(?<end>\d{1,4}(?:\.\d+)?))?\s+[-–—:]\s+\S.*$")]
+    private static partial Regex NumberThenSubtitle();
 
     // "Batman 012", "Saga - 54", "Watchmen 1-12"
     [GeneratedRegex(@"^(?<series>.*?\D)\s*[-–]?\s*(?<num>\d{1,4}(?:\.\d+)?)(?:\s*-\s*(?<end>\d{1,4}(?:\.\d+)?))?\s*$")]

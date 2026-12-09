@@ -119,14 +119,14 @@ public class PageReaderModelTests
     public void Arrow(bool right, bool rtl, int expected) => PageGestures.Arrow(right, rtl).Should().Be(expected);
 
     [Theory]
-    [InlineData("paged", "continuous", "cascade", ReadingMode.Paged)]      // lo que eligió para este libro gana
-    [InlineData(null, "continuous", "paged", ReadingMode.Cascade)]         // si no, lo que dice el archivo (webtoon)
-    [InlineData(null, "paged", "cascade", ReadingMode.Paged)]
-    [InlineData(null, null, "cascade", ReadingMode.Cascade)]               // si el archivo no dice nada, su última elección
-    [InlineData(null, null, null, ReadingMode.Paged)]                      // y si no, página a página
-    [InlineData("rara", null, "otra", ReadingMode.Paged)]
-    public void ReadingMode_Resolve(string? book, string? file, string? last, ReadingMode expected) =>
-        ReadingModes.Resolve(book, file, last).Should().Be(expected);
+    [InlineData("paged", "continuous", ReadingMode.Paged)]      // lo que eligió para este libro gana
+    [InlineData("cascade", null, ReadingMode.Cascade)]
+    [InlineData(null, "continuous", ReadingMode.Cascade)]       // si no, lo que dice el archivo (webtoon)
+    [InlineData(null, "paged", ReadingMode.Paged)]
+    [InlineData(null, null, ReadingMode.Paged)]                 // y si no, página a página (no la elección de otro libro)
+    [InlineData("rara", null, ReadingMode.Paged)]
+    public void ReadingMode_Resolve(string? book, string? file, ReadingMode expected) =>
+        ReadingModes.Resolve(book, file).Should().Be(expected);
 
     [Fact]
     public void ReadingMode_KeysRoundTrip()

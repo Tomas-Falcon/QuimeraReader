@@ -116,4 +116,40 @@ public sealed class ComicScannerTests : IAsyncLifetime
         book.Title.Should().Be("Blacksad");
         book.EpubFilePath.Should().EndWith(".cbr");
     }
+
+    [Fact]
+    public async Task Issues_GroupIntoOneSeries_InsideThePublishersUniverse()
+    {
+        // Dos números de Flash (ComicInfo con editorial) y uno de Flash: Earth-X: dos series en el universo «DC»
+        string Info(string series, string number) =>
+            $"<ComicInfo><Series>{series}</Series><Number>{number}</Number><Publisher>DC Comics</Publisher></ComicInfo>";
+        var scanner = Scanner();
+        var imported = new List<Book>();
+        foreach (var (file, series, number) in new[] { ("flash-10.cbz", "Flash", "10"), ("flash-2.cbz", "Flash", "2"), ("earthx-1.cbz", "Flash: Earth-X", "1") })
+        {
+            var source = ComicTestFiles.CreateCbz(Path.Combine(Incoming, file), [$"{file}.png"], Info(series, number));
+            var book = await scanner.ScanEpubAsync(source, "GoogleBooks");
+            _db.Books.Add(book);
+            await _db.SaveChangesAsync();
+            imported.Add(book);
+        }
+
+        var universe = await _db.Universes.Include(u => u.Series).ThenInclude(s => s.Books).SingleAsync();
+        universe.Name.Should().Be("DC");
+        universe.Series.Select(s => s.Name).Should().BeEquivalentTo("Flash", "Flash: Earth-X");
+        universe.Series.Single(s => s.Name == "Flash").Books.OrderBy(b => b.SeriesVolume).Select(b => b.SeriesVolume).Should().Equal(2d, 10d);
+    }
+
+    [Fact]
+    public async Task FileNameRange_SetsSeriesAndFirstNumber()
+    {
+        var temp = ComicTestFiles.CreateCbz(Path.Combine(_root, "upload.tmp.cbr"), ["1.png"]);
+
+        var book = await Scanner().ScanEpubAsync(temp, "GoogleBooks", "Invencible #14-19.cbr", forceMove: true);
+
+        book.Title.Should().Be("Invencible #14-19");
+        book.Series!.Name.Should().Be("Invencible");
+        book.SeriesVolume.Should().Be(14);
+        book.Series.Universe.Should().BeNull("sin ComicInfo no se sabe la editorial");
+    }
 }

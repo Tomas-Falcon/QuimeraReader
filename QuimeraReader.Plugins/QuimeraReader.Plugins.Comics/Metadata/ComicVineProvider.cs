@@ -108,6 +108,8 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         return new MetadataResult
         {
             Title = string.IsNullOrWhiteSpace(issueName) ? $"{seriesName} #{num}" : $"{seriesName} #{num}: {issueName}",
+            Publisher = Publisher(volume),
+            Universe = ComicText.UniverseName(Publisher(volume)),
             Authors = authors,
             Description = ComicText.HtmlToText(Str(issue, "description")) ?? ComicText.HtmlToText(Str(issue, "deck")),
             SeriesName = seriesName,
@@ -116,9 +118,13 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         };
     }
 
+    private static string? Publisher(JsonElement volume) => Str(Prop(volume, "publisher"), "name");
+
     private static MetadataResult VolumeResult(JsonElement volume, double? number) => new()
     {
         Title = Str(volume, "name"),
+        Publisher = Publisher(volume),
+        Universe = ComicText.UniverseName(Publisher(volume)),
         Description = ComicText.HtmlToText(Str(volume, "deck")) ?? ComicText.HtmlToText(Str(volume, "description")),
         SeriesName = Str(volume, "name"),
         SeriesNumber = number,

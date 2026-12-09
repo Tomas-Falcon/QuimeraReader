@@ -51,6 +51,7 @@ public sealed class PluginMetadataProvider : IMetadataProvider
             AverageRating = best.Rating,
             RatingsCount = best.RatingsCount,
             Source = _inner.Name,
+            Universe = best.Universe,
         };
     }
 

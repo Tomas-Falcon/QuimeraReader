@@ -246,3 +246,91 @@ public sealed class LibraryFileIndexTests
         }
     }
 }
+
+/// <summary>Universo → serie → números: lo que el plugin saca del archivo y el núcleo aplica tal cual.</summary>
+public sealed class ComicSeriesTests
+{
+    [Fact]
+    public void ComicInfo_GivesSeriesNumberRangeAndUniverse()
+    {
+        var meta = ComicInfo.Parse("""
+            <ComicInfo><Series>Flash</Series><Number>14-19</Number><Publisher>DC Comics</Publisher><Imprint>DC Black Label</Imprint></ComicInfo>
+            """)!.ToMetadata();
+        meta.SeriesName.Should().Be("Flash");
+        meta.SeriesVolume.Should().Be(14);
+        meta.SeriesVolumeEnd.Should().Be(19);
+        meta.Universe.Should().Be("DC");
+        meta.Publisher.Should().Be("DC Comics");
+    }
+
+    [Theory]
+    [InlineData("<Series>Batman</Series><Number>12</Number><Volume>2016</Volume>", "Batman (2016)", 12d)]   // otra etapa, otra serie
+    [InlineData("<Series>Batman</Series><Number>12</Number><Volume>3</Volume>", "Batman Vol. 3", 12d)]
+    [InlineData("<Series>Batman</Series><Number>12</Number><Volume>1</Volume>", "Batman", 12d)]
+    [InlineData("<Series>Berserk</Series><Volume>5</Volume>", "Berserk", 5d)]                              // manga: el tomo
+    [InlineData("<AlternateSeries>Crisis on Infinite Earths</AlternateSeries><Number>2</Number>", "Crisis on Infinite Earths", 2d)]
+    public void ComicInfo_SeriesName(string fields, string series, double number)
+    {
+        var meta = ComicInfo.Parse($"<ComicInfo>{fields}</ComicInfo>")!.ToMetadata();
+        meta.SeriesName.Should().Be(series);
+        meta.SeriesVolume.Should().Be(number);
+    }
+
+    [Theory]
+    [InlineData("DC Comics", "DC")]
+    [InlineData("Marvel Comics", "Marvel")]
+    [InlineData("Image Comics, Inc.", "Image")]
+    [InlineData("Dark Horse Comics", "Dark Horse")]
+    [InlineData("Shueisha", "Shueisha")]
+    public void Universe_FromPublisher(string publisher, string universe) =>
+        ComicText.UniverseName(publisher).Should().Be(universe);
+
+    [Fact]
+    public void Universe_FallsBackToImprintThenSeriesGroup()
+    {
+        ComicInfo.Parse("<ComicInfo><Series>X</Series><Imprint>Vertigo</Imprint></ComicInfo>")!.Universe.Should().Be("Vertigo");
+        ComicInfo.Parse("<ComicInfo><Series>X</Series><SeriesGroup>Batman Family</SeriesGroup></ComicInfo>")!.Universe.Should().Be("Batman Family");
+    }
+
+    [Theory]
+    [InlineData("Marvel Team-Up 14 - Spider-Man Conoce a Invencible.cbr", "Marvel Team-Up", 14d, null)]
+    [InlineData("Invencible #1-2.cbr", "Invencible", 1d, 2d)]
+    [InlineData("Saga Vol. 3.cbz", "Saga", 3d, null)]
+    [InlineData("Naruto Cap 12.cbz", "Naruto", 12d, null)]
+    [InlineData("Solo Leveling c012.cbz", "Solo Leveling", 12d, null)]
+    [InlineData("Berserk Tomo 4.cbr", "Berserk", 4d, null)]
+    [InlineData("Flash - Earth-X 3.cbz", "Flash - Earth-X", 3d, null)]
+    public void FileName_MoreForms(string file, string series, double number, double? end)
+    {
+        var parsed = ComicFileName.Parse(file)!;
+        parsed.Series.Should().Be(series);
+        parsed.Number.Should().Be(number);
+        parsed.NumberEnd.Should().Be(end);
+    }
+
+    [Fact]
+    public void FileName_Numbers_SortNumerically()
+    {
+        var files = new[] { "Invencible #14-19.cbr", "Invencible #5-6.cbr", "Invencible #1-2.cbr", "Invencible #101.cbr", "Invencible #20-24.cbr" };
+        files.OrderBy(f => ComicFileName.Parse(f)!.Number).Should()
+            .Equal("Invencible #1-2.cbr", "Invencible #5-6.cbr", "Invencible #14-19.cbr", "Invencible #20-24.cbr", "Invencible #101.cbr");
+    }
+
+    [Fact]
+    public async Task Handler_FileNameGivesTheIssueRange()
+    {
+        var dir = ComicTestFiles.TempDir("qr-comic-range-");
+        try
+        {
+            var path = Path.Combine(dir, "x.cbz");
+            ComicTestFiles.CreateCbz(path, ["001.png"]);
+            var meta = await new ComicBookFormatHandler().ReadMetadataAsync(path, "Invencible #14-19.cbz");
+            meta.SeriesVolume.Should().Be(14);
+            meta.SeriesVolumeEnd.Should().Be(19);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    }
+}

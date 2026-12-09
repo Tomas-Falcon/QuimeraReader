@@ -34,7 +34,8 @@ The scanner uses [`ComicInfo.xml`](https://anansi-project.github.io/docs/comicin
 |---|---|
 | `Title` (or `Series` + `Number`, e.g. "Akira 3") | Title. Without ComicInfo, the file name. |
 | `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer`, `CoverArtist`, `Editor` | Authors, writer first, without duplicates. |
-| `Series`, `Number` (or `Volume`) | Series and volume. |
+| `Series` (or `AlternateSeries`), `Number` (or `Volume`) | Series and number. A range ("14-19") orders by its first number. With a number, `Volume` tells runs apart: "Batman (2016)", "Batman Vol. 3" are separate series. |
+| `Publisher` (or `Imprint`, or `SeriesGroup`) | Universe of the series: "DC Comics" → "DC", "Image Comics, Inc." → "Image". |
 | `Summary` | Description. |
 | `Genre` | Categories. |
 | `Manga` = `Yes` / `YesAndRightToLeft` | "Manga" category and right-to-left reading. |
@@ -44,8 +45,22 @@ The scanner uses [`ComicInfo.xml`](https://anansi-project.github.io/docs/comicin
 `ComicInfo.xml` is parsed with DTDs disabled (no external entities).
 
 Without ComicInfo, the **file name** gives the series and number: "Invencible #14-19.cbr" → series "Invencible",
-number 14; also "Batman 012 (2016)", "Akira v03", "Berserk Tomo 5", "One Piece - Chapter 1050", "[Group] Solo
-Leveling c120". Tags in brackets or parentheses are ignored.
+issues 14 to 19, ordered as 14; also "Batman 012 (2016)", "Akira v03", "Saga Vol. 3", "Berserk Tomo 5", "Naruto Cap 12",
+"One Piece - Chapter 1050", "[Group] Solo Leveling c012", and "Marvel Team-Up 14 - Spider-Man conoce a Invencible"
+(series "Marvel Team-Up", 14: the issue title after the dash is not part of the series). Tags in brackets or
+parentheses are ignored.
+
+### Universe → series → issues
+
+The app already groups books as **universe → series → books**. The plugin only says what the file is; the server
+applies it with its generic assigners (no comic parsing in the core):
+
+- Every file with a series lands in that series, ordered by number (2 before 10, "#14-19" after "#5-6").
+- Each edition or line is its own series ("Flash", "Flash: Earth-X", "Batman (2016)").
+- The universe comes from the publisher in ComicInfo, or from Comic Vine when it finds the issue. It is set on the
+  series if it has none (never overwriting one set by hand), or on the book if it has no series.
+- Without ComicInfo and without a Comic Vine key there is no publisher, so the series stays without a universe; an
+  admin can add it from the series page.
 
 ### Online metadata
 
@@ -104,8 +119,8 @@ Two reading modes, switched from the header:
   as in page mode). Fit switches between a centered column and full width; zoom widens or narrows the column.
 
 Which mode a book opens in: the reader's choice for that book; otherwise what the file says (`IPageSource.Flow`: this
-plugin returns *continuous* when `ComicInfo.xml` has `<Format>Webtoon</Format>` or a *Webtoon* genre); otherwise the
-mode the reader last picked; otherwise pages. A page much taller than wide (a webtoon strip) also switches the book to
+plugin returns *continuous* when `ComicInfo.xml` has `<Format>Webtoon</Format>` or a *Webtoon* genre); otherwise
+pages. The mode picked in another book doesn't carry over. A page much taller than wide (a webtoon strip) also switches the book to
 scroll when the reader hasn't chosen.
 
 In page mode:

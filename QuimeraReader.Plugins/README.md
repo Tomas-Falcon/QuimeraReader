@@ -168,6 +168,11 @@ public sealed class MyProvider : IBookMetadataProvider
 are read from a temporary file, so this is where a format gets the real file name (the comics plugin reads the
 series and number from "Invencible #14-19.cbr").
 
+`BookFileMetadata` (1.1) also carries `SeriesVolumeEnd` (the last number of a range such as "#14-19"), `Universe`
+and `Publisher`; `MetadataResult` carries `Universe` and `Publisher`. The server puts the universe on the book's
+series when it has none (or on the book when it has no series): a format plugin decides what the universe is, the core
+only stores it.
+
 ## Installing
 
 1. Publish the plugin (`dotnet publish -c Release`) and put the output plus `plugin.json` in its own folder inside

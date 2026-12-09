@@ -100,4 +100,8 @@ public sealed record MetadataResult
     /// <summary>Votos de <see cref="Rating"/>: sin ellos no se sabe si la puntuación es fiable.</summary>
     public int? RatingsCount { get; init; }
     public IReadOnlyList<string> Isbns { get; init; } = [];
+    /// <summary>Universo de la serie ("DC", "Marvel"): el núcleo lo usa si la saga aún no tiene uno.</summary>
+    public string? Universe { get; init; }
+    /// <summary>Editorial tal como la da el servicio ("DC Comics").</summary>
+    public string? Publisher { get; init; }
 }

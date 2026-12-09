@@ -59,6 +59,20 @@ el núcleo no carga código de cómics que nadie más usa y otro plugin de forma
   los Invincible reales, el título solo daba los datos de un manhwa coreano homónimo. Mejor sin datos que con los de
   otra obra; en el buscador siguen apareciendo.
 
+## Universo → saga → números
+
+El modelo ya existía (`Universe` → `Series` → `Book`, con `SeriesVolume` para ordenar), así que no hay tablas nuevas:
+
+- `BookFileMetadata` gana `SeriesVolumeEnd` (fin de un rango como "#14-19"), `Universe` y `Publisher`, y
+  `MetadataResult` gana `Universe` y `Publisher`. El plugin decide qué son; el núcleo solo los guarda con
+  `SeriesAssigner` y `UniverseAssigner` (el universo va a la saga si no tiene uno, o al libro suelto; nunca pisa uno
+  puesto a mano).
+- El plugin de cómics saca la saga y el número de ComicInfo (`Series`/`AlternateSeries`, `Number`, `Volume`) o
+  del nombre del archivo, y el universo de la editorial (`Publisher`, `Imprint`, `SeriesGroup`; "DC Comics" → "DC").
+  Cada etapa o línea es su propia saga: con número, `Volume` las distingue ("Batman (2016)").
+- Con los 38 Invincible reales (sin ComicInfo): tres sagas, «Invencible» (16, #1 a #50), «Invincible» (21, #51 a
+  #142) y «Marvel Team-Up» (1). Sin editorial no hay universo; con ComicInfo o Comic Vine sí.
+
 ## Consecuencias
 
 - Los cómics no consultan los proveedores de metadatos de libros (sin ISBN devolvían otra obra): usan `ComicInfo.xml`,
@@ -78,9 +92,10 @@ El visor `Pages` tiene dos formas, y el lector cambia entre ellas con un botón:
   como `page:N`, igual que en la otra forma.
 
 Qué forma se usa al abrir un libro: lo que eligió el lector para ese libro; si no eligió, lo que indica el archivo
-(`IPageSource.Flow`; el plugin de cómics devuelve cascada cuando `ComicInfo.xml` marca el libro como *Webtoon*); si el
-archivo no dice nada, la última forma que eligió el lector; y si no, página a página. Además, una página mucho más
-alta que ancha (una tira de webtoon) pasa el libro a cascada si el lector no eligió otra cosa.
+(`IPageSource.Flow`; el plugin de cómics devuelve cascada cuando `ComicInfo.xml` marca el libro como *Webtoon*); y si
+no, página a página. Además, una página mucho más alta que ancha (una tira de webtoon) pasa el libro a cascada si el
+lector no eligió otra cosa. La forma elegida en otro libro no cuenta: con ella un cómic normal se abría en cascada
+(donde las flechas no pasan página) porque la última elección había sido en un webtoon.
 
 `Flow` tiene implementación por defecto en la interfaz, así que añadirla no rompe a los plugins del contrato 1.0.
 

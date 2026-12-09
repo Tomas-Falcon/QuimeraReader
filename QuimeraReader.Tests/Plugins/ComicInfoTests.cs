@@ -10,7 +10,7 @@ public class ComicInfoTests
     {
         var meta = ComicInfo.Parse("<ComicInfo><Series>Watchmen</Series><Number>4</Number></ComicInfo>")!.ToMetadata();
 
-        meta.Title.Should().Be("Watchmen 4");
+        meta.Title.Should().Be("Watchmen #4");
         meta.SeriesName.Should().Be("Watchmen");
         meta.SeriesVolume.Should().Be(4);
     }

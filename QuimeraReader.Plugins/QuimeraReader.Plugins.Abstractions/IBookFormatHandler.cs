@@ -89,8 +89,19 @@ public sealed record BookFileMetadata
     public string? Description { get; init; }
     public IReadOnlyList<string> Categories { get; init; } = [];
     public IReadOnlyList<string> Isbns { get; init; } = [];
+    /// <summary>Saga o serie. Cada edición o línea distinta es su propia serie ("Flash" y "Flash: Earth-X").</summary>
     public string? SeriesName { get; init; }
+    /// <summary>Número dentro de la serie (tomo, número, capítulo). Ordena la serie: 2 va antes que 10.</summary>
     public double? SeriesVolume { get; init; }
+    /// <summary>Último número si el archivo reúne varios ("#14-19": <see cref="SeriesVolume"/> 14 y este 19). Contrato 1.1.</summary>
+    public double? SeriesVolumeEnd { get; init; }
+    /// <summary>
+    /// Universo de la serie ("DC", "Marvel", "Image"): agrupa series. El núcleo se lo pone a la saga si aún no tiene
+    /// uno, o al libro si no tiene saga. Contrato 1.1.
+    /// </summary>
+    public string? Universe { get; init; }
+    /// <summary>Editorial tal como viene en el archivo ("DC Comics"). Contrato 1.1.</summary>
+    public string? Publisher { get; init; }
     public string? Language { get; init; }
     public int? PageCount { get; init; }
     public ReadingDirection Direction { get; init; } = ReadingDirection.LeftToRight;

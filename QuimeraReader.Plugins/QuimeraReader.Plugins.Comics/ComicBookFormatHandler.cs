@@ -35,7 +35,7 @@ public sealed class ComicBookFormatHandler : IBookFormatHandler
         if (metadata.SeriesName != null) return metadata;
         var parsed = ComicFileName.Parse(originalFileName ?? Path.GetFileName(path));
         return parsed?.Number != null
-            ? metadata with { SeriesName = parsed.Series, SeriesVolume = parsed.Number }
+            ? metadata with { SeriesName = parsed.Series, SeriesVolume = parsed.Number, SeriesVolumeEnd = parsed.NumberEnd }
             : metadata;
     }
 

@@ -405,6 +405,9 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.SeriesVolume = seriesVolume;
             }
 
+            // Universo del proveedor (p. ej. la editorial que da Comic Vine), si la saga o el libro no tienen
+            await UniverseAssigner.ApplyAsync(_dbContext, book, metadata.Universe);
+
             if (!string.IsNullOrWhiteSpace(metadata.CoverImageUri))
             {
                 try
@@ -634,6 +637,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
 
         if (!string.IsNullOrWhiteSpace(meta.SeriesName))
             await SeriesAssigner.ApplyAsync(_dbContext, book, new EpubSeriesInfo(meta.SeriesName.Trim(), meta.SeriesVolume));
+        // El universo que dice el archivo (la editorial de un cómic): a la saga si aún no tiene, o al libro suelto
+        await UniverseAssigner.ApplyAsync(_dbContext, book, meta.Universe);
     }
 
     // Un resultado de otro autor es otro libro: sus datos y su portada no sirven (p. ej. "Drive" de Corey recibía la
@@ -744,6 +749,9 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.Series = series;
                 book.SeriesVolume = seriesVolume;
             }
+
+            // Universo del proveedor (p. ej. la editorial que da Comic Vine), si la saga o el libro no tienen
+            await UniverseAssigner.ApplyAsync(_dbContext, book, metadata.Universe);
 
             if (!string.IsNullOrWhiteSpace(metadata.CoverImageUri))
             {

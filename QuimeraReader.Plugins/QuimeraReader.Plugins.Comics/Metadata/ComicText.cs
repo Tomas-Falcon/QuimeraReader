@@ -63,6 +63,22 @@ public static partial class ComicText
         return text.Length == 0 ? null : text;
     }
 
+    /// <summary>
+    /// Nombre de universo a partir de una editorial: "DC Comics" → "DC", "Marvel Comics" → "Marvel", "Image Comics, Inc."
+    /// → "Image". Así los números de editoriales escritas de formas distintas acaban en el mismo universo.
+    /// </summary>
+    public static string? UniverseName(string? publisher)
+    {
+        if (string.IsNullOrWhiteSpace(publisher)) return null;
+        var name = Spaces().Replace(publisher, " ").Trim();
+        // Dos pasadas: "Image Comics, Inc." pierde primero ", Inc." y luego " Comics"
+        for (var i = 0; i < 2; i++) name = PublisherSuffix().Replace(name, "").Trim(' ', ',', '.', '-');
+        return name.Length == 0 ? publisher.Trim() : name;
+    }
+
+    [GeneratedRegex(@"(?:[\s,]+(?:Inc|LLC|Ltd|S\.?A|S\.?L)\.?)+$|\s+(?:Comics?|Entertainment|Publishing|Publications)(?:\s+(?:Group|Inc\.?))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex PublisherSuffix();
+
     /// <summary>El tipo de obra según su país o idioma de origen (para las categorías).</summary>
     public static string? KindFromOrigin(string? origin) => origin?.ToUpperInvariant() switch
     {

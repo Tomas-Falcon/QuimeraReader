@@ -132,7 +132,6 @@
 
     private const string FitKey = "qr.pages.fit";
     private const string LayoutKey = "qr.pages.layout";
-    private const string LastModeKey = "qr.pages.mode";
     private string DirectionKey => $"qr.pages.dir.{Book.Id}";
     private string ModeKey => $"qr.pages.mode.{Book.Id}";
 
@@ -213,7 +212,7 @@
             _anchorPage = FromStart ? 0 : PageLocation.Resolve(Book.CurrentEpubCfi, Book.PercentageCompleted, _manifest.PageCount);
             _rtl = _manifest.Direction == "rtl";
             // Hasta leer las preferencias, lo que diga el archivo (un webtoon abre ya en cascada)
-            _mode = ReadingModes.Resolve(null, _manifest.Flow, null);
+            _mode = ReadingModes.Resolve(null, _manifest.Flow);
             Relayout();
         }
     }
@@ -251,9 +250,8 @@
             var layout = await _module.InvokeAsync<string?>("readPreference", LayoutKey);
             if (layout is "single" or "double" or "auto") _layout = layout;
             var bookMode = await _module.InvokeAsync<string?>("readPreference", ModeKey);
-            var lastMode = await _module.InvokeAsync<string?>("readPreference", LastModeKey);
             _modeChosenForBook = ReadingModes.FromKey(bookMode) != null;
-            _mode = ReadingModes.Resolve(bookMode, _manifest!.Flow, lastMode);
+            _mode = ReadingModes.Resolve(bookMode, _manifest!.Flow);
             // Una tira de webtoon medida mientras se leían las preferencias cuenta ahora
             if (_sawTallPage && !_modeChosenForBook && _manifest.Flow == null) _mode = ReadingMode.Cascade;
             _prefsLoaded = true;
@@ -447,7 +445,6 @@
         if (!remember) return;
         _modeChosenForBook = true;
         await SavePreferenceAsync(ModeKey, ReadingModes.ToKey(mode));
-        await SavePreferenceAsync(LastModeKey, ReadingModes.ToKey(mode));
     }
 
     private async Task ToggleDirectionAsync()
