@@ -85,6 +85,20 @@ How a match is chosen:
 - AniList and MangaDex only hold Asian comics. When importing, they apply their data only if the file says it's
   manga/manhwa/manhua/webtoon (ComicInfo) or the author is known: by title alone, Image Comics' "Invincible" matched
   a Korean manhwa with the same name. In the cover and metadata search the admin chooses, so they always answer.
+- Comic Vine picks **the issue** of a file in three steps:
+  1. It searches the series and adds the **original of every translation**: Comic Vine links Aleta's "Invencible"
+     (Spanish) to Image's "Invincible", which a search for "Invencible" never returns.
+  2. A file with a range ("Invencible #9-13") is a collected volume: it takes the volume that says it collects
+     exactly those issues ("Collects Invincible #9-13" is Aleta's volume 5). Collected editions are numbered by
+     volume, so their number 9 is not "#9".
+  3. Otherwise, that issue number in a series that isn't a collected edition (the original). When several series have
+     that number ("Marvel Team-Up" 1972, 1997, 2005…), the rest of the file's title decides: "Marvel Team-Up 14 -
+     Spider-Man Conoce a Invencible" is 2005's "Spider-Man Meets Invincible".
+
+  The universe is the story's (Image, Marvel), not the translator's (Aleta, Panini). On import, a numbered book only
+  takes the data of its issue: if the issue isn't found, nothing is applied (never the whole series' synopsis).
+  Issue lists are fetched once per series and cached, so importing 40 volumes of a series costs a handful of requests
+  plus one per volume.
 - Comic Vine needs an API key: *Settings → System → Plugins → Comic Vine API key* (free at
   comicvine.gamespot.com/api). Without it, it isn't queried. The key is stored on the server and never sent back.
 - **Only metadata and cover images** are requested. The plugin never downloads pages or chapters from any service.

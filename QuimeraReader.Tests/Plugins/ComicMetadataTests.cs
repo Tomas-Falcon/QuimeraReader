@@ -184,6 +184,73 @@ public sealed class ComicMetadataTests
         (await provider.SearchAsync(query with { Interactive = true })).Should().ContainSingle("en el buscador el usuario elige");
     }
 
+    // Comic Vine como lo devuelve para la edición española de Invincible (Aleta) y la original (Image)
+    private static HttpClient InvencibleComicVine() => Fake(req =>
+    {
+        var url = req.RequestUri!.ToString();
+        if (url.Contains("/search/") && url.Contains("Marvel"))
+            return Json("""{"status_code":1,"results":[ {"id":2576,"name":"Marvel Team-Up","count_of_issues":150,"publisher":{"name":"Marvel"}}, {"id":18024,"name":"Marvel Team-Up","count_of_issues":25,"publisher":{"name":"Marvel"}}]}""");
+        if (url.Contains("/search/"))
+            return Json("""{"status_code":1,"results":[{"id":48532,"name":"Invencible","count_of_issues":20,"publisher":{"name":"Aleta Ediciones"}, "deck":"The Invincible series translated into Spanish.", "description":"<p>Spanish language collected editions of <a data-ref-id=\"4050-17993\" href=\"/invincible/4050-17993/\">Invincible</a>.</p>"}]}""");
+        if (url.Contains("/volume/4050-17993/"))
+            return Json("""{"status_code":1,"results":{"id":17993,"name":"Invincible","publisher":{"name":"Image"}}}""");
+        if (url.Contains("filter=volume:48532"))
+            return Json("""{"status_code":1,"number_of_total_results":2,"results":[ {"issue_number":"1","name":"Cosas de Casa","description":"Mark Grayson es como cualquier chico.","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-1/"}, {"issue_number":"5","name":"Auténticos Desconocidos","description":"Collects Invincible #9-13.","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-5/"}]}""");
+        if (url.Contains("filter=volume:17993"))
+            return Json("""{"status_code":1,"number_of_total_results":2,"results":[ {"issue_number":"5","name":null,"api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-105/"}, {"issue_number":"51","name":null,"api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-151/"}]}""");
+        if (url.Contains("filter=volume:2576"))
+            return Json("""{"status_code":1,"number_of_total_results":1,"results":[ {"issue_number":"14","name":"Mayhem is... The Men-Fish!","description":"Spider-Man and Namor.","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-714/"}]}""");
+        if (url.Contains("filter=volume:18024"))
+            return Json("""{"status_code":1,"number_of_total_results":1,"results":[ {"issue_number":"14","name":"Spider-Man Meets Invincible","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-814/"}]}""");
+        var id = url.Split("/issue/4000-")[1].Split('/')[0];
+        var (name, writer) = id switch
+        {
+            "5" => ("Auténticos Desconocidos", "Robert Kirkman"),
+            "105" => ("", "Robert Kirkman"),
+            "151" => ("", "Robert Kirkman"),
+            "714" => ("Mayhem is... The Men-Fish!", "Len Wein"),
+            _ => ("Spider-Man Meets Invincible", "Robert Kirkman"),
+        };
+        return Json("{\"status_code\":1,\"results\":{\"name\":\"" + name + "\",\"description\":\"issue " + id + "\",\"person_credits\":[{\"name\":\"" + writer + "\",\"role\":\"writer\"}],\"site_detail_url\":\"https://comicvine.gamespot.com/x/4000-" + id + "/\"}}");
+    });
+
+    [Theory]
+    [InlineData("Invencible #9-13.cbr", "issue 5", "Image")]   // el tomo de Aleta que recopila exactamente #9-13
+    [InlineData("Invencible #5-6.cbr", "issue 105", "Image")]  // ningún tomo lo dice: el #5 de la original
+    [InlineData("Invencible #51.cbr", "issue 151", "Image")]   // número suelto: la original, que la búsqueda no encuentra
+    [InlineData("Marvel Team-Up 14 - Spider-Man Conoce a Invencible.cbr", "issue 814", "Marvel")] // la que comparte el título
+    public async Task ComicVine_PicksTheRightIssueOfTranslationsAndRepeatedSeries(string file, string description, string universe)
+    {
+        var provider = new ComicVineProvider(InvencibleComicVine(), new ComicVineLimiter(delay: (_, _) => Task.CompletedTask));
+
+        var results = await provider.SearchAsync(new MetadataQuery
+        {
+            Text = Path.GetFileNameWithoutExtension(file), FileName = file,
+            Settings = new Dictionary<string, string> { [ComicVineProvider.ApiKeySetting] = "k" },
+        });
+
+        var result = results.Should().ContainSingle().Subject;
+        result.Description.Should().Be(description);
+        result.Universe.Should().Be(universe, "el universo es el de la historia, no el de quien la traduce");
+        result.Authors.Should().Equal("Robert Kirkman");
+    }
+
+    [Theory]
+    [InlineData("Collects Invincible #7 &amp; 8.", 7, 8)]
+    [InlineData("Collects Invincible #54-59 & The Astounding Wolf-Man #11.", 54, 59)]
+    [InlineData("Translates Invincible #70 and Invincible Returns.", 70, 70)]
+    public void ComicVine_ReadsTheRangeAnEditionCollects(string text, double start, double end) =>
+        ComicVineProvider.CollectedRange(System.Net.WebUtility.HtmlDecode(text)).Should().Be((start, end));
+
+    [Fact]
+    public void ComicVine_FindsTheOriginalOfATranslation()
+    {
+        ComicVineProvider.OriginalOf("""<p>Spanish language collected editions of <a data-ref-id="4050-17993" href="/invincible/4050-17993/">Invincible</a></p>""", null)
+            .Should().Be(17993);
+        ComicVineProvider.OriginalOf("""<p>Peter meets <a data-ref-id="4050-2127" href="/x/">Namor</a>.</p>""", null)
+            .Should().BeNull("un enlace cualquiera no hace de una serie una traducción");
+    }
+
     [Fact]
     public void Registry_UsesPluginProvidersForComics_AndCoreForEpub()
     {
