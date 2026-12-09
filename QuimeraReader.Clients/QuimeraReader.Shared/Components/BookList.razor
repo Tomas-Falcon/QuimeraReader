@@ -11,6 +11,7 @@
 @inject IJSRuntime JSRuntime
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject AuthStateService Auth
+@inject UploadService Uploads
 @namespace QuimeraReader.Shared.Components
 
 <div class="library-container">
@@ -44,14 +45,10 @@
                 {
                     @* También en el móvil (antes oculto en pantallas chicas): en el teléfono queda solo el icono *@
                     <div class="@(Auth.IsAdmin ? "d-flex" : "d-none") align-items-center gap-2">
-                        @if (_isUploading)
-                        {
-                            <span class="text-muted small me-2"><RadzenIcon Icon="refresh" class="rz-spin" /> <span class="d-none d-sm-inline">@TranslationService["Library_Uploading"]</span></span>
-                        }
-                        <label class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;"
+                        @* El input está en el panel de subidas del layout (sigue subiendo al cambiar de página) *@
+                        <label for="@UploadService.InputId" class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;"
                                title="@TranslationService["Library_Upload"]" aria-label="@TranslationService["Library_Upload"]">
                             <RadzenIcon Icon="cloud_upload" /> <span class="d-none d-sm-inline">@TranslationService["Library_Upload"]</span>
-                            <InputFile @key='"fileUploadInput"' id="qr-upload-input" OnChange="HandleFileUpload" accept="@UploadAccept" class="d-none" multiple />
                         </label>
                     </div>
                     <RadzenDropDown Multiple="true"
@@ -377,9 +374,6 @@
     private IEnumerable<Book> _recommendations = Array.Empty<Book>();
     private DotNetObjectReference<BookList>? _objRef;
     
-    private bool _isUploading = false;
-    private CancellationTokenSource _cts = new();
-    
     private string _searchQuery = string.Empty;
     private System.Timers.Timer? _debounceTimer;
 
@@ -467,63 +461,11 @@
         }
     }
 
-    private static readonly string[] UploadExtensions = { ".epub", ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
-
-    // Android (WebView) solo usa el PRIMER valor de accept como tipo MIME: ".epub" no lo es y el selector dejaba
-    // todos los archivos en gris. Allí se abre sin filtro y la extensión se comprueba aquí; el navegador sí filtra.
-    private static string UploadAccept => OperatingSystem.IsAndroid() ? "*/*" : string.Join(",", UploadExtensions);
-
-    private async Task HandleFileUpload(InputFileChangeEventArgs e)
+    // Una tanda de subidas terminó (aunque se haya subido desde otra página): la lista se recarga si está a la vista
+    private void OnUploadsCompleted(int uploaded) => _ = InvokeAsync(async () =>
     {
-        var allFiles = e.GetMultipleFiles(maximumFileCount: 50);
-        var files = allFiles.Where(f => UploadExtensions.Contains(Path.GetExtension(f.Name), StringComparer.OrdinalIgnoreCase)).ToList();
-        foreach (var rejected in allFiles.Except(files))
-        {
-            ToastService.ShowError(TranslationService.Format("Library_UploadUnsupported", rejected.Name));
-        }
-        if (!files.Any()) return;
-
-        _isUploading = true;
-        StateHasChanged();
-
-        try
-        {
-            int successCount = 0;
-            foreach (var file in files)
-            {
-                if (_cts.Token.IsCancellationRequested)
-                {
-                    ToastService.ShowInfo(TranslationService["Library_UploadCancelled"]);
-                    break;
-                }
-                
-                try
-                {
-                    await BookService.UploadEpubAsync(file.OpenReadStream(maxAllowedSize: 1073741824), file.Name);
-                    successCount++;
-                }
-                catch (Exception fileEx)
-                {
-                    ToastService.ShowError(TranslationService.Format("Library_UploadFileError", file.Name, fileEx.Message));
-                }
-            }
-            
-            if (successCount > 0)
-            {
-                ToastService.ShowSuccess(TranslationService.Count(successCount, "Library_Uploaded"));
-                await ReloadAllBooksAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
-        }
-        finally
-        {
-            _isUploading = false;
-            StateHasChanged();
-        }
-    }
+        try { await ReloadAllBooksAsync(); } catch { }
+    });
 
     private IEnumerable<QuimeraReader.Shared.Models.Category> _availableCategories = Array.Empty<QuimeraReader.Shared.Models.Category>();
     private IEnumerable<int> _selectedCategories = new List<int>();
@@ -535,6 +477,7 @@
         _objRef = DotNetObjectReference.Create(this);
         // Sin parámetros que cambien, el padre no la re-renderiza al cambiar de idioma: se suscribe ella misma
         TranslationService.OnLanguageChanged += HandleLanguageChanged;
+        Uploads.BatchCompleted += OnUploadsCompleted;
 
         // 1. Pintar de forma instantánea desde la caché en memoria si venimos de vuelta desde otra pantalla
         var cachedCats = BookService.GetCachedCategories();
@@ -768,8 +711,7 @@
     public async ValueTask DisposeAsync()
     {
         TranslationService.OnLanguageChanged -= HandleLanguageChanged;
-        _cts.Cancel();
-        _cts.Dispose();
+        Uploads.BatchCompleted -= OnUploadsCompleted;
         _debounceTimer?.Stop();
         _debounceTimer?.Dispose();
         try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch { }

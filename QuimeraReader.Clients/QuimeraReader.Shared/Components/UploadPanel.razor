@@ -1,0 +1,235 @@
+@namespace QuimeraReader.Shared.Components
+@implements IDisposable
+@inject QuimeraReader.Shared.Services.UploadService Uploads
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject QuimeraReader.Shared.Services.ToastService ToastService
+@using QuimeraReader.Shared.Services
+
+@* El selector vive en el layout y no en la biblioteca: así la subida no depende de la página que esté abierta.
+   El botón de la biblioteca y el menú ⋮ lo abren con <label for> / clic por id. *@
+@* Un input por selección: en las apps (MAUI/Escritorio) los archivos se leen del input que los eligió y Blazor los
+   descarta si ese mismo input recibe otra selección. El activo lleva el id conocido; los anteriores se quedan con
+   otro id hasta que terminan sus subidas. *@
+@foreach (var key in _inputs.Keys)
+{
+    <InputFile @key="key" id="@(key == _currentInput ? UploadService.InputId : $"{UploadService.InputId}-{key}")" OnChange="OnFilesChosen" accept="@Accept" class="d-none" multiple />
+}
+
+@if (_items.Count > 0)
+{
+    var active = _items.Any(i => !i.IsFinished);
+    var percent = (int)Math.Round(Uploads.OverallProgress * 100);
+    <section class="qr-upload-panel @(_expanded ? "is-expanded" : "")" aria-label="@TranslationService["Upload_Title"]">
+        <div class="qr-upload-head">
+            <button type="button" class="qr-upload-summary" @onclick="() => _expanded = !_expanded" aria-expanded="@(_expanded ? "true" : "false")">
+                <RadzenIcon Icon="@(active ? "cloud_upload" : _items.Any(i => i.Status == UploadStatus.Failed) ? "error" : "cloud_done")" class="@(active ? "qr-upload-icon-active" : "")" />
+                <span class="qr-upload-text" role="status" aria-live="polite">@SummaryText(active)</span>
+                @if (active)
+                {
+                    <span class="qr-upload-pct">@percent %</span>
+                }
+                <RadzenIcon Icon="@(_expanded ? "expand_more" : "expand_less")" />
+            </button>
+            @if (!active)
+            {
+                <button type="button" class="qr-upload-close" @onclick="Close" title="@TranslationService["Upload_Close"]" aria-label="@TranslationService["Upload_Close"]">
+                    <RadzenIcon Icon="close" />
+                </button>
+            }
+        </div>
+        @if (active)
+        {
+            <div class="qr-upload-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent"><div style="width: @(percent)%"></div></div>
+        }
+
+        @if (_expanded)
+        {
+            <ul class="qr-upload-list">
+                @foreach (var item in _items)
+                {
+                    <li class="qr-upload-item" @key="item.Id">
+                        <div class="qr-upload-row">
+                            <span class="qr-upload-name" title="@item.FileName">@item.FileName</span>
+                            @if (!item.IsFinished && item.Status != UploadStatus.Processing)
+                            {
+                                <button type="button" class="qr-upload-cancel" @onclick="() => Uploads.Cancel(item.Id)" title="@TranslationService["Upload_Cancel"]" aria-label="@($"{TranslationService["Upload_Cancel"]}: {item.FileName}")">
+                                    <RadzenIcon Icon="close" />
+                                </button>
+                            }
+                        </div>
+                        <div class="qr-upload-meta @StatusClass(item)">@StatusText(item)</div>
+                        @if (item.Status is UploadStatus.Uploading or UploadStatus.Processing)
+                        {
+                            <div class="qr-upload-bar is-small @(item.Status == UploadStatus.Processing ? "is-indeterminate" : "")"><div style="width: @((int)Math.Round(item.Progress * 100))%"></div></div>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (active && _items.Count(i => !i.IsFinished) > 1)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-2" @onclick="Uploads.CancelAll">@TranslationService["Upload_CancelAll"]</button>
+            }
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<UploadItem> _items = Array.Empty<UploadItem>();
+    private bool _expanded;
+    private CancellationTokenSource? _autoClose;
+    // Input -> subidas que salieron de él (vacío mientras espera una selección)
+    private readonly Dictionary<int, IReadOnlyList<UploadItem>> _inputs = new() { [0] = Array.Empty<UploadItem>() };
+    private int _currentInput;
+
+    // Android (WebView) solo usa el PRIMER valor de accept como tipo MIME: ".epub" no lo es y el selector dejaba
+    // todos los archivos en gris. Allí se abre sin filtro y la extensión se comprueba al poner en cola.
+    private static string Accept => OperatingSystem.IsAndroid() ? "*/*" : string.Join(",", UploadService.Extensions);
+
+    protected override void OnInitialized()
+    {
+        _items = Uploads.Items;
+        Uploads.Changed += OnChanged;
+        Uploads.BatchCompleted += OnBatchCompleted;
+        Uploads.ItemFailed += OnItemFailed;
+    }
+
+    private async Task OnFilesChosen(InputFileChangeEventArgs e)
+    {
+        var input = _currentInput;
+        try
+        {
+            var added = await Uploads.EnqueueAsync(e.GetMultipleFiles(maximumFileCount: 100));
+            if (added.Count == 0) return;
+            // Este input queda con sus archivos; la próxima selección va a uno nuevo
+            _inputs[input] = added;
+            _currentInput = _inputs.Keys.Max() + 1;
+            _inputs[_currentInput] = Array.Empty<UploadItem>();
+            PruneInputs();
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
+        }
+    }
+
+    // Los inputs cuyas subidas ya terminaron sobran
+    private void PruneInputs()
+    {
+        foreach (var key in _inputs.Keys.Where(k => k != _currentInput && _inputs[k].All(i => i.IsFinished)).ToList())
+        {
+            _inputs.Remove(key);
+        }
+    }
+
+    private string SummaryText(bool active)
+    {
+        if (active)
+        {
+            // Todo enviado: el servidor guarda el libro y lee sus metadatos (unos segundos sin progreso de red)
+            if (_items.Any(i => i.Status == UploadStatus.Processing) && !_items.Any(i => i.Status is UploadStatus.Uploading or UploadStatus.Queued))
+                return TranslationService["Upload_Processing"];
+            var done = _items.Count(i => i.IsFinished);
+            return TranslationService.Format("Upload_SummaryActive", Math.Min(done + 1, _items.Count), _items.Count);
+        }
+        var ok = _items.Count(i => i.Status == UploadStatus.Done);
+        var failed = _items.Count(i => i.Status == UploadStatus.Failed);
+        return failed > 0
+            ? TranslationService.Format("Upload_SummaryWithErrors", ok, failed)
+            : TranslationService.Count(ok, "Library_Uploaded");
+    }
+
+    private string StatusText(UploadItem item) => item.Status switch
+    {
+        UploadStatus.Queued => TranslationService["Upload_Queued"],
+        UploadStatus.Uploading => TranslationService.Format("Upload_Progress", FormatSize(item.Sent), FormatSize(item.Size), (int)Math.Round(item.Progress * 100)),
+        UploadStatus.Processing => TranslationService["Upload_Processing"],
+        UploadStatus.Done => TranslationService["Upload_Done"],
+        UploadStatus.Cancelled => TranslationService["Upload_Cancelled"],
+        _ => ErrorText(item),
+    };
+
+    private string ErrorText(UploadItem item) => item.Error switch
+    {
+        UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", item.FileName),
+        UploadService.TooLargeError => TranslationService["Upload_TooLarge"],
+        var error => TranslationService.Format("Upload_Failed", error ?? "?"),
+    };
+
+    private static string StatusClass(UploadItem item) => item.Status switch
+    {
+        UploadStatus.Failed => "text-danger",
+        UploadStatus.Done => "text-success",
+        _ => "text-muted",
+    };
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024 * 1024):0.0} GB",
+        >= 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.0} MB",
+        _ => $"{bytes / 1024} KB",
+    };
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            _items = Uploads.Items;
+            PruneInputs();
+            StateHasChanged();
+        });
+    }
+
+    private void OnBatchCompleted(int uploaded)
+    {
+        _ = InvokeAsync(() =>
+        {
+            ToastService.ShowSuccess(TranslationService.Count(uploaded, "Library_Uploaded"));
+            // Si todo salió bien, el resumen se va solo al rato; con errores se queda hasta cerrarlo
+            if (Uploads.Items.All(i => i.Status is UploadStatus.Done or UploadStatus.Cancelled)) ScheduleAutoClose();
+        });
+    }
+
+    private void OnItemFailed(string fileName, string error)
+    {
+        _ = InvokeAsync(() =>
+        {
+            var text = error switch
+            {
+                UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", fileName),
+                UploadService.TooLargeError => $"{fileName}: {TranslationService["Upload_TooLarge"]}",
+                _ => TranslationService.Format("Library_UploadFileError", fileName, error),
+            };
+            ToastService.ShowError(text);
+        });
+    }
+
+    private void ScheduleAutoClose()
+    {
+        _autoClose?.Cancel();
+        _autoClose = new CancellationTokenSource();
+        var token = _autoClose.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(8), token);
+                await InvokeAsync(() => { if (!Uploads.IsActive) Close(); });
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private void Close()
+    {
+        _expanded = false;
+        Uploads.ClearFinished();
+    }
+
+    public void Dispose()
+    {
+        _autoClose?.Cancel();
+        Uploads.Changed -= OnChanged;
+        Uploads.BatchCompleted -= OnBatchCompleted;
+        Uploads.ItemFailed -= OnItemFailed;
+    }
+}

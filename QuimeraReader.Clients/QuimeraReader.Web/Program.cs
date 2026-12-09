@@ -19,6 +19,7 @@ builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, Quime
 builder.Services.AddScoped<QuimeraReader.Shared.Services.IReadingService, QuimeraReader.Shared.Services.ReadingService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.ITranslationService, QuimeraReader.Shared.Services.TranslationService>();
 builder.Services.AddScoped<ToastService>();
+builder.Services.AddScoped<QuimeraReader.Shared.Services.UploadService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.CollectionsService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.INetworkStateService, QuimeraReader.Web.Services.WebNetworkStateService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Interfaces.ILocalBookRepository, QuimeraReader.Web.Services.WebLocalBookRepository>();
