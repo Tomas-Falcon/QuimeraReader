@@ -123,6 +123,48 @@ public sealed class PluginManagementTests : IDisposable
         registry.Conflicts.Should().BeEmpty();
     }
 
+    // ---- Sin conexión: lo decide el plugin ----
+
+    [Fact]
+    public void Offline_IsWhatThePluginDeclares()
+    {
+        new ComicBookFormatHandler().Offline.Should().Be(OfflineMode.Pages);
+        var registry = new BookFormatRegistry([new ComicBookFormatHandler(), new SilentPagesFormat()]);
+
+        registry.OfflineOf("a.cbz").Should().Be("pages");
+        registry.OfflineOf("a.silent").Should().Be("none", "un plugin que no lo declara no se descarga");
+        registry.OfflineOf("libro.epub").Should().Be("file");
+        registry.OfflineOf(null).Should().Be("file");
+        new BookFormatRegistry([]).OfflineOf("a.cbz").Should().Be("none", "sin su plugin no se puede guardar");
+    }
+
+    [Fact]
+    public void OfflinePage_DefaultsToTheOnlinePage()
+    {
+        using IPageSource source = new SilentPagesFormat.Source();
+        var (content, type) = source.OpenOfflinePage(0);
+        type.Should().Be("image/png");
+        content.Length.Should().Be(3);
+    }
+
+    // Un formato de páginas que no dice nada sobre leer sin conexión (contrato 1.2)
+    private sealed class SilentPagesFormat : IBookFormatHandler
+    {
+        public string FormatId => "silent";
+        public IReadOnlyCollection<string> Extensions { get; } = [".silent"];
+        public ReaderKind ReaderKind => ReaderKind.Pages;
+        public Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(new BookFileMetadata());
+        public IPageSource OpenPages(string path) => new Source();
+
+        public sealed class Source : IPageSource
+        {
+            public int PageCount => 1;
+            public ReadingDirection Direction => ReadingDirection.LeftToRight;
+            public (Stream Content, string ContentType) OpenPage(int index) => (new MemoryStream([1, 2, 3]), "image/png");
+            public void Dispose() { }
+        }
+    }
+
     [Fact]
     public void TwoFormatsForOneExtension_AreReportedAsConflict()
     {

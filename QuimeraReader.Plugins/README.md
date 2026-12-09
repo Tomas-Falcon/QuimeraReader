@@ -48,15 +48,28 @@ Installing external plugins needs `QUIMERA_PLUGINS=true`. Until signing exists e
 
 ## Offline reading
 
-Plugins run on the server; the apps can't run them. A format with `ReaderKind.Pages` is read offline anyway: when a
-user turns on *Available offline*, the apps (web, Android, Windows, desktop) save the pages your plugin serves
-(`api/media/books/{id}/pages/{n}`) and its page index, and the viewer reads them from the device. You don't write
-anything for it: serve good pages and your format works offline.
+**The plugin decides.** Plugins run on the server and the apps never run plugin code, so the apps offer generic ways
+to keep a book on the device and each format picks one in its handler (contract 1.3):
+
+```csharp
+public OfflineMode Offline => OfflineMode.Pages;   // default: OfflineMode.None
+```
+
+| `OfflineMode` | What the apps do |
+|---|---|
+| `None` (default) | Nothing: the book page doesn't offer *Available offline*. A format is never copied to devices unless its plugin asks for it. |
+| `Pages` | When a user turns on *Available offline*, the apps (web, Android, Windows, desktop) save every page and the page index, and the page viewer reads them from the device. Requires `ReaderKind.Pages`. |
+
+The pages saved are the ones your page source hands over in `IPageSource.OpenOfflinePage(index)`, served at
+`api/media/books/{id}/offline-pages/{n}` only when your format allows it. By default it's the same image as
+`OpenPage`; override it to ship something else for devices (smaller, recompressed, watermark-free…). The server tells
+the apps what each book allows in its `offline` field (`file` for EPUB and audio, `pages`, or `none`), so a new
+mode can be added to the contract without the apps guessing from the format.
 
 > **Warning:** a plugin runs inside the server with the server's permissions: it can read your library, your
 > database and your users. Install only plugins you trust.
 
-## Extension points (contract 1.2)
+## Extension points (contract 1.3)
 
 | Contract | What it gives you |
 |---|---|
@@ -64,6 +77,7 @@ anything for it: serve good pages and your format works offline.
 | `IBookFormatHandler` | A new book format: the scanner and the upload pick up its extensions, the import reads its metadata and cover, and the server serves its pages. |
 | `IPageSource` | The pages of a book made of images, in reading order. |
 | `IBookMetadataProvider` (1.1) | Metadata and cover search for the plugin's formats, with its own settings (an API key…). See [5. A metadata provider](#5-a-metadata-provider-contract-11). |
+| `IBookFormatHandler.Offline`, `IPageSource.OpenOfflinePage` (1.3) | Whether and how the format's books are read offline. See [Offline reading](#offline-reading). |
 | `MetadataResult.SourceUrl` (1.2) | The result's page on the service. The book's page credits the service with a link to it (some services, like Comic Vine, require it). |
 
 Plugins can't change the apps' compiled interface. A format declares how it is read (`ReaderKind`) and the apps use

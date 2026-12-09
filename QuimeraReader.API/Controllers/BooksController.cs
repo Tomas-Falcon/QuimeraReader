@@ -188,7 +188,7 @@ public class BooksController : ControllerBase
             var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
             result = result with
             {
-                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath), RequiredPlugin = formats.RequiredPluginOf(b.FilePath) }).ToList()
+                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath), RequiredPlugin = formats.RequiredPluginOf(b.FilePath), Offline = formats.OfflineOf(b.FilePath) }).ToList()
             };
             return Ok(result);
         }
@@ -253,6 +253,7 @@ public class BooksController : ControllerBase
             Format = formats.FormatOf(book.EpubFilePath),
             Reader = formats.ReaderOf(book.EpubFilePath),
             RequiredPlugin = formats.RequiredPluginOf(book.EpubFilePath),
+            Offline = formats.OfflineOf(book.EpubFilePath),
             MetadataSource = book.MetadataSource,
             MetadataSourceUrl = book.MetadataSourceUrl
         });

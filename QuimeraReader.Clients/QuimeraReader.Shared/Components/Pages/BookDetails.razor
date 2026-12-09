@@ -243,9 +243,9 @@ else
                     </div>
 
                     <div class="mt-4 pt-4" style="border-top: 1px solid var(--qr-border);">
-                        @if (_book.IsUnavailable)
+                        @if (_book.IsUnavailable || !_book.CanGoOffline)
                         {
-                            @* Sin su plugin no se puede leer, tampoco descargado *@
+                            @* Sin su plugin, o si su plugin no lo permite, no se descarga *@
                         }
                         else
                         {

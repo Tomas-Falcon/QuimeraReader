@@ -188,7 +188,7 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
             foreach (var book in offlineBooks)
             {
                 // Un cómic (u otro libro de páginas): se guardan las páginas que sirve su plugin, no el archivo
-                if (book.HasEpub && book.IsPageBook && pages != null)
+                if (book.HasEpub && book.OfflinePages && pages != null)
                 {
                     try { await pages.DownloadAsync(httpClient, book.Id); }
                     catch (Exception ex) { _logger.LogWarning(ex, "No se pudieron guardar las páginas del libro {Id}", book.Id); }

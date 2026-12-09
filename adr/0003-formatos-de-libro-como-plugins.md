@@ -145,3 +145,13 @@ minutos sin preguntar si responden «límite superado») y devolviendo la ficha 
 contrato 1.2). El libro guarda `MetadataSource` y `MetadataSourceUrl`, y su ficha muestra «Datos: Comic Vine» con el
 enlace. Cada instalación usa su propia clave: QuimeraReader no reparte ni guarda datos de Comic Vine fuera de cada
 servidor.
+
+## Lectura sin conexión: la decide el plugin (contrato 1.3)
+
+Las apps no ejecutan código de plugins, así que ofrecen maneras genéricas de guardar un libro en el dispositivo y cada
+formato elige la suya en `IBookFormatHandler.Offline` (`None` por defecto, `Pages`). Con `Pages` las apps guardan las
+páginas que entrega `IPageSource.OpenOfflinePage` (por defecto, la misma que `OpenPage`) desde
+`api/media/books/{id}/offline-pages/{n}`, que responde 404 si el formato no lo permite. La API manda en cada libro
+`offline` ("file", "pages" o "none") y las apps solo miran ese campo, nunca el formato: un modo nuevo se añade al
+contrato y a las apps sin que estas deduzcan nada del tipo de archivo. Un formato que no lo declara no se copia a los
+dispositivos.

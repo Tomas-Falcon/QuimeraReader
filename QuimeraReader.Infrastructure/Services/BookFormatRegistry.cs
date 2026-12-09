@@ -87,6 +87,16 @@ public sealed class BookFormatRegistry
     public string? RequiredPluginOf(string? path) =>
         Find(path) != null || IsCoreFile(path) ? null : KnownOwners.GetValueOrDefault(Path.GetExtension(path))?.PluginName;
 
+    /// <summary>
+    /// Cómo pueden las apps guardar el libro para leerlo sin conexión: "file" (EPUB y audio, del núcleo), lo que declare
+    /// su plugin (<see cref="IBookFormatHandler.Offline"/>: "pages") o "none" si el plugin no lo permite o no está activo.
+    /// </summary>
+    public string OfflineOf(string? path) =>
+        Find(path) is { } handler ? OfflineName(handler) : IsCoreFile(path) ? "file" : "none";
+
+    public static string OfflineName(IBookFormatHandler handler) =>
+        handler.Offline == OfflineMode.Pages && handler.ReaderKind == ReaderKind.Pages ? "pages" : "none";
+
     public static string ReaderName(ReaderKind kind) => kind switch
     {
         ReaderKind.Pages => "pages",

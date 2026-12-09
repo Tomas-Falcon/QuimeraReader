@@ -142,7 +142,7 @@ namespace QuimeraReader.Web.Services
                     }
                     if (!string.IsNullOrEmpty(epubPath)) serverBook.LocalEpubPath = epubPath;
                     // Un cómic (u otro libro de páginas): se guardan las páginas que sirve su plugin, no el archivo
-                    if (serverBook.HasEpub && serverBook.IsPageBook)
+                    if (serverBook.HasEpub && serverBook.OfflinePages)
                     {
                         try { await _pages.DownloadAsync(_httpClient, serverBook.Id); }
                         catch (Exception ex) { _logger.LogWarning(ex, "[WebOfflineSyncWorker] No se pudieron guardar las páginas del libro {Id}", serverBook.Id); }

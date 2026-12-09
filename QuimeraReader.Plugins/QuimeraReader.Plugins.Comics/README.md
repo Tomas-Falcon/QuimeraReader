@@ -2,8 +2,9 @@
 
 Reads comic and manga archives in QuimeraReader: the scanner imports them, the server serves their pages and every
 app (web, Android, Windows, desktop) opens them in a page viewer, either page by page (with manga mode and double
-page) or as a vertical scroll for webtoons, with zoom and progress synced across devices. Turn on *Available offline*
-on a comic and the apps save its pages to read it without a connection.
+page) or as a vertical scroll for webtoons, with zoom and progress synced across devices. The plugin declares
+`OfflineMode.Pages`, so turning on *Available offline* on a comic makes the apps save its pages to read it without a
+connection.
 
 It ships **built into the server** and is on by default (an admin can turn it off in *Settings → System → Plugins*:
 your comics stay in the library and open again when you turn it back on), but it is written exactly like a third-party plugin: it only

@@ -223,6 +223,25 @@ public class MediaController : ControllerBase
         return File(content, contentType, new DateTimeOffset(info.LastWriteTimeUtc), etag);
     }
 
+    /// <summary>
+    /// La página que las apps guardan para leer sin conexión. Solo si el plugin del formato lo permite
+    /// (<c>IBookFormatHandler.Offline</c>), y la entrega el plugin (<c>IPageSource.OpenOfflinePage</c>), que puede
+    /// darla distinta de la que se lee en línea.
+    /// </summary>
+    [Authorize(Policy = Policies.Reader)]
+    [HttpGet("books/{id}/offline-pages/{index:int}")]
+    public async Task<IActionResult> GetOfflinePage(int id, int index, [FromServices] BookFormatRegistry formats)
+    {
+        var (handler, path) = await FindPagedBookAsync(id, formats);
+        if (handler == null || path == null || BookFormatRegistry.OfflineName(handler) != "pages") return NotFound();
+
+        Response.Headers.CacheControl = "private, no-store";
+        using var pages = handler.OpenPages(path);
+        if (index < 0 || index >= pages.PageCount) return NotFound();
+        var (content, contentType) = pages.OpenOfflinePage(index);
+        return File(content, contentType);
+    }
+
     private async Task<(QuimeraReader.Plugins.IBookFormatHandler? Handler, string? Path)> FindPagedBookAsync(int id, BookFormatRegistry formats)
     {
         var filePath = await _dbContext.Books.AsNoTracking().Where(b => b.Id == id).Select(b => b.EpubFilePath).FirstOrDefaultAsync();

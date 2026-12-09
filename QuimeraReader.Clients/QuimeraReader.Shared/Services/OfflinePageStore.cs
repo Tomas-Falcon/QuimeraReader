@@ -28,7 +28,8 @@ public interface IOfflinePageStore
 public static class OfflinePages
 {
     public static string ManifestPath(int bookId) => $"api/media/books/{bookId}/pages";
-    public static string PagePath(int bookId, int page) => $"api/media/books/{bookId}/pages/{page}";
+    // La versión para guardar la entrega el plugin (IPageSource.OpenOfflinePage), solo si su formato lo permite
+    public static string PagePath(int bookId, int page) => $"api/media/books/{bookId}/offline-pages/{page}";
 
     /// <summary>Extensión del archivo de una página según su tipo (lo que sirva el plugin).</summary>
     public static string Extension(string? contentType) => contentType?.ToLowerInvariant() switch
