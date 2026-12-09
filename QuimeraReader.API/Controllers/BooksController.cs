@@ -528,6 +528,19 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Categoría añadida exitosamente." });
     }
 
+    /// <summary>Audios que se pueden subir para emparejarlos con un libro.</summary>
+    public static readonly string[] UploadAudioExtensions = { ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
+
+    /// <summary>
+    /// Extensiones que acepta la subida: EPUB, las de los plugins de formato cargados y los audios. Las apps las piden
+    /// para que un formato de plugin nuevo se pueda subir sin publicar una versión de las apps.
+    /// </summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("upload/formats")]
+    public IActionResult GetUploadFormats([FromServices] BookFormatRegistry formats) =>
+        Ok(new[] { ".epub" }.Concat(formats.Extensions.OrderBy(e => e, StringComparer.Ordinal)).Concat(UploadAudioExtensions)
+            .Select(e => e.ToLowerInvariant()).Distinct().ToList());
+
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("upload")]
     [RequestSizeLimit(1073741824)]
@@ -537,8 +550,7 @@ public class BooksController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest("No se proporcionó ningún archivo.");
 
-        string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
-        bool isAudio = audioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
+        bool isAudio = UploadAudioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
 
         var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
         if (!formats.IsBookFile(file.FileName) && !isAudio)

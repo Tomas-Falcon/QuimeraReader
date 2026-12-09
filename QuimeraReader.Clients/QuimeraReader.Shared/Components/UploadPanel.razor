@@ -83,7 +83,7 @@
 
     // Android (WebView) solo usa el PRIMER valor de accept como tipo MIME: ".epub" no lo es y el selector dejaba
     // todos los archivos en gris. Allí se abre sin filtro y la extensión se comprueba al poner en cola.
-    private static string Accept => OperatingSystem.IsAndroid() ? "*/*" : string.Join(",", UploadService.Extensions);
+    private string Accept => OperatingSystem.IsAndroid() ? "*/*" : string.Join(",", Uploads.Extensions);
 
     protected override void OnInitialized()
     {
@@ -91,6 +91,7 @@
         Uploads.Changed += OnChanged;
         Uploads.BatchCompleted += OnBatchCompleted;
         Uploads.ItemFailed += OnItemFailed;
+        _ = Uploads.LoadExtensionsAsync();
     }
 
     private async Task OnFilesChosen(InputFileChangeEventArgs e)
@@ -150,7 +151,7 @@
 
     private string ErrorText(UploadItem item) => item.Error switch
     {
-        UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", item.FileName),
+        UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", item.FileName, Uploads.ExtensionList),
         UploadService.TooLargeError => TranslationService["Upload_TooLarge"],
         var error => TranslationService.Format("Upload_Failed", error ?? "?"),
     };
@@ -195,7 +196,7 @@
         {
             var text = error switch
             {
-                UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", fileName),
+                UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", fileName, Uploads.ExtensionList),
                 UploadService.TooLargeError => $"{fileName}: {TranslationService["Upload_TooLarge"]}",
                 _ => TranslationService.Format("Library_UploadFileError", fileName, error),
             };

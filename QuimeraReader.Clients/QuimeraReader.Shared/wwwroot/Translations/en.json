@@ -60,7 +60,7 @@
   "Library_SearchPlaceholder": "Search books, authors...",
   "Library_ClearSearch": "Clear search",
   "Library_Upload": "Upload books or audio",
-  "Library_UploadUnsupported": "{0}: unsupported format. Upload EPUB, comics (CBZ, CBR, CB7), MP3, M4B, M4A, WAV or OGG.",
+  "Library_UploadUnsupported": "{0}: unsupported format. The server accepts: {1}.",
   "Library_NoResultsTitle": "No results",
   "Library_NoResultsMessage": "No books match “{0}”.",
   "Library_EmptyTitle": "No books here",

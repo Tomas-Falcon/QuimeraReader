@@ -48,8 +48,22 @@ public sealed class UploadService : IAsyncDisposable
     public const string UnsupportedError = "unsupported";
     public const string TooLargeError = "too-large";
 
-    /// <summary>Formatos que acepta el selector (el servidor decide al final; esto evita subir lo que rechazaría).</summary>
-    public static readonly string[] Extensions = { ".epub", ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
+    /// <summary>
+    /// Formatos que se aceptan si el servidor no dice los suyos (uno antiguo o sin conexión): EPUB, los cómics del
+    /// plugin incluido y los audios. El servidor decide al final; esto evita subir lo que rechazaría.
+    /// </summary>
+    public static readonly string[] DefaultExtensions = { ".epub", ".cbz", ".cbr", ".cb7", ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
+
+    /// <summary>
+    /// Formatos que acepta el selector: los que dice el servidor (EPUB, los de sus plugins y los audios) o, hasta
+    /// saberlo, <see cref="DefaultExtensions"/>. Así un formato de plugin nuevo se sube sin una versión de las apps.
+    /// </summary>
+    public IReadOnlyList<string> Extensions { get; private set; } = DefaultExtensions;
+
+    /// <summary>Los formatos para el usuario ("EPUB, CBZ, CBR…"), para el aviso de formato no admitido.</summary>
+    public string ExtensionList => string.Join(", ", Extensions.Select(e => e.TrimStart('.').ToUpperInvariant()));
+
+    private bool _extensionsLoaded;
 
     private readonly HttpClient _appHttp;
     private readonly IServerConfigService _config;
@@ -99,8 +113,29 @@ public sealed class UploadService : IAsyncDisposable
         }
     }
 
-    public static bool IsSupported(string fileName) =>
+    public bool IsSupported(string fileName) =>
         Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Pide al servidor los formatos que acepta (una vez; si falla, se queda con los de siempre).</summary>
+    public async Task LoadExtensionsAsync()
+    {
+        if (_extensionsLoaded) return;
+        try
+        {
+            var fromServer = await _appHttp.GetFromJsonAsync<List<string>>("api/books/upload/formats");
+            if (fromServer is { Count: > 0 })
+            {
+                Extensions = fromServer.Where(e => e.StartsWith('.')).Select(e => e.ToLowerInvariant()).Distinct().ToList();
+                _extensionsLoaded = true;
+                Changed?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Sin permiso (no es administrador), sin conexión o un servidor antiguo: valen los formatos de siempre
+            _logger.LogDebug(ex, "[Upload] No se pudieron leer los formatos que acepta el servidor");
+        }
+    }
 
     /// <summary>Pone en cola lo que el usuario eligió en el selector y empieza a subir si no estaba ya.</summary>
     public async Task<IReadOnlyList<UploadItem>> EnqueueAsync(IReadOnlyList<IBrowserFile> files)
@@ -114,6 +149,9 @@ public sealed class UploadService : IAsyncDisposable
             snapshot = await _module.InvokeAsync<string?>("snapshot", InputId);
             if (snapshot == null) throw new InvalidOperationException("No se pudieron leer los archivos elegidos.");
         }
+
+        // Después de guardar la selección: si al abrir la app no se pudieron leer los formatos (aún sin sesión)
+        await LoadExtensionsAsync();
 
         var rejected = new List<UploadItem>();
         var added = new List<UploadItem>();
