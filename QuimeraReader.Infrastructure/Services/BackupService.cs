@@ -250,7 +250,8 @@ public class BackupService
 
             if (epub != null)
             {
-                book.EpubEntry = $"{folder}/book.epub";
+                // Con la extensión real: un cómic (.cbz) se restaura como cómic, no como EPUB
+                book.EpubEntry = $"{folder}/book{BookFileExtension(epub)}";
                 await AddFileAsync(zip, epub, book.EpubEntry, CompressionLevel.NoCompression, cancellationToken);
             }
 
@@ -427,7 +428,8 @@ public class BackupService
 
     private async Task<Book> ImportFromZipAsync(ZipArchiveEntry entry, BackupBook item, CancellationToken cancellationToken)
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"quimera-restore-{Guid.NewGuid():N}.epub");
+        var extension = BookFileExtension(entry.FullName);
+        var tempPath = Path.Combine(Path.GetTempPath(), $"quimera-restore-{Guid.NewGuid():N}{extension}");
         await using (var source = entry.Open())
         await using (var target = new FileStream(tempPath, FileMode.CreateNew))
         {
@@ -435,7 +437,7 @@ public class BackupService
         }
 
         // Igual que una subida desde la app: el escáner lo organiza en la biblioteca y lee sus metadatos
-        var book = await _scanner.ScanEpubAsync(tempPath, "GoogleBooks", SafeName(item.Title) + ".epub", forceMove: true);
+        var book = await _scanner.ScanEpubAsync(tempPath, "GoogleBooks", SafeName(item.Title) + extension, forceMove: true);
         if (book.Id == 0) _db.Books.Add(book);
         await _db.SaveChangesAsync(cancellationToken);
         if (File.Exists(tempPath)) File.Delete(tempPath);
@@ -443,6 +445,13 @@ public class BackupService
     }
 
     private static string SafeName(string title) => LibraryPathUtils.SafeFileName(title, "libro");
+
+    /// <summary>Extensión del archivo del libro (".epub", ".cbz"…); ".epub" si no tiene una razonable.</summary>
+    internal static string BookFileExtension(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext.Length is > 1 and <= 6 && ext.Skip(1).All(char.IsAsciiLetterOrDigit) ? ext : ".epub";
+    }
 
     private async Task ApplyAsync(Book book, BackupBook item, ZipArchive? zip, string? libraryRoot, RestoreReport report, CancellationToken cancellationToken)
     {

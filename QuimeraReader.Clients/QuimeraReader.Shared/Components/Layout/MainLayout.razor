@@ -160,6 +160,8 @@ else
         </nav>
     }
 
+    @* Subidas en curso: siguen al navegar; el panel se oculta en el lector para no tapar la página *@
+    <div class="@(IsReadingMode ? "d-none" : "")"><QuimeraReader.Shared.Components.UploadPanel /></div>
     <QuimeraReader.Shared.Components.ToastContainer />
     <RadzenDialog />
     @* Al girar el móvil o cambiar el tamaño de la ventana se recalcula si es móvil (antes solo al arrancar) *@
@@ -210,26 +212,14 @@ else
         }
     }
 
-    // El selector de archivos vive en la biblioteca (BookList). Desde otra página se vuelve a la biblioteca y se
-    // espera a que aparezca el input; el clic sigue dentro de la activación del usuario (unos segundos).
+    // El selector de archivos vive en el panel de subidas del layout: se abre desde cualquier página sin salir de ella
     private async Task OpenUploadPickerAsync()
     {
-        if (!IsRouteActive("", exact: true))
+        try
         {
-            NavManager.NavigateTo("");
+            await JSRuntime.InvokeVoidAsync("eval", $"document.getElementById('{UploadService.InputId}')?.click()");
         }
-        for (var i = 0; i < 20; i++)
-        {
-            try
-            {
-                if (await JSRuntime.InvokeAsync<bool>("eval", "(() => { const el = document.getElementById('qr-upload-input'); if (!el) return false; el.click(); return true; })()"))
-                {
-                    return;
-                }
-            }
-            catch { }
-            await Task.Delay(100);
-        }
+        catch { }
     }
 
     private void ToggleOfflineMode()

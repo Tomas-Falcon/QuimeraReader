@@ -184,6 +184,12 @@ public class BooksController : ControllerBase
                 ReadingStatus = readingStatus,
                 IsAvailableOffline = isAvailableOffline
             });
+            // Formato y visor en cada libro de la lista: así el lector sabe qué visor abrir sin pedir el detalle
+            var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
+            result = result with
+            {
+                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath) }).ToList()
+            };
             return Ok(result);
         }
         catch (Exception ex)
@@ -195,7 +201,7 @@ public class BooksController : ControllerBase
 
     [Authorize(Policy = Policies.Reader)]
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetBook(int id)
+    public async Task<IActionResult> GetBook(int id, [FromServices] BookFormatRegistry formats)
     {
         var book = await _dbContext.Books
             .Include(b => b.Authors).ThenInclude(ba => ba.Author)
@@ -242,7 +248,10 @@ public class BooksController : ControllerBase
             PercentageCompleted = state.PercentageCompleted,
             ReadingStatus = state.ReadingStatus,
             EpubLocationsCache = book.EpubLocationsCache,
-            TotalPages = book.TotalPages
+            TotalPages = book.TotalPages,
+            // Formato del archivo ("epub", "comic"…) y visor que deben usar las apps ("epub" o "pages")
+            Format = formats.FormatOf(book.EpubFilePath),
+            Reader = formats.ReaderOf(book.EpubFilePath)
         });
     }
 
@@ -380,6 +389,7 @@ public class BooksController : ControllerBase
                     .ThenInclude(ba => ba.Author)
                     .Include(b => b.Categories)
                     .ThenInclude(bc => bc.Category)
+                    .Include(b => b.Series)
                     .Where(b => !b.IsMetadataComplete || string.IsNullOrEmpty(b.CoverImagePath) || string.IsNullOrEmpty(b.Description))
                     .ToListAsync();
 
@@ -457,6 +467,7 @@ public class BooksController : ControllerBase
             .ThenInclude(ba => ba.Author)
             .Include(b => b.Categories)
             .ThenInclude(bc => bc.Category)
+            .Include(b => b.Series)
             .FirstOrDefaultAsync(b => b.Id == id);
             
         if (book == null) return NotFound();
@@ -517,6 +528,19 @@ public class BooksController : ControllerBase
         return Ok(new { Message = "Categoría añadida exitosamente." });
     }
 
+    /// <summary>Audios que se pueden subir para emparejarlos con un libro.</summary>
+    public static readonly string[] UploadAudioExtensions = { ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
+
+    /// <summary>
+    /// Extensiones que acepta la subida: EPUB, las de los plugins de formato cargados y los audios. Las apps las piden
+    /// para que un formato de plugin nuevo se pueda subir sin publicar una versión de las apps.
+    /// </summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("upload/formats")]
+    public IActionResult GetUploadFormats([FromServices] BookFormatRegistry formats) =>
+        Ok(new[] { ".epub" }.Concat(formats.Extensions.OrderBy(e => e, StringComparer.Ordinal)).Concat(UploadAudioExtensions)
+            .Select(e => e.ToLowerInvariant()).Distinct().ToList());
+
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("upload")]
     [RequestSizeLimit(1073741824)]
@@ -526,11 +550,11 @@ public class BooksController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest("No se proporcionó ningún archivo.");
 
-        string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav", ".ogg" };
-        bool isAudio = audioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
+        bool isAudio = UploadAudioExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant());
 
-        if (!file.FileName.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) && !isAudio)
-            return BadRequest("Solo se permiten archivos .epub o audios compatibles (.mp3, .m4b, .m4a, .wav).");
+        var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
+        if (!formats.IsBookFile(file.FileName) && !isAudio)
+            return BadRequest($"Solo se permiten libros ({string.Join(", ", new[] { ".epub" }.Concat(formats.Extensions))}) o audios compatibles (.mp3, .m4b, .m4a, .wav).");
 
         // El nombre lo envía el cliente: nunca se usa tal cual para construir rutas
         string safeFileName = LibraryPathUtils.SafeFileName(file.FileName);
@@ -949,7 +973,7 @@ public class BooksController : ControllerBase
     public async Task<IActionResult> SearchCovers(int bookId, [FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? provider,
         [FromServices] CoverSearchService coverSearch, CancellationToken cancellationToken)
     {
-        var book = await _dbContext.Books.Include(b => b.Authors).ThenInclude(ba => ba.Author).FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
+        var book = await _dbContext.Books.Include(b => b.Authors).ThenInclude(ba => ba.Author).Include(b => b.Series).FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
         if (book == null) return NotFound();
         return Ok(await coverSearch.SearchAsync(book, title, author, provider, cancellationToken));
     }

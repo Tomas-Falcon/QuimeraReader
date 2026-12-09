@@ -1,0 +1,163 @@
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace QuimeraReader.Plugins.Comics;
+
+/// <summary>
+/// ComicInfo.xml (el esquema de ComicRack, que usan Komga, Kavita, Mylar y casi todos los editores de cómics).
+/// Solo se leen los campos que QuimeraReader puede guardar; todos son opcionales.
+/// </summary>
+public sealed record ComicInfo
+{
+    public string? Title { get; init; }
+    public string? Series { get; init; }
+    public string? Number { get; init; }
+    public int? Volume { get; init; }
+    public string? Publisher { get; init; }
+    public string? Imprint { get; init; }
+    /// <summary>Grupo de series ("Batman Family"): universo si no hay editorial.</summary>
+    public string? SeriesGroup { get; init; }
+    /// <summary>Serie de un evento o cruce a la que también pertenece. Solo se usa si no hay Series.</summary>
+    public string? AlternateSeries { get; init; }
+    public string? Summary { get; init; }
+    public IReadOnlyList<string> Creators { get; init; } = [];
+    public IReadOnlyList<string> Genres { get; init; } = [];
+    public string? LanguageIso { get; init; }
+    public string? Gtin { get; init; }
+    public int? PageCount { get; init; }
+    public string? Manga { get; init; }
+    /// <summary>Formato de la edición ("Webtoon", "TPB", "Digital"…).</summary>
+    public string? Format { get; init; }
+    /// <summary>Índice de la página marcada como portada (Pages/Page[@Type='FrontCover']), si no es la primera.</summary>
+    public int? CoverPageIndex { get; init; }
+
+    // Orden de importancia de los créditos: el guionista primero, que es quien suele firmar la obra
+    private static readonly string[] CreatorFields = ["Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Editor"];
+
+    public static ComicInfo? Parse(string xml)
+    {
+        XDocument doc;
+        try
+        {
+            // Sin DTD: un ComicInfo.xml no la necesita y así no se resuelven entidades externas
+            using var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            doc = XDocument.Load(reader);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+        var root = doc.Root;
+        if (root == null) return null;
+
+        string? Text(string name)
+        {
+            var value = root.Elements().FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value.Trim();
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+        static IEnumerable<string> List(string? value) =>
+            (value ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        static int? Int(string? value) => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+        int? cover = null;
+        var pages = root.Elements().FirstOrDefault(e => e.Name.LocalName == "Pages")?.Elements().ToList();
+        var front = pages?.FirstOrDefault(p => string.Equals((string?)p.Attribute("Type"), "FrontCover", StringComparison.OrdinalIgnoreCase));
+        if (front != null) cover = Int((string?)front.Attribute("Image"));
+
+        return new ComicInfo
+        {
+            Title = Text("Title"),
+            Series = Text("Series"),
+            Number = Text("Number"),
+            Volume = Int(Text("Volume")),
+            Publisher = Text("Publisher"),
+            Imprint = Text("Imprint"),
+            SeriesGroup = Text("SeriesGroup"),
+            AlternateSeries = Text("AlternateSeries"),
+            Summary = Text("Summary"),
+            Creators = CreatorFields.SelectMany(f => List(Text(f))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            Genres = List(Text("Genre")).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            LanguageIso = Text("LanguageISO"),
+            Gtin = Text("GTIN"),
+            PageCount = Int(Text("PageCount")),
+            Manga = Text("Manga"),
+            Format = Text("Format"),
+            CoverPageIndex = cover,
+        };
+    }
+
+    /// <summary>"Yes" y "YesAndRightToLeft": se lee de derecha a izquierda (el lector deja cambiarlo).</summary>
+    public bool IsRightToLeft => Manga is { } m && (m.Equals("YesAndRightToLeft", StringComparison.OrdinalIgnoreCase) || m.Equals("Yes", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Webtoon (Format, o el género que le ponen algunos editores): se lee en cascada.</summary>
+    public bool IsWebtoon =>
+        Format?.Contains("webtoon", StringComparison.OrdinalIgnoreCase) == true
+        || Genres.Any(g => g.Equals("Webtoon", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Número dentro de la serie: Number ("3", "3.5", el primero de "14-19") o, si no hay, Volume.</summary>
+    public double? SeriesVolume => NumberRange.Start ?? (NumberRange.HasNumber ? null : Volume);
+
+    /// <summary>Último número si Number es un rango ("14-19").</summary>
+    public double? SeriesVolumeEnd => NumberRange.End;
+
+    private (double? Start, double? End, bool HasNumber) NumberRange
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Number)) return (null, null, false);
+            var parts = Number.Split(['-', '–'], 2, StringSplitOptions.TrimEntries);
+            static double? Parse(string s) => double.TryParse(s.TrimStart('#'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : null;
+            var start = Parse(parts[0]);
+            var end = parts.Length == 2 ? Parse(parts[1]) : null;
+            return (start, end > start ? end : null, start != null);
+        }
+    }
+
+    /// <summary>
+    /// Nombre de la serie. Cada etapa es una serie distinta: con número y Volume, Volume distingue la etapa ("Batman
+    /// (2016)" o "Batman Vol. 3"); sin número, Volume es el tomo (manga) y la serie es la de siempre.
+    /// </summary>
+    public string? SeriesName
+    {
+        get
+        {
+            var series = Series ?? AlternateSeries;
+            if (series == null) return null;
+            if (Volume is not { } volume || !NumberRange.HasNumber || volume <= 1) return series;
+            if (series.Contains(volume.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)) return series;
+            return volume >= 1900 ? $"{series} ({volume})" : $"{series} Vol. {volume}";
+        }
+    }
+
+    /// <summary>Universo: la editorial ("DC Comics" → "DC"), si no el sello y si no el grupo de series.</summary>
+    public string? Universe => Metadata.ComicText.UniverseName(Publisher ?? Imprint) ?? SeriesGroup;
+
+    public BookFileMetadata ToMetadata()
+    {
+        // Sin título propio, el de la serie con su número ("Akira 3"): mejor que el nombre del archivo
+        var title = Title ?? (SeriesName != null ? (Number != null ? $"{SeriesName} #{Number}" : SeriesName) : null);
+        var isbns = Gtin != null && Gtin.Count(char.IsAsciiDigit) is 10 or 13 ? new[] { new string(Gtin.Where(char.IsAsciiDigit).ToArray()) } : [];
+        var categories = Genres.ToList();
+        if (Manga != null && !Manga.Equals("No", StringComparison.OrdinalIgnoreCase) && !Manga.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
+            && !categories.Contains("Manga", StringComparer.OrdinalIgnoreCase))
+            categories.Add("Manga");
+
+        return new BookFileMetadata
+        {
+            Title = title,
+            Authors = Creators,
+            Description = Summary,
+            Categories = categories,
+            Isbns = isbns,
+            SeriesName = SeriesName,
+            SeriesVolume = SeriesName != null ? SeriesVolume : null,
+            SeriesVolumeEnd = SeriesName != null ? SeriesVolumeEnd : null,
+            Universe = Universe,
+            Publisher = Publisher ?? Imprint,
+            Language = LanguageIso,
+            PageCount = PageCount,
+            Direction = IsRightToLeft ? ReadingDirection.RightToLeft : ReadingDirection.LeftToRight,
+        };
+    }
+}

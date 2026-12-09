@@ -33,6 +33,12 @@ public record Book
     public string? SyncMapJson { get; set; }
     public string? EpubLocationsCache { get; set; }
     public int? TotalPages { get; set; }
+
+    /// <summary>Formato del archivo: "epub" o el de un plugin ("comic"…). Solo llega en el detalle del libro.</summary>
+    public string? Format { get; set; }
+    /// <summary>Visor con el que se abre: "epub" (null en datos antiguos) o "pages" (cómic, manga).</summary>
+    public string? Reader { get; set; }
+    public bool IsPageBook => Reader == "pages";
     
     /// <summary>Versión de la portada en el servidor: cambia con cada portada nueva, así que la URL cambia sola.</summary>
     public long CoverVersion { get; init; }
@@ -275,3 +281,7 @@ public static class CoverUrls
     public static string For(int bookId, long version, int? width = null) =>
         width is int w ? $"api/media/books/{bookId}/cover?v={version}&w={w}" : $"api/media/books/{bookId}/cover?v={version}";
 }
+
+/// <summary>Índice de un libro de páginas (GET api/media/books/{id}/pages). Direction: "ltr" o "rtl" (manga).</summary>
+/// Flow: "paged", "continuous" (cascada, p. ej. webtoon) o null si el archivo no lo indica.
+public record PageManifestDto(string Format, int PageCount, string Direction, string? Flow = null);

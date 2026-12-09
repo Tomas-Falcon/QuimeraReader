@@ -1,11 +1,21 @@
 @page "/read/{BookId:int}"
 @using QuimeraReader.Shared.Components
+@using QuimeraReader.Shared.Components.Reader
 @namespace QuimeraReader.Shared.Components.Pages
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject QuimeraReader.Shared.Services.IBookService BookService
 
 <AppPageTitle Text="@TranslationService["Page_Reader"]" />
 
-<ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" />
+@if (_pageBook != null)
+{
+    @* Cómics, manga y demás formatos de páginas (plugins con ReaderKind.Pages) *@
+    <PageReader @key="BookId" Book="@_pageBook" FromStart="@FromStart" />
+}
+else if (_resolved)
+{
+    <ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" />
+}
 
 @code {
     [Parameter]
@@ -18,4 +28,23 @@
     // /read/{id}?listen=true: "Escuchar" abre la vista de audiolibro
     [SupplyParameterFromQuery]
     public bool Listen { get; set; }
+
+    private QuimeraReader.Shared.Models.Book? _pageBook;
+    private bool _resolved;
+    private int? _resolvedFor;
+
+    // El visor depende del formato del libro, que solo trae el detalle. Un EPUB ya conocido abre su lector sin
+    // esperar (ReaderPlayer pide el libro él mismo); si no, se pide el detalle, que además trae el progreso más
+    // reciente de otros dispositivos. Ante cualquier duda (sin red, datos antiguos) se abre el lector de siempre.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_resolvedFor == BookId) return;
+        _resolved = false;
+        _pageBook = null;
+        var book = BookService.GetCachedBook(BookId);
+        if (!Listen && book?.Reader != "epub") book = await BookService.GetBookAsync(BookId);
+        _pageBook = book?.IsPageBook == true && !Listen ? book : null;
+        _resolvedFor = BookId;
+        _resolved = true;
+    }
 }

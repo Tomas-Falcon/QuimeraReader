@@ -1,3 +1,4 @@
+using QuimeraReader.Clients.Common;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -68,7 +69,10 @@ public class DesktopLocalBookRepository : ILocalBookRepository
             CurrentAudioTrackNumber = domainBook.CurrentAudioTrackNumber,
             Authors = domainBook.Authors?.Select(a => a.Author?.Name ?? "").ToList() ?? new List<string>(),
             Categories = domainBook.Categories?.Select(c => c.Category?.Name ?? "").ToList() ?? new List<string>(),
-            SyncMapJson = domainBook.SyncMap?.SyncMapJson
+            SyncMapJson = domainBook.SyncMap?.SyncMapJson,
+            // Formato y visor (columnas sombra): sin ellos un cómic guardado se abría con el lector EPUB
+            Format = _dbContext.Entry(domainBook).Property<string?>(LocalBookColumns.Format).CurrentValue,
+            Reader = _dbContext.Entry(domainBook).Property<string?>(LocalBookColumns.Reader).CurrentValue
         };
     }
 
@@ -153,6 +157,10 @@ public class DesktopLocalBookRepository : ILocalBookRepository
         } else {
             existing.Categories = new List<QuimeraReader.Domain.Entities.BookCategory>();
         }
+
+        // El servidor manda el formato y el visor; si un libro llega sin ellos (p. ej. de la caché) se conservan los guardados
+        if (!string.IsNullOrEmpty(book.Format)) _dbContext.Entry(existing).Property<string?>(LocalBookColumns.Format).CurrentValue = book.Format;
+        if (!string.IsNullOrEmpty(book.Reader)) _dbContext.Entry(existing).Property<string?>(LocalBookColumns.Reader).CurrentValue = book.Reader;
 
         SaveAudioTracks(existing, book);
 

@@ -38,6 +38,44 @@ public static class SeriesAssigner
     }
 }
 
+/// <summary>
+/// Pone un universo ("DC", "Marvel") a la saga de un libro, o al libro si no tiene saga, reutilizando el universo si ya
+/// existe con ese nombre. El nombre lo da el formato (p. ej. la editorial de ComicInfo.xml) o un proveedor.
+/// </summary>
+public static class UniverseAssigner
+{
+    /// <returns>true si se asignó. Nunca pisa un universo ya puesto (p. ej. a mano).</returns>
+    public static async Task<bool> ApplyAsync(AppDbContext dbContext, Book book, string? universeName, CancellationToken cancellationToken = default)
+    {
+        var name = universeName?.Trim();
+        if (string.IsNullOrEmpty(name)) return false;
+        // Un libro cargado sin su saga (solo SeriesId): se trae para no ponerle el universo al libro en vez de a la saga
+        if (book.Series == null && book.SeriesId is { } seriesId)
+            book.Series = await dbContext.Series.FirstOrDefaultAsync(s => s.Id == seriesId, cancellationToken);
+        if (book.Series != null)
+        {
+            if (book.Series.UniverseId != null || book.Series.Universe != null) return false;
+            book.Series.Universe = await FindOrCreateAsync(dbContext, name, cancellationToken);
+            return true;
+        }
+        if (book.SeriesId != null || book.UniverseId != null || book.Universe != null) return false;
+        book.Universe = await FindOrCreateAsync(dbContext, name, cancellationToken);
+        return true;
+    }
+
+    public static async Task<Universe> FindOrCreateAsync(AppDbContext dbContext, string name, CancellationToken cancellationToken = default)
+    {
+        var universe = dbContext.ChangeTracker.Entries<Universe>().Select(e => e.Entity).FirstOrDefault(u => string.Equals(u.Name, name, System.StringComparison.OrdinalIgnoreCase))
+                       ?? await dbContext.Universes.FirstOrDefaultAsync(u => EF.Functions.Collate(u.Name, "NOCASE") == name, cancellationToken);
+        if (universe == null)
+        {
+            universe = new Universe { Name = name };
+            dbContext.Universes.Add(universe);
+        }
+        return universe;
+    }
+}
+
 public static class SeriesMaintenance
 {
     /// <summary>

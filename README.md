@@ -57,6 +57,7 @@ QuimeraReader.slnx
 - **Audio-to-Text Synchronization (Read-Along):** Utilizes Whisper.net to generate local synchronization maps (SyncMaps), actively highlighting text as the audiobook plays.
 - **CQRS-Driven Backend:** High-performance, modular use cases using MediatR to ensure maintainability, testability, and clean separation of concerns.
 - **Background Library Scanner:** Automatically detects and processes newly dropped EPUBs/Audiobooks in background jobs, extracting metadata without freezing the UI.
+- **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read page by page (manga right-to-left mode, double page on wide screens) or as a vertical scroll for webtoons, with zoom and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
 - **Resilient Metadata Scraping (Polly):** Intelligent extraction of metadata embedded in EPUBs, combined with external API providers equipped with exponential backoff and retry policies:
   - **Hardcover API** (Sync and Metadata)
   - **Google Books**
@@ -174,7 +175,10 @@ services:
 
 #### Plugins
 
-QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). This release ships the switches; loading and installing plugins arrive in the next ones.
+QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). Today a plugin can add **book formats** (the built-in comics plugin is one); [QuimeraReader.Plugins](QuimeraReader.Plugins/README.md) explains how to write and install your own. Signing and installing from the web arrive in the next releases.
+
+- **Built-in plugins** (comics & manga) are part of the server and always on.
+- **External plugins** go in their own folder inside `/config/plugins` (`plugin.json` plus their `.dll` files) and are loaded at startup. Until signing exists they count as unsigned, so they need both variables below and the *Allow unsigned plugins* switch.
 
 - **`QUIMERA_PLUGINS=true`** turns plugins on. While it is `false` (the default) no plugin is loaded and the install section does not exist, so a stolen admin session cannot put code on your server.
 - **`QUIMERA_PLUGINS_DEV=true`** (requires the previous one) shows the *Allow unsigned plugins* switch in *Settings → System → Plugins*. Use it only while you develop and test your own plugins. Turning the variable off closes the door again, even if the switch was left on.

@@ -20,12 +20,15 @@ COPY ["QuimeraReader.API/QuimeraReader.API.csproj", "QuimeraReader.API/"]
 COPY ["QuimeraReader.Application/QuimeraReader.Application.csproj", "QuimeraReader.Application/"]
 COPY ["QuimeraReader.Domain/QuimeraReader.Domain.csproj", "QuimeraReader.Domain/"]
 COPY ["QuimeraReader.Infrastructure/QuimeraReader.Infrastructure.csproj", "QuimeraReader.Infrastructure/"]
+COPY ["QuimeraReader.Plugins/QuimeraReader.Plugins.Abstractions/QuimeraReader.Plugins.Abstractions.csproj", "QuimeraReader.Plugins/QuimeraReader.Plugins.Abstractions/"]
+COPY ["QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/QuimeraReader.Plugins.Comics.csproj", "QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/"]
 RUN dotnet restore "QuimeraReader.API/QuimeraReader.API.csproj"
 # Copiar el resto del backend (exceptuando clientes)
 COPY QuimeraReader.API/ QuimeraReader.API/
 COPY QuimeraReader.Application/ QuimeraReader.Application/
 COPY QuimeraReader.Domain/ QuimeraReader.Domain/
 COPY QuimeraReader.Infrastructure/ QuimeraReader.Infrastructure/
+COPY QuimeraReader.Plugins/ QuimeraReader.Plugins/
 WORKDIR "/src/QuimeraReader.API"
 RUN dotnet publish "QuimeraReader.API.csproj" -c Release -p:Version="${APP_VERSION}" -p:MinVerVersionOverride="${APP_VERSION}" -o /app/api
 

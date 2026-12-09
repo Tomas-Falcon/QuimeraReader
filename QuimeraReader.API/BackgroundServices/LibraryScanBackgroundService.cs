@@ -83,7 +83,9 @@ public class LibraryScanBackgroundService : BackgroundService
         }
 
         // Fase 2: Escanear disco
-        string[] epubExtensions = { ".epub" };
+        // Libros: EPUB y los formatos que aportan los plugins (.cbz, .cbr…); los importa el mismo escáner
+        var formats = _serviceProvider.GetService<BookFormatRegistry>();
+        string[] epubExtensions = new[] { ".epub" }.Concat(formats?.Extensions ?? []).Select(e => e.ToLowerInvariant()).Distinct().ToArray();
         string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav" };
         
         var rawFiles = Directory.GetFiles(scanFolder, "*.*", SearchOption.AllDirectories)

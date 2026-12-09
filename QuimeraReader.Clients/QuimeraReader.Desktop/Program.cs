@@ -53,6 +53,7 @@ public class Program
         appBuilder.Services.AddScoped<IScanService, ScanService>();
         appBuilder.Services.AddScoped<ITranslationService, TranslationService>();
         appBuilder.Services.AddScoped<ToastService>();
+        appBuilder.Services.AddScoped<UploadService>();
         appBuilder.Services.AddScoped<CollectionsService>();
 
         // Local SQLite Database and Offline Sync
