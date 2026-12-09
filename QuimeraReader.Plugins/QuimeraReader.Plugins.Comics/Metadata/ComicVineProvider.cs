@@ -55,11 +55,15 @@ public sealed class ComicVineProvider : ComicMetadataProvider
         {
             // 2) Con número, los datos de ese número (solo para la mejor colección: Comic Vine limita las peticiones)
             if (number is double n && results.Count == 0 && Prop(volume, "id") is { ValueKind: JsonValueKind.Number } volumeId
-                && await IssueAsync(key, volumeId.GetInt32(), n, volume, cancellationToken) is { } issue)
+                && await IssueAsync(key, volumeId.GetInt32(), n, volume, cancellationToken) is { } issue
+                && (query.Interactive || !CollectsOtherIssues(issue.Description, n)))
             {
                 results.Add(issue);
                 continue;
             }
+            // Al importar, un libro con número solo se completa con los datos de ese número: los de la serie entera
+            // ("The Invincible series translated into Spanish", su portada) no son los del libro
+            if (number != null && !query.Interactive) continue;
             results.Add(VolumeResult(volume, number));
         }
         return results;
@@ -130,6 +134,24 @@ public sealed class ComicVineProvider : ComicMetadataProvider
             SourceUrl = Https(Str(issue, "site_detail_url")) ?? Https(Str(volume, "site_detail_url")),
         };
     }
+
+    /// <summary>
+    /// Si el número encontrado dice recopilar otros números que no empiezan por <paramref name="number"/>: las ediciones
+    /// recopilatorias se numeran por tomo ("Invencible" 5 de Aleta "Collects Invincible #9-13"), así que el tomo 5 no es
+    /// el archivo "Invencible #5-6".
+    /// </summary>
+    public static bool CollectsOtherIssues(string? description, double number)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return false;
+        var match = CollectsPattern.Match(description);
+        return match.Success
+            && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var first)
+            && first != number;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex CollectsPattern = new(
+        @"\b(?:collects|collecting|reprints|translates|recopila|re[uú]ne|contiene|incluye)\b[^#\n]{0,60}#\s*(\d+(?:\.\d+)?)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static string? Publisher(JsonElement volume) => Str(Prop(volume, "publisher"), "name");
 

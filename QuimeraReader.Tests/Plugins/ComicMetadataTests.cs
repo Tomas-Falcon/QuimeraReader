@@ -161,6 +161,29 @@ public sealed class ComicMetadataTests
         fake.LastQuery.SeriesNumber.Should().Be(14);
     }
 
+    [Theory]
+    [InlineData("Collects Invincible #9-13. Introduction by Tom Brevoort.", 5, true)]
+    [InlineData("Translates Invincible #97-102.", 20, true)]
+    [InlineData("Recopila Invencible #5 y 6.", 5, false)]
+    [InlineData("Mark Grayson es como cualquier chico de su edad.", 1, false)]
+    [InlineData(null, 3, false)]
+    public void ComicVine_RecognisesCollectionsOfOtherIssues(string? description, double number, bool other) =>
+        ComicVineProvider.CollectsOtherIssues(description, number).Should().Be(other);
+
+    [Fact]
+    public async Task ComicVine_OnImport_NeverAppliesTheSeriesDataToAnIssueItCouldNotFind()
+    {
+        // La serie existe pero no ese número: al importar no se aplica la descripción de la serie entera
+        var http = Fake(req => Json(req.RequestUri!.AbsolutePath.Contains("/search/")
+            ? """{"status_code":1,"results":[{"id":1,"name":"Invencible","count_of_issues":24,"deck":"The Invincible series translated into Spanish.","site_detail_url":"https://comicvine.gamespot.com/invencible/4050-1/"}]}"""
+            : """{"status_code":1,"results":[]}"""));
+        var provider = new ComicVineProvider(http, new ComicVineLimiter(delay: (_, _) => Task.CompletedTask));
+        var query = new MetadataQuery { Text = "Invencible #51", Settings = new Dictionary<string, string> { [ComicVineProvider.ApiKeySetting] = "k" } };
+
+        (await provider.SearchAsync(query)).Should().BeEmpty();
+        (await provider.SearchAsync(query with { Interactive = true })).Should().ContainSingle("en el buscador el usuario elige");
+    }
+
     [Fact]
     public void Registry_UsesPluginProvidersForComics_AndCoreForEpub()
     {
