@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://tomas-falcon.github.io/QuimeraReader/"><strong>Website</strong></a> ·
   <a href="https://tomas-falcon.github.io/QuimeraReader/read-along/">How read-along works</a> ·
-  <a href="https://tomas-falcon.github.io/QuimeraReader/es/">Español</a> ·
+  <a href="README.es.md">Leer en español</a> ·
   <a href="#docker-deployment-recommended">Install</a> ·
   <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest">Download the apps</a>
 </p>
@@ -177,7 +177,7 @@ services:
 
 QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). Today a plugin can add **book formats** (the built-in comics plugin is one); **[QuimeraReader.Plugins](QuimeraReader.Plugins/README.md) is the plugin catalog** and explains how to manage, write and package your own. Signing and an official catalog to install from arrive in the next releases.
 
-From *Settings → System → Plugins* an administrator can **turn any plugin on or off, install or update one from its `.zip`, uninstall it and configure it** (an API key…). Changes apply on restart and the screen offers the restart button. Turning a plugin off deletes nothing: its books stay in the library marked *Needs the plugin "…"* (they can't be opened or imported meanwhile) and its settings are kept. If two plugins claim the same file extension, *Settings* shows the conflict and which one wins.
+From *Settings → System → Plugins* an administrator can **turn any plugin on or off, install or update one from its `.zip`, uninstall it and configure it** (an API key…). Changes apply on restart and the screen offers the restart button. What a plugin's books can do is decided by the plugin (for example, whether they can be downloaded for offline reading): the apps never run plugin code, they only do what the plugin declares. Turning a plugin off deletes nothing: its books stay in the library marked *Needs the plugin "…"* (they can't be opened or imported meanwhile) and its settings are kept. If two plugins claim the same file extension, *Settings* shows the conflict and which one wins.
 
 - **Built-in plugins** (comics & manga, marked *Official*) are part of the server and on by default. They can be turned off, not uninstalled. A `.zip` with the same id and a higher version updates one without waiting for a server release.
 - **External plugins** live in their own folder inside `/config/plugins` (`plugin.json` plus their `.dll` files) and are loaded at startup. Until signing exists they count as unsigned, so they need both variables below and the *Allow unsigned plugins* switch.

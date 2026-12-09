@@ -249,14 +249,14 @@
         </ol>
 
         <h3>Plugins</h3>
-        <p>Los plugins de servidor añaden formatos de libro y fuentes de metadatos. El primero es el de cómics y manga: viene incluido y marcado como <strong>Oficial</strong>. Desde <em>Ajustes → Sistema → Plugins</em> un administrador puede activar o desactivar cualquier plugin, instalarlo o actualizarlo desde su <code>.zip</code>, desinstalarlo y rellenar sus ajustes (como una clave de API). Los cambios se aplican al reiniciar. Desactivar un plugin no borra nada: sus libros siguen en la biblioteca, marcados como que necesitan ese plugin, hasta que lo vuelvas a activar. <a href="https://github.com/Tomas-Falcon/QuimeraReader/tree/main/QuimeraReader.Plugins" target="_blank" rel="noopener">Catálogo de plugins y guía para desarrollarlos</a>.</p>
+        <p>Los plugins de servidor añaden formatos de libro y fuentes de metadatos. El primero es el de cómics y manga: viene incluido y marcado como <strong>Oficial</strong>. Desde <em>Ajustes → Sistema → Plugins</em> un administrador puede activar o desactivar cualquier plugin, instalarlo o actualizarlo desde su <code>.zip</code>, desinstalarlo y rellenar sus ajustes (como una clave de API). Los cambios se aplican al reiniciar. Cada plugin decide qué pueden hacer sus libros, por ejemplo si se pueden descargar para leer sin conexión; las apps nunca ejecutan código de plugins. Desactivar un plugin no borra nada: sus libros siguen en la biblioteca, marcados como que necesitan ese plugin, hasta que lo vuelvas a activar. <a href="https://github.com/Tomas-Falcon/QuimeraReader/tree/main/QuimeraReader.Plugins" target="_blank" rel="noopener">Catálogo de plugins y guía para desarrollarlos</a>.</p>
         <p>Los plugins de terceros vienen desactivados:</p>
         <ul>
             <li><code>QUIMERA_PLUGINS=true</code> los habilita. Con <code>false</code> (por defecto) no se carga ningún plugin externo.</li>
             <li><code>QUIMERA_PLUGINS_DEV=true</code> (requiere el anterior) muestra en Ajustes el interruptor «Permitir plugins sin firmar». Úsalo solo mientras desarrollas tus propios plugins.</li>
         </ul>
         <p>Hay tres niveles de confianza: <strong>verificado</strong> (firmado por el proyecto tras revisarlo), <strong>firmado por su autor</strong> (nadie lo modificó, pero no garantiza que sea seguro) y <strong>sin firmar</strong> (solo con las dos variables y el interruptor). Un plugin corre con los mismos permisos que el servidor: instala solo los que sean de confianza.</p>
-        <p><a href="https://github.com/Tomas-Falcon/QuimeraReader#docker-deployment-recommended" target="_blank" rel="noopener">Guía completa de instalación y opciones en GitHub (en inglés)</a></p>
+        <p><a href="https://github.com/Tomas-Falcon/QuimeraReader/blob/main/README.es.md#instalación-con-docker-recomendada" target="_blank" rel="noopener">Guía de instalación en GitHub</a></p>
 
         <h2 id="preguntas" class="section-title">Preguntas frecuentes</h2>
 
