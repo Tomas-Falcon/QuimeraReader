@@ -122,3 +122,15 @@ public static class LocalSchemaSync
         return "0"; // números, bool y enums
     }
 }
+
+/// <summary>
+/// Columnas de la tabla Books que solo existen en la base local de los clientes (propiedades sombra de EF): el servidor
+/// no las guarda porque las deduce del archivo del libro.
+/// </summary>
+public static class LocalBookColumns
+{
+    /// <summary>Formato del libro ("epub", "comic"…).</summary>
+    public const string Format = "Format";
+    /// <summary>Visor con el que se abre ("epub" o "pages").</summary>
+    public const string Reader = "Reader";
+}

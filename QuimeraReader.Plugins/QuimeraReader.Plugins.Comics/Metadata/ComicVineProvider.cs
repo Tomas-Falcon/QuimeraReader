@@ -1,0 +1,139 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace QuimeraReader.Plugins.Comics.Metadata;
+
+/// <summary>
+/// Comic Vine: cómic occidental (y mucho manga editado fuera de Japón), con datos de cada número. Necesita una clave de
+/// API gratuita (comicvine.gamespot.com/api); sin ella no busca. Solo se piden metadatos y la portada del número.
+/// </summary>
+public sealed class ComicVineProvider : ComicMetadataProvider
+{
+    public const string ProviderId = "quimera.comics.comicvine";
+    public const string ApiKeySetting = "ApiKey";
+    private const string Api = "https://comicvine.gamespot.com/api";
+
+    public ComicVineProvider(HttpClient? http = null) : base(http) { }
+
+    public override string Id => ProviderId;
+    public override string Name => "Comic Vine";
+
+    public override IReadOnlyList<PluginSetting> Settings { get; } =
+    [
+        new PluginSetting(ApiKeySetting,
+            new PluginText("Comic Vine API key", "Clave de API de Comic Vine"),
+            new PluginText("Free at comicvine.gamespot.com/api. Without it, Comic Vine isn't searched.",
+                           "Gratis en comicvine.gamespot.com/api. Sin ella no se busca en Comic Vine."),
+            Secret: true),
+    ];
+
+    public override async Task<IReadOnlyList<MetadataResult>> SearchAsync(MetadataQuery query, CancellationToken cancellationToken = default)
+    {
+        if (!query.Settings.TryGetValue(ApiKeySetting, out var key) || string.IsNullOrWhiteSpace(key)) return [];
+        var (series, number) = Target(query);
+
+        // 1) Las colecciones ("volumes" en Comic Vine) con ese nombre; la de más números primero entre las igual de parecidas
+        using var search = await GetJsonAsync(
+            $"{Api}/search/?api_key={Uri.EscapeDataString(key)}&format=json&resources=volume&limit=10&query={Uri.EscapeDataString(series)}"
+            + "&field_list=id,name,start_year,count_of_issues,publisher,image,description,deck", cancellationToken);
+        if (search == null) return [];
+
+        var volumes = Items(Prop(search.RootElement, "results"))
+            .Select(v => (Volume: v, Score: ComicText.Similarity(series, Str(v, "name"))))
+            .Where(x => x.Score >= ComicText.MinTitleSimilarity)
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => Prop(x.Volume, "count_of_issues") is { ValueKind: JsonValueKind.Number } c ? c.GetInt32() : 0)
+            .Take(Math.Clamp(query.MaxResults, 1, 5))
+            .Select(x => x.Volume)
+            .ToList();
+
+        var results = new List<MetadataResult>();
+        foreach (var volume in volumes)
+        {
+            // 2) Con número, los datos de ese número (solo para la mejor colección: Comic Vine limita las peticiones)
+            if (number is double n && results.Count == 0 && Prop(volume, "id") is { ValueKind: JsonValueKind.Number } volumeId
+                && await IssueAsync(key, volumeId.GetInt32(), n, volume, cancellationToken) is { } issue)
+            {
+                results.Add(issue);
+                continue;
+            }
+            results.Add(VolumeResult(volume, number));
+        }
+        return results;
+    }
+
+    private async Task<JsonDocument?> GetJsonAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await Http.GetAsync(url, cancellationToken);
+        if (!response.IsSuccessStatusCode) return null;
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
+        // status_code 1 = OK; 100 = clave no válida; 107 = límite de peticiones
+        if (Prop(doc.RootElement, "status_code") is { ValueKind: JsonValueKind.Number } status && status.GetInt32() != 1)
+        {
+            doc.Dispose();
+            return null;
+        }
+        return doc;
+    }
+
+    private async Task<MetadataResult?> IssueAsync(string key, int volumeId, double number, JsonElement volume, CancellationToken cancellationToken)
+    {
+        var num = number.ToString(CultureInfo.InvariantCulture);
+        using var list = await GetJsonAsync(
+            $"{Api}/issues/?api_key={Uri.EscapeDataString(key)}&format=json&limit=1&filter=volume:{volumeId},issue_number:{Uri.EscapeDataString(num)}"
+            + "&field_list=id,api_detail_url", cancellationToken);
+        var detailUrl = list == null ? null : Items(Prop(list.RootElement, "results")).Select(i => Str(i, "api_detail_url")).FirstOrDefault();
+        if (detailUrl == null || !detailUrl.StartsWith(Api, StringComparison.OrdinalIgnoreCase)) return null;
+
+        using var detail = await GetJsonAsync(
+            $"{detailUrl}?api_key={Uri.EscapeDataString(key)}&format=json&field_list=name,issue_number,description,deck,image,person_credits",
+            cancellationToken);
+        if (detail == null) return null;
+        var issue = Prop(detail.RootElement, "results");
+        var seriesName = Str(volume, "name");
+
+        // Quien escribe primero, después quien dibuja: es el orden en que se suele firmar un cómic
+        var credits = Items(Prop(issue, "person_credits"))
+            .Select(p => (Name: Str(p, "name"), Role: Str(p, "role") ?? ""))
+            .Where(p => p.Name != null)
+            .ToList();
+        var authors = credits.Where(p => p.Role.Contains("writer", StringComparison.OrdinalIgnoreCase))
+            .Concat(credits.Where(p => p.Role.Contains("artist", StringComparison.OrdinalIgnoreCase)
+                                       || p.Role.Contains("penciler", StringComparison.OrdinalIgnoreCase)))
+            .Select(p => p.Name!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var issueName = Str(issue, "name");
+        return new MetadataResult
+        {
+            Title = string.IsNullOrWhiteSpace(issueName) ? $"{seriesName} #{num}" : $"{seriesName} #{num}: {issueName}",
+            Publisher = Publisher(volume),
+            Universe = ComicText.UniverseName(Publisher(volume)),
+            Authors = authors,
+            Description = ComicText.HtmlToText(Str(issue, "description")) ?? ComicText.HtmlToText(Str(issue, "deck")),
+            SeriesName = seriesName,
+            SeriesNumber = number,
+            CoverImageUrl = Image(issue) ?? Image(volume),
+        };
+    }
+
+    private static string? Publisher(JsonElement volume) => Str(Prop(volume, "publisher"), "name");
+
+    private static MetadataResult VolumeResult(JsonElement volume, double? number) => new()
+    {
+        Title = Str(volume, "name"),
+        Publisher = Publisher(volume),
+        Universe = ComicText.UniverseName(Publisher(volume)),
+        Description = ComicText.HtmlToText(Str(volume, "deck")) ?? ComicText.HtmlToText(Str(volume, "description")),
+        SeriesName = Str(volume, "name"),
+        SeriesNumber = number,
+        CoverImageUrl = Image(volume),
+    };
+
+    private static string? Image(JsonElement e)
+    {
+        var image = Prop(e, "image");
+        return Https(Str(image, "original_url") ?? Str(image, "super_url") ?? Str(image, "medium_url"));
+    }
+}

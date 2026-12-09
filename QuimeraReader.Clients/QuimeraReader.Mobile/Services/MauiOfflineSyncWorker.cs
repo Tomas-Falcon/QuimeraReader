@@ -167,7 +167,8 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
             // 3. PULL: Server -> Local
             foreach (var book in offlineBooks)
             {
-                if (book.HasEpub)
+                // Un cómic se lee con páginas pedidas al servidor: bajar el archivo entero no serviría (aún no se lee sin conexión)
+                if (book.HasEpub && !book.IsPageBook)
                 {
                     var localEpub = await DownloadFileAtomicAsync(httpClient, book.EpubUrl, $"epub_{book.Id}.epub");
                     if (localEpub != book.EpubUrl) book.LocalEpubPath = localEpub;

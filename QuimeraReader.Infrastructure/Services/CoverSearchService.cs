@@ -31,15 +31,17 @@ public class CoverSearchService
     private readonly CoverRepairService _coverRepair;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<CoverSearchService> _logger;
+    private readonly BookFormatRegistry _formats;
 
     public CoverSearchService(AppDbContext db, IEnumerable<IMetadataProvider> providers, CoverRepairService coverRepair,
-        IHttpClientFactory httpClientFactory, ILogger<CoverSearchService> logger)
+        IHttpClientFactory httpClientFactory, ILogger<CoverSearchService> logger, BookFormatRegistry? formats = null)
     {
         _db = db;
         _providers = providers;
         _coverRepair = coverRepair;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _formats = formats ?? new BookFormatRegistry([]);
     }
 
     public class CoverOption
@@ -100,7 +102,11 @@ public class CoverSearchService
             }
         }
 
-        var providers = _providers.Where(p => string.IsNullOrEmpty(provider) || p.ProviderName == provider).ToList();
+        // Un cómic (u otro formato de plugin) busca con los proveedores de su plugin; un EPUB, con los del núcleo
+        var bookProviders = _formats.ProvidersFor(book.EpubFilePath,
+            new QuimeraReader.Infrastructure.Providers.PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, Path.GetFileName(book.EpubFilePath)),
+            _providers, _logger);
+        var providers = bookProviders.Where(p => string.IsNullOrEmpty(provider) || p.ProviderName == provider).ToList();
         var searches = providers.Select(async p =>
         {
             try
@@ -165,7 +171,18 @@ public class CoverSearchService
         settings ??= await _db.SystemSettings.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value);
         settings.TryGetValue("LibraryRootPath", out var libraryRoot);
         var epubPath = LibraryPathResolver.Resolve(book.EpubFilePath, libraryRoot);
-        return epubPath == null ? null : await _coverRepair.ReadEpubCoverAsync(epubPath);
+        if (epubPath == null) return null;
+        // La portada «del archivo» de un formato de plugin (la primera página de un cómic) la lee su plugin
+        if (_formats.Find(epubPath) is { } handler)
+        {
+            try { return (await handler.ReadMetadataAsync(epubPath)).CoverImage; }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "No se pudo leer la portada de {Path}", epubPath);
+                return null;
+            }
+        }
+        return await _coverRepair.ReadEpubCoverAsync(epubPath);
     }
 
     /// <summary>Guarda la portada elegida junto al libro (nunca en la carpeta del torrent) y completa los datos que falten.</summary>

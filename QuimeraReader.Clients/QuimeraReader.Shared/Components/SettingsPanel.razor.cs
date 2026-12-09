@@ -451,6 +451,36 @@ public partial class SettingsPanel : ComponentBase
         }
     }
 
+    // Lo que se está escribiendo en cada ajuste de plugin (clave: proveedor + ajuste)
+    private readonly Dictionary<string, string> _pluginSettingDrafts = new();
+
+    private static string PluginSettingId(PluginSettingInfo s) => $"{s.ProviderId}:{s.Key}";
+
+    private string PluginText(string en, string? es) =>
+        TranslationService.CurrentLanguage.StartsWith("es", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(es) ? es : en;
+
+    private async Task SavePluginSettingAsync(PluginSettingInfo setting, bool clear = false)
+    {
+        if (_pluginStatus == null) return;
+        _pluginBusy = true;
+        try
+        {
+            var value = clear ? "" : _pluginSettingDrafts.GetValueOrDefault(PluginSettingId(setting), "");
+            var settings = await SettingsService.SavePluginSettingAsync(setting.ProviderId, setting.Key, value);
+            _pluginStatus = _pluginStatus with { Settings = settings ?? _pluginStatus.Settings };
+            _pluginSettingDrafts.Remove(PluginSettingId(setting));
+            ShowMessage(TranslationService[clear ? "Settings_PluginSettingCleared" : "Settings_PluginSettingSaved"], true);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+        }
+        finally
+        {
+            _pluginBusy = false;
+        }
+    }
+
     private bool _resetBusy;
     private bool _resetPlanReady;
     private string _resetConfirm = "";

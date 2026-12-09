@@ -173,7 +173,62 @@ public class MediaController : ControllerBase
         var resolvedPath = await GetResolvedPathAsync(epubPath);
         if (resolvedPath == null) return NotFound();
 
-        return MediaFile(resolvedPath, "application/epub+zip");
+        // Un libro de formato de plugin (.cbz…) se entrega tal cual, sin hacerlo pasar por EPUB
+        var mime = Path.GetExtension(resolvedPath).Equals(".epub", StringComparison.OrdinalIgnoreCase) ? "application/epub+zip" : "application/octet-stream";
+        return MediaFile(resolvedPath, mime);
+    }
+
+    /// <summary>Páginas de un libro de imágenes (formato de plugin con ReaderKind.Pages, p. ej. un cómic).</summary>
+    /// <summary>Flow: "paged", "continuous" (cascada) o null si el archivo no lo indica.</summary>
+    public sealed record PageManifestDto(string Format, int PageCount, string Direction, string? Flow);
+
+    [Authorize(Policy = Policies.Reader)]
+    [HttpGet("books/{id}/pages")]
+    public async Task<ActionResult<PageManifestDto>> GetPages(int id, [FromServices] BookFormatRegistry formats)
+    {
+        var (handler, path) = await FindPagedBookAsync(id, formats);
+        if (handler == null || path == null) return NotFound();
+
+        using var pages = handler.OpenPages(path);
+        Response.Headers.CacheControl = "private, no-cache";
+        return new PageManifestDto(handler.FormatId, pages.PageCount,
+            pages.Direction == QuimeraReader.Plugins.ReadingDirection.RightToLeft ? "rtl" : "ltr",
+            pages.Flow switch
+            {
+                QuimeraReader.Plugins.PageFlow.Paged => "paged",
+                QuimeraReader.Plugins.PageFlow.Continuous => "continuous",
+                _ => null,
+            });
+    }
+
+    /// <summary>
+    /// Imagen de la página <paramref name="index"/> (desde 0). Las páginas no cambian mientras no cambie el archivo:
+    /// el ETag sale del archivo y el navegador las guarda un día sin preguntar.
+    /// </summary>
+    [Authorize(Policy = Policies.Reader)]
+    [HttpGet("books/{id}/pages/{index:int}")]
+    public async Task<IActionResult> GetPage(int id, int index, [FromServices] BookFormatRegistry formats)
+    {
+        var (handler, path) = await FindPagedBookAsync(id, formats);
+        if (handler == null || path == null) return NotFound();
+
+        var info = new FileInfo(path);
+        var etag = new EntityTagHeaderValue($"\"{info.LastWriteTimeUtc.Ticks:x}-{info.Length:x}-{index}\"");
+        Response.Headers.CacheControl = "private, max-age=86400";
+
+        using var pages = handler.OpenPages(path);
+        if (index < 0 || index >= pages.PageCount) return NotFound();
+        // OpenPage devuelve una copia (memoria o archivo de caché) que sobrevive al cierre del archivo
+        var (content, contentType) = pages.OpenPage(index);
+        return File(content, contentType, new DateTimeOffset(info.LastWriteTimeUtc), etag);
+    }
+
+    private async Task<(QuimeraReader.Plugins.IBookFormatHandler? Handler, string? Path)> FindPagedBookAsync(int id, BookFormatRegistry formats)
+    {
+        var filePath = await _dbContext.Books.AsNoTracking().Where(b => b.Id == id).Select(b => b.EpubFilePath).FirstOrDefaultAsync();
+        var handler = formats.Find(filePath);
+        if (handler == null || handler.ReaderKind != QuimeraReader.Plugins.ReaderKind.Pages) return (null, null);
+        return (handler, await GetResolvedPathAsync(filePath));
     }
 
     // HEAD además de GET: los reproductores consultan tamaño y tipo antes de pedir rangos. Sin [HttpHead] la petición

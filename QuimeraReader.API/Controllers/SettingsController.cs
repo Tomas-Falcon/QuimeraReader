@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuimeraReader.Infrastructure;
+using QuimeraReader.Infrastructure.Services;
 using QuimeraReader.Domain.Entities;
 using System.Threading.Tasks;
 
@@ -40,14 +41,22 @@ public class SettingsController : ControllerBase
         {
             if (settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value)) settings[key] = SecretMask;
         }
+        // Los ajustes de los plugins tienen su propio endpoint (y sus claves no salen nunca)
+        foreach (var key in settings.Keys.Where(k => k.StartsWith(PluginSettingPrefix, StringComparison.Ordinal)).ToList())
+            settings.Remove(key);
         return Ok(settings);
     }
+
+    private const string PluginSettingPrefix = "plugin:";
 
     [Authorize(Policy = Policies.Admin)]
     [HttpPost]
     public async Task<IActionResult> SaveSetting([FromBody] SystemSetting setting)
     {
         if (SecretKeys.Contains(setting.Key) && setting.Value == SecretMask) return Ok();
+
+        if (setting.Key.StartsWith(PluginSettingPrefix, StringComparison.Ordinal))
+            return BadRequest(new { Error = "Usa PUT api/settings/plugins/settings." });
 
         // Solo se cambia desde su propio endpoint, que comprueba QUIMERA_PLUGINS_DEV
         if (setting.Key == PluginOptions.AllowUnsignedSettingKey)
@@ -92,15 +101,62 @@ public class SettingsController : ControllerBase
     /// <summary>Estado de los interruptores de plugins (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
     [Authorize(Policy = Policies.Admin)]
     [HttpGet("plugins")]
-    public async Task<ActionResult<PluginStatusDto>> GetPluginStatus()
+    public async Task<ActionResult<PluginStatusDto>> GetPluginStatus([FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
     {
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync()));
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins, await PluginSettingsAsync(formats)));
+    }
+
+    /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. la clave de Comic Vine). Los secretos no se devuelven.</summary>
+    public sealed record PluginSettingDto(string ProviderId, string ProviderName, string Key, string LabelEn, string? LabelEs,
+        string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value);
+
+    public sealed record SavePluginSettingRequest(string ProviderId, string Key, string? Value);
+
+    /// <summary>Guarda un ajuste declarado por un proveedor de plugin. Solo los declarados: no es una puerta a SystemSettings.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPut("plugins/settings")]
+    public async Task<ActionResult<IReadOnlyList<PluginSettingDto>>> SavePluginSetting([FromBody] SavePluginSettingRequest request,
+        [FromServices] BookFormatRegistry formats)
+    {
+        var provider = formats.MetadataProviders.FirstOrDefault(p => p.Id == request.ProviderId);
+        var declared = provider?.Settings.FirstOrDefault(s => s.Key == request.Key);
+        if (provider == null || declared == null) return NotFound();
+        if (declared.Secret && request.Value == SecretMask) return Ok(await PluginSettingsAsync(formats));
+
+        var key = QuimeraReader.Infrastructure.Providers.PluginMetadataProvider.SettingKey(provider.Id, declared.Key);
+        var value = request.Value?.Trim() ?? "";
+        var existing = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == key);
+        if (value.Length == 0)
+        {
+            if (existing != null) _dbContext.SystemSettings.Remove(existing);
+        }
+        else if (existing != null) existing.Value = value;
+        else _dbContext.SystemSettings.Add(new SystemSetting { Key = key, Value = value });
+        await _dbContext.SaveChangesAsync();
+        _logger.LogInformation("Ajuste {Key} del plugin {Provider} {State}", declared.Key, provider.Name, value.Length == 0 ? "borrado" : "guardado");
+        return Ok(await PluginSettingsAsync(formats));
+    }
+
+    private async Task<IReadOnlyList<PluginSettingDto>> PluginSettingsAsync(BookFormatRegistry formats)
+    {
+        var stored = await _dbContext.SystemSettings.AsNoTracking()
+            .Where(s => s.Key.StartsWith(PluginSettingPrefix))
+            .ToDictionaryAsync(s => s.Key, s => s.Value);
+        return formats.MetadataProviders
+            .SelectMany(p => p.Settings.Select(s =>
+            {
+                stored.TryGetValue(QuimeraReader.Infrastructure.Providers.PluginMetadataProvider.SettingKey(p.Id, s.Key), out var value);
+                var has = !string.IsNullOrEmpty(value);
+                return new PluginSettingDto(p.Id, p.Name, s.Key, s.Label.En, s.Label.Es, s.Description?.En, s.Description?.Es,
+                    s.Secret, has, s.Secret ? (has ? SecretMask : null) : value);
+            }))
+            .ToList();
     }
 
     /// <summary>Interruptor «Permitir plugins sin firmar»: solo existe con QUIMERA_PLUGINS y QUIMERA_PLUGINS_DEV activos.</summary>
     [Authorize(Policy = Policies.Admin)]
     [HttpPut("plugins/allow-unsigned")]
-    public async Task<ActionResult<PluginStatusDto>> SetAllowUnsigned([FromBody] bool allow)
+    public async Task<ActionResult<PluginStatusDto>> SetAllowUnsigned([FromBody] bool allow, [FromServices] PluginCatalog catalog, [FromServices] BookFormatRegistry formats)
     {
         if (!_plugins.DevMode)
             return Conflict(new { Error = "Hace falta QUIMERA_PLUGINS=true y QUIMERA_PLUGINS_DEV=true para permitir plugins sin firmar." });
@@ -111,7 +167,7 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
 
         _logger.LogWarning("Plugins sin firmar {State} por {User}", allow ? "permitidos" : "bloqueados", User.Identity?.Name);
-        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow));
+        return Ok(new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, allow, catalog.Plugins, await PluginSettingsAsync(formats)));
     }
 
     // Fuera del modo desarrollo el valor guardado no cuenta: desactivar la variable cierra la puerta aunque el ajuste siga en true
@@ -122,7 +178,9 @@ public class SettingsController : ControllerBase
         return bool.TryParse(value, out var allow) && allow;
     }
 
-    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned);
+    /// <summary>Plugins: los incluidos siempre aparecen; los externos, cargados o con el motivo por el que no.</summary>
+    public sealed record PluginStatusDto(bool Enabled, bool DevMode, bool AllowUnsigned, IReadOnlyList<PluginInfo>? Plugins = null,
+        IReadOnlyList<PluginSettingDto>? Settings = null);
 
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("whisper/download")]

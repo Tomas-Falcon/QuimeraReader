@@ -132,7 +132,8 @@ namespace QuimeraReader.Web.Services
                     var baseUrl = _httpClient.BaseAddress?.ToString().TrimEnd('/');
                     
                     var epubPath = localBook?.LocalEpubPath;
-                    if (serverBook.HasEpub && (string.IsNullOrEmpty(epubPath) || !epubPath.StartsWith("blob:")))
+                    // Un cómic se lee con páginas pedidas al servidor: bajar el archivo entero no serviría
+                    if (serverBook.HasEpub && !serverBook.IsPageBook && (string.IsNullOrEmpty(epubPath) || !epubPath.StartsWith("blob:")))
                     {
                         epubPath = await DownloadFileToDbAsync(serverBook.Id, "epub", serverBook.EpubUrl, baseUrl);
                     }

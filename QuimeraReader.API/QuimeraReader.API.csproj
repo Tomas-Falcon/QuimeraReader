@@ -23,6 +23,8 @@
   <ItemGroup>
     <ProjectReference Include="..\QuimeraReader.Application\QuimeraReader.Application.csproj" />
     <ProjectReference Include="..\QuimeraReader.Infrastructure\QuimeraReader.Infrastructure.csproj" />
+    <!-- Plugin incluido de serie: se registra con el mismo contrato que uno externo (ver Plugins/PluginLoader.cs) -->
+    <ProjectReference Include="..\QuimeraReader.Plugins\QuimeraReader.Plugins.Comics\QuimeraReader.Plugins.Comics.csproj" />
   </ItemGroup>
 
 </Project>

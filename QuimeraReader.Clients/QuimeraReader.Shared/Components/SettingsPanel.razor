@@ -312,6 +312,62 @@
                                 </div>
                             }
                         }
+                        @if (_pluginStatus?.Plugins is { Count: > 0 } plugins)
+                        {
+                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginsLoaded"]</h6>
+                            <ul class="list-unstyled mb-0 small">
+                                @* Los oficiales (publicados por QuimeraReader) primero *@
+                                @foreach (var plugin in plugins.OrderByDescending(p => p.Official))
+                                {
+                                    <li class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
+                                        <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : "error")" class="@(plugin.Loaded ? "text-success" : "text-warning")" />
+                                        <span class="fw-semibold">@plugin.Name</span>
+                                        <span class="text-muted">@plugin.Version</span>
+                                        @if (plugin.Official)
+                                        {
+                                            <span class="badge bg-success" title="@TranslationService["Settings_PluginOfficialDesc"]">
+                                                <RadzenIcon Icon="verified" Style="font-size: 0.9em; vertical-align: -2px;" /> @TranslationService["Settings_PluginOfficial"]
+                                            </span>
+                                        }
+                                        <span class="badge bg-secondary">@(plugin.Source == "bundled" ? TranslationService["Settings_PluginBundled"] : TranslationService["Settings_PluginExternal"])</span>
+                                        @if (!plugin.Loaded && !string.IsNullOrEmpty(plugin.Error))
+                                        {
+                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginNotLoaded"], plugin.Error)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (_pluginStatus?.Settings is { Count: > 0 } pluginSettings)
+                        {
+                            @* Ajustes que piden los plugins (p. ej. la clave de Comic Vine del de cómics) *@
+                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginSettings"]</h6>
+                            @foreach (var setting in pluginSettings)
+                            {
+                                var id = PluginSettingId(setting);
+                                <div class="border-top py-2">
+                                    <label class="form-label small fw-semibold mb-1" for="ps-@id">@setting.ProviderName · @PluginText(setting.LabelEn, setting.LabelEs)</label>
+                                    @if (!string.IsNullOrEmpty(setting.DescriptionEn))
+                                    {
+                                        <p class="text-muted small mb-2">@PluginText(setting.DescriptionEn, setting.DescriptionEs)</p>
+                                    }
+                                    <div class="d-flex gap-2 flex-wrap align-items-center">
+                                        <input id="ps-@id" class="form-control form-control-sm" style="max-width: 360px;" autocomplete="off"
+                                               type="@(setting.Secret ? "password" : "text")"
+                                               placeholder="@(setting.HasValue ? TranslationService["Settings_PluginSettingStored"] : "")"
+                                               value="@(_pluginSettingDrafts.GetValueOrDefault(id) ?? (setting.Secret ? "" : setting.Value))"
+                                               @oninput="@(e => _pluginSettingDrafts[id] = e.Value?.ToString() ?? "")" />
+                                        <RadzenButton Text="@TranslationService["Button_Save"]" Size="Radzen.ButtonSize.Small" Disabled="@(_pluginBusy || string.IsNullOrWhiteSpace(_pluginSettingDrafts.GetValueOrDefault(id)))"
+                                                      Click="@(() => SavePluginSettingAsync(setting))" />
+                                        @if (setting.HasValue)
+                                        {
+                                            <RadzenButton Text="@TranslationService["Settings_PluginSettingClear"]" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Light"
+                                                          Disabled="@_pluginBusy" Click="@(() => SavePluginSettingAsync(setting, clear: true))" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
                     </RadzenCard>
 
                     <RadzenCard class="mb-4 qr-panel qr-panel-danger">

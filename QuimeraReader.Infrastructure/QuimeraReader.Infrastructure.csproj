@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\QuimeraReader.Domain\QuimeraReader.Domain.csproj" />
     <ProjectReference Include="..\QuimeraReader.Application\QuimeraReader.Application.csproj" />
+    <ProjectReference Include="..\QuimeraReader.Plugins\QuimeraReader.Plugins.Abstractions\QuimeraReader.Plugins.Abstractions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

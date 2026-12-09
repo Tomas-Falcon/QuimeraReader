@@ -33,6 +33,14 @@ public record BookDto
     public string? ReadingStatus { get; init; }
     public string? EpubLocationsCache { get; init; }
     public int? TotalPages { get; init; }
+
+    /// <summary>Formato ("epub", "comic"…) y visor ("epub" o "pages"): los rellena la API, que conoce los plugins.</summary>
+    public string? Format { get; init; }
+    public string? Reader { get; init; }
+
+    /// <summary>Ruta del archivo, solo para deducir Format y Reader en la API: nunca sale del servidor.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? FilePath { get; init; }
 }
 
 public record PaginatedListDto<T>

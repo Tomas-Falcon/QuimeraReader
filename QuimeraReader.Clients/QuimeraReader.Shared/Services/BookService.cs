@@ -48,6 +48,9 @@ public interface IBookService
     /// en la web va la cookie y en las apps un proxy local añade la cabecera Authorization.
     /// </summary>
     string GetMediaUrl(string? url);
+
+    /// <summary>Índice de páginas de un libro de imágenes (cómic): cuántas tiene y su sentido de lectura.</summary>
+    Task<PageManifestDto?> GetPageManifestAsync(int bookId);
 }
 
 public class BookService : IBookService
@@ -80,6 +83,9 @@ public class BookService : IBookService
     private ILocalBookRepository? GetLocalRepo() => _serviceProvider.GetService<ILocalBookRepository>();
 
     public string BaseAddress => _httpClient.BaseAddress?.ToString() ?? "";
+
+    public async Task<PageManifestDto?> GetPageManifestAsync(int bookId) =>
+        await _httpClient.GetFromJsonAsync<PageManifestDto>($"api/media/books/{bookId}/pages");
 
     public string GetMediaUrl(string? url)
     {
@@ -146,6 +152,9 @@ public class BookService : IBookService
                 b.EpubLocationsCache = existing.EpubLocationsCache;
             if (string.IsNullOrEmpty(b.SyncMapJson) && !string.IsNullOrEmpty(existing.SyncMapJson))
                 b.SyncMapJson = existing.SyncMapJson;
+            // Las listas no traen el formato: se conserva el del detalle
+            b.Format ??= existing.Format;
+            b.Reader ??= existing.Reader;
             if ((b.AudioTracks == null || !b.AudioTracks.Any()) && existing.AudioTracks != null && existing.AudioTracks.Any())
                 b.AudioTracks = existing.AudioTracks;
         }

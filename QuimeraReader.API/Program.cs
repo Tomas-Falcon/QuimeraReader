@@ -66,6 +66,9 @@ builder.Services.AddScoped<IMetadataProvider, StoryGraphScraperProvider>();
 // Interruptores de plugins (adr/0002): ambos false por defecto
 var pluginOptions = QuimeraReader.API.Plugins.PluginOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(pluginOptions);
+// Plugins incluidos (cómics) y, con QUIMERA_PLUGINS, los de /config/plugins. Aportan formatos de libro, entre otros.
+var pluginCatalog = QuimeraReader.API.Plugins.PluginLoader.Register(builder.Services, pluginOptions, builder.Configuration, dbPath);
+builder.Services.AddSingleton<BookFormatRegistry>();
 builder.Services.AddSingleton<LibraryScanState>();
 builder.Services.AddSingleton<AudioAlignmentQueue>();
 builder.Services.AddScoped<EpubScannerService>();
@@ -192,6 +195,13 @@ if (pluginOptions.Enabled)
     app.Logger.LogWarning("Plugins habilitados (QUIMERA_PLUGINS). Modo desarrollo: {Dev}. Un plugin corre con los permisos del servidor.", pluginOptions.DevMode);
 if (QuimeraReader.API.Plugins.PluginOptions.DevIgnored(app.Configuration))
     app.Logger.LogWarning("QUIMERA_PLUGINS_DEV se ignora porque QUIMERA_PLUGINS no está activo.");
+foreach (var plugin in pluginCatalog.Plugins)
+{
+    if (plugin.Loaded)
+        app.Logger.LogInformation("Plugin {Id} {Version} cargado ({Source})", plugin.Id, plugin.Version, plugin.Source);
+    else
+        app.Logger.LogWarning("Plugin {Id} no cargado: {Error}", plugin.Id, plugin.Error);
+}
 
 // Índices de búsqueda (FTS5): se crean/reconstruyen en segundo plano para no retrasar el arranque
 // (la primera vez indexa toda la biblioteca; después solo si están descuadrados con Books/Authors)

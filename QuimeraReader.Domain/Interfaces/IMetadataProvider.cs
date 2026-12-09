@@ -15,6 +15,8 @@ public class BookMetadata
     /// <summary>Votos de AverageRating: sin ellos no se sabe si la puntuación es fiable.</summary>
     public int? RatingsCount { get; set; }
     public string? Source { get; set; }
+    /// <summary>Universo de la saga ("DC", "Marvel"), si el servicio lo sabe: se pone a la saga que aún no tiene.</summary>
+    public string? Universe { get; set; }
 }
 
 /// <summary>Un resultado de la búsqueda de portadas: la imagen y los datos del libro al que pertenece.</summary>

@@ -39,5 +39,7 @@
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\AppUpdatePolicy.cs" Link="Clients\AppUpdatePolicy.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\ReadingContinuity.cs" Link="Clients\ReadingContinuity.cs" />
     <Compile Include="..\QuimeraReader.Clients\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
+    <!-- Lógica pura del visor de páginas (cómics): posición, pliegos y gestos -->
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\PageReaderModel.cs" Link="Clients\PageReaderModel.cs" />
   </ItemGroup>
 </Project>
