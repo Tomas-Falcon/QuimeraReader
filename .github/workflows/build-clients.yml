@@ -27,6 +27,7 @@ on:
     paths:
       - 'QuimeraReader.Clients/**'
       - 'QuimeraReader.Domain/**'
+      - 'QuimeraReader.Plugins/**'
       - 'Directory.Build.props'
       - '.github/workflows/build-clients.yml'
 
@@ -199,9 +200,43 @@ jobs:
           name: QuimeraReader-Linux-x64
           path: ./dist/QuimeraReader-Linux-x64.tar.gz
 
+  # Los plugins oficiales, listos para instalar desde Ajustes → Sistema → Plugins. Nombre fijo (quimera.comics.zip)
+  # para que releases/latest/download/quimera.comics.zip baje siempre el último; la versión va en su plugin.json.
+  build-plugins:
+    name: Package official plugins
+    if: github.event_name == 'push' || inputs.target == 'all'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish and zip the comics plugin
+        shell: bash
+        run: |
+          OUT=./publish/plugins/quimera.comics
+          dotnet publish QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/QuimeraReader.Plugins.Comics.csproj -c Release -o "$OUT"
+          cp QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/plugin.json "$OUT/"
+          # El servidor ya trae los contratos y los comparte con todos los plugins: no van en el paquete
+          rm -f "${OUT:?}"/QuimeraReader.Plugins.Abstractions.* "${OUT:?}"/*.pdb
+          mkdir -p ./dist
+          (cd "$OUT" && zip -r -9 "$GITHUB_WORKSPACE/dist/quimera.comics.zip" .)
+          unzip -l ./dist/quimera.comics.zip
+
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quimera-plugins
+          path: ./dist/*.zip
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-android, build-windows, build-linux]
+    needs: [build-android, build-windows, build-linux, build-plugins]
     if: always() && (github.event_name == 'push' || inputs.create_release == true) && (needs.build-android.result == 'success' || needs.build-windows.result == 'success' || needs.build-linux.result == 'success')
     runs-on: ubuntu-latest
 

@@ -127,6 +127,16 @@ Desde **Ajustes → Sistema → Plugins** un administrador puede **activar o des
 - **Los plugins incluidos** (cómics) se pueden desactivar pero no desinstalar. Un `.zip` con el mismo id y una versión mayor los actualiza sin esperar a una versión nueva del servidor.
 - **Los plugins de terceros** vienen cerrados: `QUIMERA_PLUGINS=true` los habilita, y mientras no exista la firma de plugins también hacen falta `QUIMERA_PLUGINS_DEV=true` y el interruptor *Permitir plugins sin firmar*.
 
+### Descargar plugins
+
+Cada versión publica los plugins oficiales como `.zip` listos para instalar desde *Ajustes → Sistema → Plugins → Elegir .zip*:
+
+| Plugin | Versión estable | Versión de desarrollo |
+|---|---|---|
+| Cómics y manga (`quimera.comics`) | [quimera.comics.zip](https://github.com/Tomas-Falcon/QuimeraReader/releases/latest/download/quimera.comics.zip) | [quimera.comics.zip (dev)](https://github.com/Tomas-Falcon/QuimeraReader/releases/download/dev-latest/quimera.comics.zip) |
+
+El de cómics ya viene con el servidor: el `.zip` sirve para actualizarlo antes de la próxima versión. Mientras no exista la firma de plugins, un `.zip` cuenta como sin firmar y solo se carga con `QUIMERA_PLUGINS=true`, `QUIMERA_PLUGINS_DEV=true` y el interruptor *Permitir plugins sin firmar*. Más detalles en el [catálogo](QuimeraReader.Plugins/README.md#downloads).
+
 > **Atención:** un plugin corre con los mismos permisos que el servidor: puede leer tu biblioteca, tu base de datos y tus usuarios. Instala solo plugins de confianza.
 
 ## Licencia

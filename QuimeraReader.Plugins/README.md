@@ -7,9 +7,24 @@ the security model are in [adr/0002](../adr/0002-plugins-y-claves-de-api.md); th
 
 ## Plugin catalog
 
-| Plugin | Id | What it adds | Status |
-|---|---|---|---|
-| [Comics & manga](QuimeraReader.Plugins.Comics) | `quimera.comics` | CBZ, CBR and CB7 with a page viewer (page by page, manga, double page, webtoon scroll), offline reading, and metadata from AniList, MangaDex and Comic Vine. | **Official**, built into the server |
+| Plugin | Id | What it adds | Status | Download |
+|---|---|---|---|---|
+| [Comics & manga](QuimeraReader.Plugins.Comics) | `quimera.comics` | CBZ, CBR and CB7 with a page viewer (page by page, manga, double page, webtoon scroll), offline reading, and metadata from AniList, MangaDex and Comic Vine. | **Official**, built into the server | [Latest release](https://github.com/Tomas-Falcon/QuimeraReader/releases/latest/download/quimera.comics.zip) · [dev build](https://github.com/Tomas-Falcon/QuimeraReader/releases/download/dev-latest/quimera.comics.zip) |
+
+### Downloads
+
+Every release publishes each official plugin as a `.zip` ready to install, with a fixed name (`quimera.comics.zip`), so
+the links above always point to the newest one. *Latest release* is the version of the last stable release; *dev build*
+is rebuilt on every change to the `dev` branch. The version is in the `plugin.json` inside the zip. All the files of a
+release are on the [Releases page](https://github.com/Tomas-Falcon/QuimeraReader/releases).
+
+You don't need to download a built-in plugin: it already comes with the server. The `.zip` is for updating it before
+the next server release (same id, higher version) or for putting it back after removing it from a custom build.
+
+To install a downloaded `.zip`: *Settings → System → Plugins → Choose .zip*, then restart. Until plugin signing exists
+(see [Official plugins](#official-plugins)) a `.zip` counts as unsigned, so it needs `QUIMERA_PLUGINS=true`,
+`QUIMERA_PLUGINS_DEV=true` and the *Allow unsigned plugins* switch, like any external plugin, and it is only loaded
+while they stay on. If you turn them off, an update of a built-in plugin falls back to the built-in version.
 
 Want to add yours? Open an issue or a pull request with a link to its repository: community plugins will be listed
 here too, marked as such. A plugin of the community never becomes **Official**: that label is for the ones the project
@@ -237,7 +252,8 @@ only stores it.
 ## Packaging
 
 1. `dotnet publish -c Release` and put the output plus `plugin.json` in one folder.
-2. Zip it (`MyPlugin-1.0.0.zip`) and install it from *Settings → System → Plugins* (see [Managing plugins](#managing-plugins)).
+2. Zip the folder's contents (`MyPlugin-1.0.0.zip`), leaving out `QuimeraReader.Plugins.Abstractions.dll` (the server
+   brings its own), and install it from *Settings → System → Plugins* (see [Managing plugins](#managing-plugins)).
    You can also copy the folder by hand into `/config/plugins` (or `QUIMERA_PLUGINS_DIR`) and restart.
 
 *Settings → System → Plugins* lists every plugin with its version and, if it wasn't loaded, why. The server log says
