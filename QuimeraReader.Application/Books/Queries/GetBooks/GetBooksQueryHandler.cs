@@ -171,7 +171,8 @@ public class GetBooksQueryHandler : IRequestHandler<GetBooksQuery, PaginatedList
                 PercentageCompleted = b.UserStates.Where(s => s.UserId == userId).Select(s => s.PercentageCompleted).FirstOrDefault(),
                 ReadingStatus = b.UserStates.Where(s => s.UserId == userId).Select(s => s.ReadingStatus).FirstOrDefault(),
                 EpubLocationsCache = null,
-                TotalPages = b.TotalPages
+                TotalPages = b.TotalPages,
+                FilePath = b.EpubFilePath
             })
             .AsSplitQuery()
             .ToListAsync(cancellationToken);

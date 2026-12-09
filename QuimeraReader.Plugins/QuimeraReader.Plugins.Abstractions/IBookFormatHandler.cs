@@ -32,6 +32,14 @@ public interface IBookFormatHandler
     /// <summary>Lee los metadatos incrustados y la portada. Lanza si el archivo está dañado o no es del formato.</summary>
     Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Igual, sabiendo el nombre con el que llegó el archivo (al subirlo, <paramref name="path"/> es un temporal): sirve
+    /// para sacar del nombre lo que no traen los metadatos ("Invencible #14-19.cbr"). Contrato 1.1; por defecto lo
+    /// ignora.
+    /// </summary>
+    Task<BookFileMetadata> ReadMetadataAsync(string path, string? originalFileName, CancellationToken cancellationToken = default) =>
+        ReadMetadataAsync(path, cancellationToken);
+
     /// <summary>Abre el archivo para servir sus páginas. Quien llama libera el resultado.</summary>
     IPageSource OpenPages(string path);
 }

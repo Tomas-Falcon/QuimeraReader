@@ -181,6 +181,8 @@ public class AudioMatchingService : QuimeraReader.Application.Interfaces.IAudioM
             foreach (var candidate in candidateBooks)
             {
                 if (string.IsNullOrEmpty(candidate.EpubFilePath) || !File.Exists(candidate.EpubFilePath)) continue;
+                // Solo los EPUB tienen texto que comparar con la transcripción: un cómic (u otro formato de plugin) no se abre
+                if (!candidate.EpubFilePath.EndsWith(".epub", StringComparison.OrdinalIgnoreCase)) continue;
 
                 try
                 {

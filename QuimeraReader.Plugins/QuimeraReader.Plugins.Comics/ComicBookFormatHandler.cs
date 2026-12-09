@@ -22,7 +22,24 @@ public sealed class ComicBookFormatHandler : IBookFormatHandler
 
     public ReaderKind ReaderKind => ReaderKind.Pages;
 
-    public Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default)
+    public Task<BookFileMetadata> ReadMetadataAsync(string path, CancellationToken cancellationToken = default) =>
+        ReadMetadataAsync(path, null, cancellationToken);
+
+    /// <summary>
+    /// Sin ComicInfo.xml (o sin serie en él), la serie y el número salen del nombre del archivo: "Invencible #14-19.cbr"
+    /// queda en la saga «Invencible», número 14.
+    /// </summary>
+    public async Task<BookFileMetadata> ReadMetadataAsync(string path, string? originalFileName, CancellationToken cancellationToken = default)
+    {
+        var metadata = await ReadArchiveMetadataAsync(path);
+        if (metadata.SeriesName != null) return metadata;
+        var parsed = ComicFileName.Parse(originalFileName ?? Path.GetFileName(path));
+        return parsed?.Number != null
+            ? metadata with { SeriesName = parsed.Series, SeriesVolume = parsed.Number }
+            : metadata;
+    }
+
+    private Task<BookFileMetadata> ReadArchiveMetadataAsync(string path)
     {
         using var archive = ComicArchive.Open(path, _cacheRoot);
         if (archive.PageCount == 0) throw new InvalidDataException($"'{Path.GetFileName(path)}' no contiene imágenes");

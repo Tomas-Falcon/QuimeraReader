@@ -37,12 +37,34 @@ los plugins de adr/0002: **un formato de libro**. El plugin de cómics es el pri
 - PDF no en este plugin: necesita un renderizador nativo. Puede ser otro plugin `Pages` que convierta cada página en
   imagen.
 
+## Metadatos en línea dentro del plugin (contrato 1.1)
+
+Los cómics, el manga y el manhwa necesitan otras fuentes que los libros, y esa búsqueda va **dentro del plugin**: así
+el núcleo no carga código de cómics que nadie más usa y otro plugin de formato puede traer la suya.
+
+- Punto de extensión nuevo, `IBookMetadataProvider` (contrato 1.1, compatible con los plugins 1.0): un proveedor
+  declara qué formatos atiende (`FormatIds`) y qué ajustes necesita (`Settings`, p. ej. una clave de API, secreta o
+  no). El servidor lo adapta a sus `IMetadataProvider` (`PluginMetadataProvider`).
+- `BookFormatRegistry.ProvidersFor` decide con qué se busca: para un formato de plugin, solo los proveedores de su
+  plugin; para un EPUB, los del núcleo. Lo usan la importación, «completar metadatos» y el buscador de portadas.
+- Los ajustes se guardan en `SystemSettings` como `plugin:{proveedor}:{clave}`, se editan en *Ajustes → Sistema →
+  Plugins* con su propio endpoint y un proveedor solo recibe los suyos. Los secretos no vuelven a las apps.
+- `IBookFormatHandler.ReadMetadataAsync(ruta, nombreOriginal)` (con implementación por defecto) da al formato el
+  nombre real de un archivo subido, que llega como temporal: de "Invencible #14-19.cbr" salen la serie y el número.
+- El plugin de cómics trae AniList y MangaDex (sin clave) y Comic Vine (con clave). Coinciden por serie y número
+  (de ComicInfo, del título o del nombre del archivo), descartan títulos poco parecidos y resultados de otro autor y
+  solo piden metadatos y portadas, nunca páginas.
+- Una consulta dice si es **interactiva** (el usuario elige entre resultados) o no (se aplica sola). Sin interacción,
+  AniList y MangaDex solo responden si el archivo dice que es manga/manhwa/manhua o se conoce el autor: probado con
+  los Invincible reales, el título solo daba los datos de un manhwa coreano homónimo. Mejor sin datos que con los de
+  otra obra; en el buscador siguen apareciendo.
+
 ## Consecuencias
 
-- Los cómics no consultan los proveedores de metadatos al importarse (son de libros y, sin ISBN, devolvían otra
-  obra); sus metadatos salen de `ComicInfo.xml`.
+- Los cómics no consultan los proveedores de metadatos de libros (sin ISBN devolvían otra obra): usan `ComicInfo.xml`,
+  el nombre del archivo y los proveedores de su plugin.
 - Los cómics se leen con conexión: las apps piden las páginas al servidor y todavía no las guardan para leer sin
-  conexión.
+  conexión; la ficha lo dice en vez de ofrecer «Disponible sin conexión» y las apps no descargan el archivo.
 - Un formato nuevo con otro tipo de visor (`ReaderKind` nuevo) sí exige una versión de las apps.
 
 ## Formas de leer: página a página y en cascada

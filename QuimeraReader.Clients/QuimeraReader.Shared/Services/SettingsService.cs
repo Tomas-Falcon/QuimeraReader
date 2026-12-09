@@ -14,10 +14,16 @@ public interface ISettingsService
     Task UpdateContainerAsync();
     Task<PluginStatus?> GetPluginStatusAsync();
     Task<PluginStatus?> SetAllowUnsignedPluginsAsync(bool allow);
+    /// <summary>Guarda un ajuste de un proveedor de plugin (vacío lo borra) y devuelve los ajustes actualizados.</summary>
+    Task<List<PluginSettingInfo>?> SavePluginSettingAsync(string providerId, string key, string? value);
 }
 
 /// <summary>Interruptores de plugins del servidor (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
-public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null);
+public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null, List<PluginSettingInfo>? Settings = null);
+
+/// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. una clave de API). Value es una máscara si es secreto.</summary>
+public sealed record PluginSettingInfo(string ProviderId, string ProviderName, string Key, string LabelEn, string? LabelEs,
+    string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value);
 
 /// <summary>Un plugin del servidor: incluido ("bundled") o externo, cargado o con el motivo por el que no.</summary>
 public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false);
@@ -156,5 +162,12 @@ public class SettingsService : ISettingsService
         var response = await _httpClient.PutAsJsonAsync("api/settings/plugins/allow-unsigned", allow);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<PluginStatus>();
+    }
+
+    public async Task<List<PluginSettingInfo>?> SavePluginSettingAsync(string providerId, string key, string? value)
+    {
+        var response = await _httpClient.PutAsJsonAsync("api/settings/plugins/settings", new { providerId, key, value });
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<PluginSettingInfo>>();
     }
 }

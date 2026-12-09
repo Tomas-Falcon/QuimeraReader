@@ -184,6 +184,12 @@ public class BooksController : ControllerBase
                 ReadingStatus = readingStatus,
                 IsAvailableOffline = isAvailableOffline
             });
+            // Formato y visor en cada libro de la lista: así el lector sabe qué visor abrir sin pedir el detalle
+            var formats = HttpContext.RequestServices.GetRequiredService<BookFormatRegistry>();
+            result = result with
+            {
+                Data = result.Data.Select(b => b with { Format = formats.FormatOf(b.FilePath), Reader = formats.ReaderOf(b.FilePath) }).ToList()
+            };
             return Ok(result);
         }
         catch (Exception ex)
@@ -383,6 +389,7 @@ public class BooksController : ControllerBase
                     .ThenInclude(ba => ba.Author)
                     .Include(b => b.Categories)
                     .ThenInclude(bc => bc.Category)
+                    .Include(b => b.Series)
                     .Where(b => !b.IsMetadataComplete || string.IsNullOrEmpty(b.CoverImagePath) || string.IsNullOrEmpty(b.Description))
                     .ToListAsync();
 
@@ -460,6 +467,7 @@ public class BooksController : ControllerBase
             .ThenInclude(ba => ba.Author)
             .Include(b => b.Categories)
             .ThenInclude(bc => bc.Category)
+            .Include(b => b.Series)
             .FirstOrDefaultAsync(b => b.Id == id);
             
         if (book == null) return NotFound();
@@ -953,7 +961,7 @@ public class BooksController : ControllerBase
     public async Task<IActionResult> SearchCovers(int bookId, [FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? provider,
         [FromServices] CoverSearchService coverSearch, CancellationToken cancellationToken)
     {
-        var book = await _dbContext.Books.Include(b => b.Authors).ThenInclude(ba => ba.Author).FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
+        var book = await _dbContext.Books.Include(b => b.Authors).ThenInclude(ba => ba.Author).Include(b => b.Series).FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
         if (book == null) return NotFound();
         return Ok(await coverSearch.SearchAsync(book, title, author, provider, cancellationToken));
     }

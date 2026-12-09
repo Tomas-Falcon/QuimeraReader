@@ -33,6 +33,18 @@ public class PageReaderModelTests
         PageLocation.Resolve(null, null, 0).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(7)]
+    [InlineData(20)]
+    [InlineData(183)]
+    public void Resolve_FromPercentage_IsTheInverseOfPercentage(int count)
+    {
+        // Sin "page:N" (p. ej. progreso de otra versión) se vuelve a la última página leída, ni una más ni una menos
+        for (var last = 0; last < count; last++)
+            PageLocation.Resolve(null, PageLocation.Percentage(last, count), count).Should().Be(last);
+    }
+
     [Fact]
     public void Percentage_ReachesOneHundred_OnTheLastPage()
     {

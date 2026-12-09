@@ -26,7 +26,9 @@ public sealed class ComicArchive : IPageSource
     private readonly IArchiveEntry? _comicInfo;
     // Archivos sólidos: las páginas se sirven desde una copia descomprimida (ver EnsureExtracted)
     private readonly string? _extractedDir;
-    private readonly object _extractLock = new();
+    // Un cerrojo por archivo y no por instancia: el servidor abre un ComicArchive por petición y el visor pide varias
+    // páginas a la vez, así que la primera lectura de un RAR sólido lo descomprimía entero varias veces en paralelo
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> ExtractLocks = new(StringComparer.OrdinalIgnoreCase);
 
     private ComicArchive(IArchive archive, string? extractedDir)
     {
@@ -210,7 +212,7 @@ public sealed class ComicArchive : IPageSource
             Touch(_extractedDir!);
             return;
         }
-        lock (_extractLock)
+        lock (ExtractLocks.GetOrAdd(_extractedDir!, _ => new object()))
         {
             if (Directory.Exists(_extractedDir)) return;
             PruneCache(Path.GetDirectoryName(_extractedDir)!);

@@ -7,6 +7,7 @@
 @inject NavigationManager NavManager
 @inject IJSRuntime JS
 @inject ILogger<PageReader> Logger
+@inject QuimeraReader.Shared.Services.ToastService ToastService
 @implements IAsyncDisposable
 @namespace QuimeraReader.Shared.Components.Reader
 
@@ -511,6 +512,7 @@
         Book.CurrentEpubCfi = location;
         Book.PercentageCompleted = percentage;
         Book.LastReadAt = DateTime.UtcNow;
+        _positionBaselineUtc = DateTime.UtcNow;
         try
         {
             await BookService.UpdatePositionAsync(Book.Id, epubCfi: location, percentage: percentage);
@@ -518,6 +520,59 @@
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "[PageReader] No se pudo guardar el progreso del libro {BookId}", Book.Id);
+        }
+    }
+
+    // ---------- Continuidad entre dispositivos (como en el lector EPUB) ----------
+    // Hora de la última posición que este visor conoce como suya: al abrir o al guardar. Una del servidor posterior y
+    // distinta es de otro dispositivo: no se pisa y se ofrece ir allí.
+    private DateTime _positionBaselineUtc = DateTime.UtcNow;
+    private bool _checkingRemote;
+
+    [JSInvokable]
+    public Task OnPageVisible() => CheckRemotePositionAsync();
+
+    [JSInvokable]
+    public async Task OnPageHidden()
+    {
+        _saveCts?.Cancel();
+        await SaveProgressAsync();
+    }
+
+    private async Task CheckRemotePositionAsync()
+    {
+        if (_manifest == null || _checkingRemote || NetworkStateService.IsOffline) return;
+        _checkingRemote = true;
+        try
+        {
+            var remote = await BookService.GetBookAsync(Book.Id);
+            if (remote?.LastReadAt is not { } readAt || string.IsNullOrEmpty(remote.CurrentEpubCfi)) return;
+            var remoteUtc = readAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : readAt.ToUniversalTime();
+            if (!QuimeraReader.Shared.Services.ReadingContinuity.IsRemoteProgressNewer(remote.CurrentEpubCfi, remoteUtc, Book.CurrentEpubCfi, _positionBaselineUtc)) return;
+
+            // Que un guardado pendiente o salir del visor no vuelva a escribir la posición vieja encima
+            _saveCts?.Cancel();
+            _savePending = false;
+            _positionBaselineUtc = remoteUtc;
+            var page = PageLocation.Resolve(remote.CurrentEpubCfi, remote.PercentageCompleted, _manifest.PageCount);
+            var pct = remote.PercentageCompleted is { } p ? p.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) : "?";
+            ToastService.ShowWithAction(
+                string.Format(TranslationService["Reader_RemoteProgress"], pct),
+                TranslationService["Reader_RemoteProgressGo"],
+                () => InvokeAsync(async () =>
+                {
+                    if (_manifest == null) return;
+                    if (IsCascade) await ScrollToPageAsync(page);
+                    else if (_spreads.Count > 0) await ShowSpreadAsync(SpreadLayout.IndexOf(_spreads, page));
+                }));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "[PageReader] No se pudo comprobar la posición del servidor del libro {BookId}", Book.Id);
+        }
+        finally
+        {
+            _checkingRemote = false;
         }
     }
 

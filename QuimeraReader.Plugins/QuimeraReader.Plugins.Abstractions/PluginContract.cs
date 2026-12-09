@@ -7,7 +7,7 @@ namespace QuimeraReader.Plugins;
 public static class PluginContract
 {
     public const int Major = 1;
-    public const int Minor = 0;
+    public const int Minor = 1; // 1.1: IBookMetadataProvider, IPageSource.Flow y el nombre original del archivo al importar
     public static string Version => $"{Major}.{Minor}";
 
     /// <summary>Si el servidor (este contrato) puede cargar un plugin que pide <paramref name="required"/> ("1.0").</summary>

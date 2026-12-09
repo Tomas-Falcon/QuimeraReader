@@ -11,6 +11,7 @@ using VersOne.Epub;
 using QuimeraReader.Domain.Common;
 using QuimeraReader.Domain.Entities;
 using QuimeraReader.Domain.Interfaces;
+using QuimeraReader.Infrastructure.Providers;
 
 namespace QuimeraReader.Infrastructure.Services;
 
@@ -48,7 +49,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         var formatHandler = _formats.Find(originalFileName ?? sourceFilePath) ?? _formats.Find(sourceFilePath);
         EpubBook? epubBook = null;
         QuimeraReader.Plugins.BookFileMetadata? fileMeta = null;
-        if (formatHandler != null) fileMeta = await formatHandler.ReadMetadataAsync(sourceFilePath);
+        // El nombre original importa: al subir un archivo, sourceFilePath es un temporal ("Invencible #14-19.cbr" → saga y número)
+        if (formatHandler != null) fileMeta = await formatHandler.ReadMetadataAsync(sourceFilePath, originalFileName ?? Path.GetFileName(sourceFilePath));
         else epubBook = await EpubReader.ReadBookAsync(sourceFilePath);
 
         string? embeddedTitle = epubBook != null ? epubBook.Title : fileMeta!.Title;
@@ -293,12 +295,15 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         var query = hasTitle ? book.Title : Path.GetFileNameWithoutExtension(fallbackName);
         var authorHint = book.Authors.FirstOrDefault()?.Author?.Name;
         
-        // Con metadatos en caché no se consulta ningún servicio externo. Tampoco para formatos de plugin: los
-        // proveedores son de libros y, sin ISBN, "Akira 3" acababa con la sinopsis y la portada de otra obra. Sus
-        // metadatos salen del archivo (ComicInfo.xml); el administrador puede buscar más a mano desde el libro.
-        var orderedProviders = cached != null || formatHandler != null
+        // Con metadatos en caché no se consulta ningún servicio externo. Un formato de plugin usa los proveedores de su
+        // plugin (los de libros, sin ISBN, daban a "Akira 3" la sinopsis y la portada de otra obra)
+        var bookProviders = _formats.ProvidersFor(originalFileName ?? sourceFilePath,
+            new PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, originalFileName ?? Path.GetFileName(sourceFilePath),
+                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList()),
+            _providers, _logger);
+        var orderedProviders = cached != null
             ? Enumerable.Empty<IMetadataProvider>()
-            : _providers.OrderByDescending(p => p.ProviderName == preferredProviderName);
+            : bookProviders.OrderByDescending(p => p.ProviderName == preferredProviderName);
 
         BookMetadata? metadata = null;
         foreach (var provider in orderedProviders)
@@ -338,7 +343,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.Description = DescriptionText.Clean(metadata.Synopsis);
 
             // Puntuación: la que más gente votó (de este proveedor o de Hardcover), no la del primero que responde
-            RatingLookup.Apply(book, await RatingLookup.FindBestAsync(_providers, book.Title, authorHint, settingsDict, metadata));
+            RatingLookup.Apply(book, await RatingLookup.FindBestAsync(bookProviders, book.Title, authorHint, settingsDict, metadata));
 
             if (!book.Authors.Any() && metadata.Authors != null && metadata.Authors.Any())
             {
@@ -648,7 +653,11 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         var query = !string.IsNullOrWhiteSpace(book.Title) ? book.Title : Path.GetFileNameWithoutExtension(book.EpubFilePath);
         var authorHint = book.Authors.FirstOrDefault()?.Author?.Name;
         
-        var orderedProviders = _providers.OrderByDescending(p => p.ProviderName == preferredProviderName);
+        // Un formato de plugin busca con los proveedores de su plugin; un EPUB, con los del núcleo
+        var bookProviders = _formats.ProvidersFor(book.EpubFilePath,
+            new PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, Path.GetFileName(book.EpubFilePath),
+                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList()), _providers, _logger);
+        var orderedProviders = bookProviders.OrderByDescending(p => p.ProviderName == preferredProviderName);
 
         BookMetadata? metadata = null;
         foreach (var provider in orderedProviders)
@@ -683,7 +692,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 book.Description = DescriptionText.Clean(metadata.Synopsis);
 
             // Puntuación: la que más gente votó (de este proveedor o de Hardcover), no la del primero que responde
-            RatingLookup.Apply(book, await RatingLookup.FindBestAsync(_providers, book.Title, authorHint, settingsDict, metadata));
+            RatingLookup.Apply(book, await RatingLookup.FindBestAsync(bookProviders, book.Title, authorHint, settingsDict, metadata));
 
             if (!book.Authors.Any() && metadata.Authors != null && metadata.Authors.Any())
             {

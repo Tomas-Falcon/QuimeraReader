@@ -27,7 +27,9 @@ public static class PageLocation
     {
         if (pageCount <= 0) return 0;
         var index = Parse(location)
-                    ?? (percentage is > 0 and var p ? (int)Math.Floor(p / 100.0 * pageCount) - 1 : 0);
+                    // Inverso exacto de Percentage ((última + 1) / total): se redondea porque el porcentaje guardado va
+                    // redondeado a 2 decimales (33,33 % de 3 páginas es 0,9999 páginas, no 0)
+                    ?? (percentage is > 0 and var p ? (int)Math.Round(p / 100.0 * pageCount, MidpointRounding.AwayFromZero) - 1 : 0);
         return Math.Clamp(index, 0, pageCount - 1);
     }
 

@@ -1,10 +1,14 @@
+using Microsoft.Extensions.Logging;
+using QuimeraReader.Domain.Interfaces;
+using QuimeraReader.Infrastructure.Providers;
 using QuimeraReader.Plugins;
 
 namespace QuimeraReader.Infrastructure.Services;
 
 /// <summary>
-/// Formatos de libro aportados por plugins (<see cref="IBookFormatHandler"/>), indexados por extensión. EPUB no está
-/// aquí: lo resuelve el núcleo. Si dos plugins reclaman la misma extensión gana el primero registrado.
+/// Formatos de libro aportados por plugins (<see cref="IBookFormatHandler"/>), indexados por extensión, y sus
+/// proveedores de metadatos (<see cref="IBookMetadataProvider"/>). EPUB no está aquí: lo resuelve el núcleo. Si dos
+/// plugins reclaman la misma extensión gana el primero registrado.
 /// </summary>
 public sealed class BookFormatRegistry
 {
@@ -13,15 +17,19 @@ public sealed class BookFormatRegistry
 
     private readonly Dictionary<string, IBookFormatHandler> _byExtension = new(StringComparer.OrdinalIgnoreCase);
 
-    public BookFormatRegistry(IEnumerable<IBookFormatHandler> handlers)
+    public BookFormatRegistry(IEnumerable<IBookFormatHandler> handlers, IEnumerable<IBookMetadataProvider>? metadataProviders = null)
     {
         Handlers = handlers.ToList();
+        MetadataProviders = metadataProviders?.ToList() ?? [];
         foreach (var handler in Handlers)
             foreach (var ext in handler.Extensions)
                 _byExtension.TryAdd(Normalize(ext), handler);
     }
 
     public IReadOnlyList<IBookFormatHandler> Handlers { get; }
+
+    /// <summary>Proveedores de metadatos de todos los plugins, en el orden en que se registraron.</summary>
+    public IReadOnlyList<IBookMetadataProvider> MetadataProviders { get; }
 
     /// <summary>Extensiones de los plugins (".cbz"…), sin ".epub".</summary>
     public IReadOnlyCollection<string> Extensions => _byExtension.Keys;
@@ -48,6 +56,21 @@ public sealed class BookFormatRegistry
         ReaderKind.Pages => "pages",
         _ => EpubReader,
     };
+
+    /// <summary>
+    /// Con qué proveedores se buscan los metadatos de un libro: para un formato de plugin, los de su plugin (con el
+    /// contexto del libro); para un EPUB, <paramref name="coreProviders"/>. Los de libros de texto no sirven para un
+    /// cómic (sin ISBN, "Akira 3" encontraba otra obra) ni los de un plugin para un EPUB.
+    /// </summary>
+    public IReadOnlyList<IMetadataProvider> ProvidersFor(string? path, PluginMetadataContext context,
+        IEnumerable<IMetadataProvider> coreProviders, ILogger? logger = null)
+    {
+        if (Find(path) is not { } handler) return coreProviders.ToList();
+        return MetadataProviders
+            .Where(p => p.FormatIds.Contains(handler.FormatId, StringComparer.OrdinalIgnoreCase))
+            .Select(p => (IMetadataProvider)new PluginMetadataProvider(p, context, logger))
+            .ToList();
+    }
 
     private static string Normalize(string ext) => ext.StartsWith('.') ? ext : "." + ext;
 }

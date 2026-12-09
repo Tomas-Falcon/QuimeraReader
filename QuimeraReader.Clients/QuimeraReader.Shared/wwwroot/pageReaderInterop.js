@@ -178,6 +178,9 @@ export function init(container, dotnet) {
     stage.addEventListener('scroll', state.onScroll, { passive: true });
     window.addEventListener('keydown', state.onKey);
     window.addEventListener('resize', state.onResize);
+    // Al volver a la app: ¿se siguió leyendo en otro dispositivo? Al irse: guardar ya (el sistema puede cerrarla)
+    state.onVisibility = () => call(document.visibilityState === 'visible' ? 'OnPageVisible' : 'OnPageHidden');
+    document.addEventListener('visibilitychange', state.onVisibility);
 
     // Imágenes que ya estaban en caché y se cargaron antes de escuchar
     container.querySelectorAll('img[data-page]').forEach(img => {
@@ -258,6 +261,7 @@ export function dispose(container) {
     container.removeEventListener('load', state.onLoad, true);
     window.removeEventListener('keydown', state.onKey);
     window.removeEventListener('resize', state.onResize);
+    document.removeEventListener('visibilitychange', state.onVisibility);
     states.delete(container);
 }
 

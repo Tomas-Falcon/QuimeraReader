@@ -185,7 +185,8 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
 
             foreach (var book in offlineBooks)
             {
-                var localEpub = await DownloadFileAsync(httpClient, book.EpubUrl, $"epub_{book.Id}.epub");
+                // Un cómic se lee con páginas pedidas al servidor: bajar el archivo entero no serviría (aún no se lee sin conexión)
+                var localEpub = book.IsPageBook ? book.EpubUrl : await DownloadFileAsync(httpClient, book.EpubUrl, $"epub_{book.Id}.epub");
                 if (localEpub != book.EpubUrl) book.LocalEpubPath = localEpub;
                 
                 var localCover = await DownloadFileAsync(httpClient, book.CoverUrl, $"cover_{book.Id}.jpg");

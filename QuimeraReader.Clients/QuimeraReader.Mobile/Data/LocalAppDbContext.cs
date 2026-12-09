@@ -30,6 +30,11 @@ namespace QuimeraReader.Mobile.Data
             modelBuilder.Entity<BookAuthor>().HasKey(ba => new { ba.BookId, ba.AuthorId });
             modelBuilder.Entity<BookCategory>().HasKey(bc => new { bc.BookId, bc.CategoryId });
 
+            // Formato y visor del libro ("comic" / "pages"): solo existen en la base local (el servidor los deduce del archivo).
+            // LocalSchemaSync añade las columnas en las instalaciones que ya existían.
+            modelBuilder.Entity<Book>().Property<string?>(QuimeraReader.Clients.Common.LocalBookColumns.Format);
+            modelBuilder.Entity<Book>().Property<string?>(QuimeraReader.Clients.Common.LocalBookColumns.Reader);
+
             // Replicate necessary relationships
             modelBuilder.Entity<Book>()
                 .HasMany(b => b.AudioTracks)

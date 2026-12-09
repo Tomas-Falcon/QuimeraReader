@@ -41,9 +41,36 @@ The scanner uses [`ComicInfo.xml`](https://anansi-project.github.io/docs/comicin
 | `GTIN` (10 or 13 digits) | ISBN. |
 | `Pages/Page[@Type='FrontCover']` | Cover page (otherwise the first page). |
 
-Comics **don't query the online metadata providers** when imported: they are book services, and without an ISBN
-"Akira 3" would end up with another work's synopsis and cover. An admin can still search metadata by hand from the
-book page. `ComicInfo.xml` is parsed with DTDs disabled (no external entities).
+`ComicInfo.xml` is parsed with DTDs disabled (no external entities).
+
+Without ComicInfo, the **file name** gives the series and number: "Invencible #14-19.cbr" → series "Invencible",
+number 14; also "Batman 012 (2016)", "Akira v03", "Berserk Tomo 5", "One Piece - Chapter 1050", "[Group] Solo
+Leveling c120". Tags in brackets or parentheses are ignored.
+
+### Online metadata
+
+The plugin brings its own providers (contract 1.1, `IBookMetadataProvider`). Comics never use the core book
+services (Google Books, Open Library…): without an ISBN, "Akira 3" ended up with another work's synopsis and cover.
+
+| Provider | Key | Covers | What it gives |
+|---|---|---|---|
+| **AniList** (GraphQL) | No | Manga, manhwa, manhua | Title, story and art authors, synopsis, genres plus the kind (Manga/Manhwa/Manhua from the country of origin), score and votes, cover. |
+| **MangaDex** | No | Manga, manhwa, manhua | Same, plus the cover **of that volume** when the number is known. Only the manga, cover and statistics endpoints. |
+| **Comic Vine** | Yes (free) | Western comics, and manga published in the West | Series ("volume") and the data of **that issue**: writers then artists, synopsis, cover. |
+
+How a match is chosen:
+
+- The series and number come from ComicInfo, then from the title, then from the file name.
+- A title must be at least 80 % similar (accents, case and articles ignored), so "Invincible" doesn't match
+  "Invincible Iron Man".
+- A result by **another author** is rejected when the author is known.
+- AniList and MangaDex only hold Asian comics. When importing, they apply their data only if the file says it's
+  manga/manhwa/manhua/webtoon (ComicInfo) or the author is known: by title alone, Image Comics' "Invincible" matched
+  a Korean manhwa with the same name. In the cover and metadata search the admin chooses, so they always answer.
+- Comic Vine needs an API key: *Settings → System → Plugins → Comic Vine API key* (free at
+  comicvine.gamespot.com/api). Without it, it isn't queried. The key is stored on the server and never sent back.
+- **Only metadata and cover images** are requested. The plugin never downloads pages or chapters from any service.
+
 
 ## How it plugs in
 
@@ -96,6 +123,7 @@ In page mode:
 ## Limitations
 
 - Comics are read **online**: the apps fetch the pages from the server and don't keep them for offline reading yet.
+  The book page says so instead of offering "Available offline", and the apps don't download the archive.
 - No reading statistics (words per minute make no sense for comics).
 
 ## Building and testing
