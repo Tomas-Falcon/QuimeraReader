@@ -51,7 +51,11 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
     private sealed record Volume(int Id, string Name, string? Publisher, int? OriginalId, string? SiteUrl, string? Image, string? Description);
 
     /// <summary>Un número de la lista de una colección (sin créditos: esos vienen en el detalle).</summary>
-    private sealed record IssueRef(Volume Volume, string Number, string? Name, string? Text, string DetailUrl, (double Start, double End)? Collects);
+    private sealed record IssueRef(Volume Volume, string Number, string? Name, string? Text, string DetailUrl, (double Start, double End)? Collects)
+    {
+        /// <summary>Sinopsis de respaldo: la del primer número que recopila, si la suya es solo "Collects Invincible #9-13".</summary>
+        public string? FallbackText { get; init; }
+    }
 
     protected override async Task<IReadOnlyList<MetadataResult>> FindAsync(MetadataQuery query, CancellationToken cancellationToken)
     {
@@ -119,7 +123,14 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
         {
             var exact = lists.SelectMany(l => l.Issues)
                 .FirstOrDefault(i => i.Collects is var (s, e) && s == number && e == last);
-            if (exact != null) return exact;
+            if (exact != null)
+            {
+                // "Collects Invincible #9-13. Introduction by…" no es una sinopsis: la del #9 de la original sí
+                var first = exact.Volume.OriginalId is int originalId
+                    ? lists.Where(l => l.Volume.Id == originalId).SelectMany(l => l.Issues).FirstOrDefault(i => SameNumber(i.Number, number))
+                    : null;
+                return exact with { FallbackText = first?.Text };
+            }
         }
 
         // 3) El número en una colección que no sea recopilatoria
@@ -203,7 +214,7 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
             Publisher = volume.Publisher,
             Universe = ComicText.UniverseName(universeFrom),
             Authors = authors,
-            Description = ComicText.HtmlToText(Str(issue, "description")) ?? ComicText.HtmlToText(Str(issue, "deck")),
+            Description = OnlyCollectsNote(ComicText.HtmlToText(Str(issue, "description")) ?? ComicText.HtmlToText(Str(issue, "deck")), chosen.FallbackText),
             SeriesName = volume.Name,
             SeriesNumber = number,
             CoverImageUrl = Image(issue) ?? volume.Image,
@@ -249,6 +260,16 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
         var start = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
         var last = m.Groups[2].Success ? double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : start;
         return (start, last);
+    }
+
+    /// <summary>
+    /// La sinopsis de un tomo, salvo que sea solo la nota de lo que recopila ("Collects Invincible #9-13. Introduction
+    /// by Tom Brevoort."): entonces la de respaldo, si la hay.
+    /// </summary>
+    public static string? OnlyCollectsNote(string? text, string? fallback)
+    {
+        if (string.IsNullOrWhiteSpace(fallback) || string.IsNullOrWhiteSpace(text)) return text ?? fallback;
+        return CollectedRange(text) != null && text.Length < 160 ? fallback : text;
     }
 
     /// <summary>Si un número dice recopilar otros que no empiezan por <paramref name="number"/>.</summary>

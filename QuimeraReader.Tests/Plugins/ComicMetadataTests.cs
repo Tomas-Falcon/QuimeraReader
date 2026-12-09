@@ -247,6 +247,14 @@ public sealed class ComicMetadataTests
     public void ComicVine_ReadsTheRangeAnEditionCollects(string text, double start, double end) =>
         ComicVineProvider.CollectedRange(System.Net.WebUtility.HtmlDecode(text)).Should().Be((start, end));
 
+    [Theory]
+    [InlineData("Collects Invincible #9-13. Introduction by Tom Brevoort.", "Mark meets Allen.", "Mark meets Allen.")]
+    [InlineData("Mark Grayson es como cualquier chico.", "Mark meets Allen.", "Mark Grayson es como cualquier chico.")]
+    [InlineData("Collects Invincible #9-13.", null, "Collects Invincible #9-13.")]
+    [InlineData(null, "Mark meets Allen.", "Mark meets Allen.")]
+    public void ComicVine_ReplacesACollectsOnlyNoteWithARealSynopsis(string? text, string? fallback, string expected) =>
+        ComicVineProvider.OnlyCollectsNote(text, fallback).Should().Be(expected);
+
     [Fact]
     public void ComicVine_FindsTheOriginalOfATranslation()
     {
