@@ -12,6 +12,10 @@ public static class LocalMediaFile
         ".epub" => "application/epub+zip",
         ".jpg" or ".jpeg" => "image/jpeg",
         ".png" => "image/png",
+        ".webp" => "image/webp",
+        ".gif" => "image/gif",
+        ".avif" => "image/avif",
+        ".bmp" => "image/bmp",
         _ => "audio/mpeg"
     };
 

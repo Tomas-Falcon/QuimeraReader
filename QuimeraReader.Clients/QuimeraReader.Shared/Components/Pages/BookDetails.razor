@@ -247,11 +247,6 @@ else
                         {
                             @* Sin su plugin no se puede leer, tampoco descargado *@
                         }
-                        else if (_book.IsPageBook)
-                        {
-                            @* El visor de cómics pide las páginas al servidor: descargar el archivo no permitiría leerlo sin conexión *@
-                            <p class="small text-muted mb-4"><i class="bi bi-cloud-slash me-2"></i>@Translation["Pages_NeedsConnection"]</p>
-                        }
                         else
                         {
                             <div class="d-flex justify-content-between align-items-center mb-4 gap-3">

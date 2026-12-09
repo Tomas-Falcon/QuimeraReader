@@ -4,6 +4,7 @@
 @inject QuimeraReader.Shared.Services.IBookService BookService
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject QuimeraReader.Shared.Interfaces.INetworkStateService NetworkStateService
+@inject QuimeraReader.Shared.Services.IOfflinePageStore OfflinePageStore
 @inject NavigationManager NavManager
 @inject IJSRuntime JS
 @inject ILogger<PageReader> Logger
@@ -188,18 +189,27 @@
         _ => "Pages_FitHeight",
     }];
 
-    private string PageUrl(int page) => BookService.GetMediaUrl($"api/media/books/{Book.Id}/pages/{page}");
+    // Páginas descargadas para leer sin conexión (si las hay se usan siempre: son más rápidas que pedirlas)
+    private QuimeraReader.Shared.Services.OfflinePageSet? _offline;
+
+    private string PageUrl(int page) => _offline != null && page < _offline.Urls.Count
+        ? _offline.Urls[page]
+        : BookService.GetMediaUrl($"api/media/books/{Book.Id}/pages/{page}");
 
     protected override async Task OnInitializedAsync()
     {
-        if (NetworkStateService.IsOffline)
+        try { _offline = await OfflinePageStore.GetAsync(Book.Id); }
+        catch (Exception ex) { Logger.LogWarning(ex, "[PageReader] No se pudo leer la copia sin conexión del libro {BookId}", Book.Id); }
+        if (_offline == null && NetworkStateService.IsOffline)
         {
             _error = TranslationService["Pages_NeedsConnection"];
             return;
         }
         try
         {
-            _manifest = await BookService.GetPageManifestAsync(Book.Id) is { } m ? new PageManifest(m.Format, m.PageCount, m.Direction, m.Flow) : null;
+            _manifest = _offline is { } local
+                ? new PageManifest(local.Manifest.Format, local.Manifest.PageCount, local.Manifest.Direction, local.Manifest.Flow)
+                : await BookService.GetPageManifestAsync(Book.Id) is { } m ? new PageManifest(m.Format, m.PageCount, m.Direction, m.Flow) : null;
             if (_manifest == null || _manifest.PageCount == 0) _error = TranslationService["Pages_LoadError"];
         }
         catch (Exception ex)
@@ -590,6 +600,12 @@
                 await _module.InvokeVoidAsync("dispose", _root);
                 await _module.DisposeAsync();
             }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+        }
+        // Web: las páginas sin conexión son URL blob: que hay que liberar al salir
+        if (_offline?.Urls.FirstOrDefault()?.StartsWith("blob:") == true)
+        {
+            try { await JS.InvokeVoidAsync("quimeraIndexedDb.releaseFileUrls", Book.Id); }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
         }
         _dotnet?.Dispose();

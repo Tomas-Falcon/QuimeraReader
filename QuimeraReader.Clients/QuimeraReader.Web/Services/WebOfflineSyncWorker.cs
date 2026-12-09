@@ -20,6 +20,7 @@ namespace QuimeraReader.Web.Services
         private readonly ILogger<WebOfflineSyncWorker> _logger;
         private readonly IJSRuntime _jsRuntime;
         private readonly INetworkStateService _networkState;
+        private readonly IOfflinePageStore _pages;
         private readonly SemaphoreSlim _syncLock = new(1, 1);
         private Timer? _timer;
         public bool IsSyncing { get; private set; } = false;
@@ -29,13 +30,15 @@ namespace QuimeraReader.Web.Services
             HttpClient httpClient,
             ILogger<WebOfflineSyncWorker> logger,
             IJSRuntime jsRuntime,
-            INetworkStateService networkState)
+            INetworkStateService networkState,
+            IOfflinePageStore pages)
         {
             _localRepo = localRepo;
             _httpClient = httpClient;
             _logger = logger;
             _jsRuntime = jsRuntime;
             _networkState = networkState;
+            _pages = pages;
         }
 
         public void Start()
@@ -138,6 +141,12 @@ namespace QuimeraReader.Web.Services
                         epubPath = await DownloadFileToDbAsync(serverBook.Id, "epub", serverBook.EpubUrl, baseUrl);
                     }
                     if (!string.IsNullOrEmpty(epubPath)) serverBook.LocalEpubPath = epubPath;
+                    // Un cómic (u otro libro de páginas): se guardan las páginas que sirve su plugin, no el archivo
+                    if (serverBook.HasEpub && serverBook.IsPageBook)
+                    {
+                        try { await _pages.DownloadAsync(_httpClient, serverBook.Id); }
+                        catch (Exception ex) { _logger.LogWarning(ex, "[WebOfflineSyncWorker] No se pudieron guardar las páginas del libro {Id}", serverBook.Id); }
+                    }
 
                     var coverPath = localBook?.LocalCoverPath;
                     if (serverBook.HasCover && (string.IsNullOrEmpty(coverPath) || (!coverPath.StartsWith("blob:") && !coverPath.StartsWith("data:"))))

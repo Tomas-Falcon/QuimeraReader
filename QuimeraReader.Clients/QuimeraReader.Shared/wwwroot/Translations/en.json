@@ -703,7 +703,7 @@
   "Pages_GoToPage": "Go to page",
   "Pages_End": "The end. Go back to pick another one.",
   "Pages_LoadError": "Couldn't load this book's pages.",
-  "Pages_NeedsConnection": "Comics are read while connected to the server: offline reading isn't available yet.",
+  "Pages_NeedsConnection": "This comic is not downloaded. Turn on \"Available offline\" on its page to read it without a connection.",
   "Account_Connecting": "Connecting to the server…",
   "Account_UnavailableDesc": "Your downloaded library is still available. Account details show up when the connection is back.",
   "Account_Retry": "Retry",

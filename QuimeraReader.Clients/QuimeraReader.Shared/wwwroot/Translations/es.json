@@ -703,7 +703,7 @@
   "Pages_GoToPage": "Ir a la página",
   "Pages_End": "Fin. Vuelve atrás para elegir otro.",
   "Pages_LoadError": "No se pudieron cargar las páginas de este libro.",
-  "Pages_NeedsConnection": "Los cómics se leen con conexión al servidor: todavía no se pueden leer sin conexión.",
+  "Pages_NeedsConnection": "Este cómic no está descargado. Actívale «Disponible sin conexión» en su ficha para leerlo sin conexión.",
   "Account_Connecting": "Conectando con el servidor…",
   "Account_UnavailableDesc": "Tu biblioteca descargada sigue disponible. Los datos de la cuenta aparecen cuando vuelve la conexión.",
   "Account_Retry": "Reintentar",

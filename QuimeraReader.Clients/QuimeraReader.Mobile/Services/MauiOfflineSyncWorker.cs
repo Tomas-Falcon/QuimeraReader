@@ -47,6 +47,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
             var httpClient = scope.ServiceProvider.GetRequiredService<HttpClient>();
             var bookService = scope.ServiceProvider.GetRequiredService<IBookService>();
             var localRepo = scope.ServiceProvider.GetRequiredService<ILocalBookRepository>();
+            var pages = scope.ServiceProvider.GetService<IOfflinePageStore>();
             var dbContext = scope.ServiceProvider.GetRequiredService<LocalAppDbContext>();
             
             await localRepo.EnsureCreatedAsync();
@@ -160,6 +161,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                 {
                     _logger.LogWarning(ex, "Error eliminando archivos locales para el libro {Id}", b.Id);
                 }
+                if (pages != null) await pages.DeleteAsync(b.Id);
                 await localRepo.DeleteBookAsync(b.Id);
                 _logger.LogInformation("Eliminado localmente libro {Id} porque ya no está offline.", b.Id);
             }
@@ -167,7 +169,14 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
             // 3. PULL: Server -> Local
             foreach (var book in offlineBooks)
             {
-                // Un cómic se lee con páginas pedidas al servidor: bajar el archivo entero no serviría (aún no se lee sin conexión)
+                // Un cómic (u otro libro de páginas): se guardan las páginas que sirve su plugin, no el archivo
+                if (book.HasEpub && book.IsPageBook && pages != null)
+                {
+                    try { await pages.DownloadAsync(httpClient, book.Id); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "No se pudieron guardar las páginas del libro {Id}", book.Id); }
+                }
+
+                // Un EPUB se descarga entero; un cómic no (el archivo sin su plugin no se puede leer): se guardan sus páginas
                 if (book.HasEpub && !book.IsPageBook)
                 {
                     var localEpub = await DownloadFileAtomicAsync(httpClient, book.EpubUrl, $"epub_{book.Id}.epub");
