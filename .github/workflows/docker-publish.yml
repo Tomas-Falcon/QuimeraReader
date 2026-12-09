@@ -30,8 +30,18 @@ jobs:
         id: version_step
         shell: bash
         run: |
-          # Solo tags de versión (v*): el tag rodante dev-latest de los clientes generaría "dev-latest-1-gXXXX", inválido para NuGet
-          RAW_VER=$(git describe --tags --match 'v[0-9]*' --abbrev=7 2>/dev/null || echo "1.0.6")
+          # Solo tags de versión (v*): el tag rodante dev-latest de los clientes generaría "dev-latest-1-gXXXX", inválido para NuGet.
+          # Las versiones se etiquetan en el merge a main, que dev no contiene: git describe desde dev encontraría un tag
+          # viejo (v1.0.21-73-g…). Se usa el tag más alto y, fuera de un tag, "-dev.N+sha" con los commits que faltan publicar.
+          LATEST=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1)
+          if [ -z "$LATEST" ]; then
+            RAW_VER="1.0.6"
+          elif [ "$(git rev-parse HEAD)" = "$(git rev-parse "$LATEST^{commit}")" ]; then
+            RAW_VER="$LATEST"
+          else
+            AHEAD=$(git rev-list --count "$LATEST..HEAD")
+            RAW_VER="$LATEST-dev.$AHEAD+$(git rev-parse --short=7 HEAD)"
+          fi
           # Remove leading 'v' if present for clean semantic versioning
           CLEAN_VER=${RAW_VER#v}
           echo "VERSION=${CLEAN_VER}" >> $GITHUB_OUTPUT
