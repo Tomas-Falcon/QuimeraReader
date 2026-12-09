@@ -60,9 +60,9 @@
             { "@type": "Question", "name": "¿QuimeraReader envía mis libros a servidores de IA externos?",
               "acceptedAnswer": { "@type": "Answer", "text": "No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos." } },
             { "@type": "Question", "name": "¿Puedo leer sin conexión en el móvil?",
-              "acceptedAnswer": { "@type": "Answer", "text": "Sí. Las apps de Android, Windows y Linux pueden descargar libros, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión." } },
+              "acceptedAnswer": { "@type": "Answer", "text": "Sí. La app web y las apps de Android, Windows y Linux pueden descargar libros, cómics, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión." } },
             { "@type": "Question", "name": "¿Qué formatos se admiten?",
-              "acceptedAnswer": { "@type": "Answer", "text": "EPUB para ebooks y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos." } }
+              "acceptedAnswer": { "@type": "Answer", "text": "EPUB para ebooks; CBZ, CBR y CB7 para cómics y manga (con el plugin de cómics incluido); y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos." } }
           ]
         }
       ]
@@ -123,8 +123,12 @@
                 <p>Los EPUB y los audiolibros MP3, M4B, M4A o WAV conviven enlazados al mismo libro, con portadas, autores, sagas y tus propios universos.</p>
             </div>
             <div class="feature-card">
+                <h3>Cómics y manga</h3>
+                <p>CBZ, CBR y CB7 con su <code>ComicInfo.xml</code>, agrupados por universo, saga y número. Léelos página a página, de derecha a izquierda para manga, a doble página en pantallas anchas o en cascada para webtoons, y descárgalos para leer sin conexión. Metadatos de AniList, MangaDex y Comic Vine.</p>
+            </div>
+            <div class="feature-card">
                 <h3>Apps para Android, Windows y Linux</h3>
-                <p>Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo.</p>
+                <p>Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros, cómics y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo.</p>
             </div>
             <div class="feature-card">
                 <h3>Cuentas para toda la familia</h3>
@@ -245,9 +249,10 @@
         </ol>
 
         <h3>Plugins</h3>
-        <p>QuimeraReader se está abriendo a plugins de servidor: extensiones que corren dentro del servidor y pueden añadir servicios, reaccionar a eventos, exponer endpoints o aportar fuentes de metadatos y portadas. Vienen desactivados:</p>
+        <p>Los plugins de servidor añaden formatos de libro y fuentes de metadatos. El primero es el de cómics y manga: viene incluido y marcado como <strong>Oficial</strong>. Desde <em>Ajustes → Sistema → Plugins</em> un administrador puede activar o desactivar cualquier plugin, instalarlo o actualizarlo desde su <code>.zip</code>, desinstalarlo y rellenar sus ajustes (como una clave de API). Los cambios se aplican al reiniciar. Desactivar un plugin no borra nada: sus libros siguen en la biblioteca, marcados como que necesitan ese plugin, hasta que lo vuelvas a activar. <a href="https://github.com/Tomas-Falcon/QuimeraReader/tree/main/QuimeraReader.Plugins" target="_blank" rel="noopener">Catálogo de plugins y guía para desarrollarlos</a>.</p>
+        <p>Los plugins de terceros vienen desactivados:</p>
         <ul>
-            <li><code>QUIMERA_PLUGINS=true</code> los habilita. Con <code>false</code> (por defecto) no se carga ninguno.</li>
+            <li><code>QUIMERA_PLUGINS=true</code> los habilita. Con <code>false</code> (por defecto) no se carga ningún plugin externo.</li>
             <li><code>QUIMERA_PLUGINS_DEV=true</code> (requiere el anterior) muestra en Ajustes el interruptor «Permitir plugins sin firmar». Úsalo solo mientras desarrollas tus propios plugins.</li>
         </ul>
         <p>Hay tres niveles de confianza: <strong>verificado</strong> (firmado por el proyecto tras revisarlo), <strong>firmado por su autor</strong> (nadie lo modificó, pero no garantiza que sea seguro) y <strong>sin firmar</strong> (solo con las dos variables y el interruptor). Un plugin corre con los mismos permisos que el servidor: instala solo los que sean de confianza.</p>
@@ -273,11 +278,11 @@
         </details>
         <details class="faq-item">
             <summary>¿Puedo leer sin conexión en el móvil?</summary>
-            <p>Sí. Las apps de Android, Windows y Linux pueden descargar libros, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión.</p>
+            <p>Sí. La app web y las apps de Android, Windows y Linux pueden descargar libros, cómics, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión.</p>
         </details>
         <details class="faq-item">
             <summary>¿Qué formatos se admiten?</summary>
-            <p>EPUB para ebooks y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos.</p>
+            <p>EPUB para ebooks; CBZ, CBR y CB7 para cómics y manga (con el plugin de cómics incluido); y MP3, M4B, M4A y WAV para audiolibros, incluidos los audiolibros de varios archivos.</p>
         </details>
         <details class="faq-item">
             <summary>¿La interfaz está en español?</summary>

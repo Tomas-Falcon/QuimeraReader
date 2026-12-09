@@ -60,7 +60,7 @@
           "applicationCategory": "MultimediaApplication",
           "applicationSubCategory": "Ebook and audiobook server",
           "operatingSystem": "Docker, Linux, Windows, Android",
-          "softwareVersion": "1.0.22",
+          "softwareVersion": "1.0.25",
           "url": "https://tomas-falcon.github.io/QuimeraReader/",
           "downloadUrl": "https://github.com/Tomas-Falcon/QuimeraReader/releases/latest",
           "codeRepository": "https://github.com/Tomas-Falcon/QuimeraReader",
@@ -71,6 +71,8 @@
           "featureList": [
             "Synced read-along: highlights EPUB text while the audiobook plays",
             "Ebooks (EPUB) and audiobooks (MP3, M4B, M4A, WAV) in one library",
+            "Comics and manga (CBZ, CBR, CB7) with page, manga and webtoon modes",
+            "Server plugins you can enable, install, update and remove from Settings",
             "Multi-user accounts with Admin and Reader roles",
             "Android, Windows and Linux apps with offline reading",
             "Automatic metadata from Open Library, Google Books and Hardcover",
@@ -92,9 +94,9 @@
             { "@type": "Question", "name": "Does QuimeraReader send my books to external AI servers?",
               "acceptedAnswer": { "@type": "Answer", "text": "No. Read-along alignment runs locally with Whisper on your own server. The only outbound requests are metadata lookups, which send titles and authors, never file contents." } },
             { "@type": "Question", "name": "Can I read offline on my phone?",
-              "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Android, Windows and Linux apps can download books, covers and audio, and sync your progress back to the server when you are online again." } },
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. The web app and the Android, Windows and Linux apps can download books, comics, covers and audio, and sync your progress back to the server when you are online again." } },
             { "@type": "Question", "name": "Which file formats are supported?",
-              "acceptedAnswer": { "@type": "Answer", "text": "EPUB for ebooks, and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks." } }
+              "acceptedAnswer": { "@type": "Answer", "text": "EPUB for ebooks; CBZ, CBR and CB7 for comics and manga (through the built-in comics plugin); and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks." } }
           ]
         }
       ]
@@ -158,8 +160,12 @@
                 <p>EPUB ebooks and MP3, M4B, M4A or WAV audiobooks live side by side, matched to the same book, with covers, authors, series and your own universes.</p>
             </div>
             <div class="feature-card">
+                <h3>Comics and manga</h3>
+                <p>CBZ, CBR and CB7 with their <code>ComicInfo.xml</code>, grouped by universe, series and issue. Read page by page, right to left for manga, double page on wide screens or as a vertical scroll for webtoons, and download them to read offline. Metadata from AniList, MangaDex and Comic Vine.</p>
+            </div>
+            <div class="feature-card">
                 <h3>Apps for Android, Windows and Linux</h3>
-                <p>Use the web app from any browser, or install the native apps. Download books and audio for offline reading; progress syncs back when you reconnect. Background playback with lock-screen controls.</p>
+                <p>Use the web app from any browser, or install the native apps. Download books, comics and audio for offline reading; progress syncs back when you reconnect. Background playback with lock-screen controls.</p>
             </div>
             <div class="feature-card">
                 <h3>Accounts for the whole family</h3>
@@ -280,9 +286,10 @@
         </ol>
 
         <h3>Plugins</h3>
-        <p>QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events, expose endpoints or provide metadata and cover sources. They ship turned off:</p>
+        <p>Server plugins add book formats and metadata sources. Comics and manga are the first one: it comes built in and is marked <strong>Official</strong>. From <em>Settings → System → Plugins</em> an administrator can turn any plugin on or off, install or update one from its <code>.zip</code>, uninstall it and fill in its settings (such as an API key). Changes apply on restart. Turning a plugin off deletes nothing: its books stay in the library, marked as needing that plugin, until you turn it back on. <a href="https://github.com/Tomas-Falcon/QuimeraReader/tree/main/QuimeraReader.Plugins" target="_blank" rel="noopener">Plugin catalog and developer guide</a>.</p>
+        <p>Third-party plugins ship turned off:</p>
         <ul>
-            <li><code>QUIMERA_PLUGINS=true</code> enables them. With <code>false</code> (the default) none is loaded.</li>
+            <li><code>QUIMERA_PLUGINS=true</code> enables them. With <code>false</code> (the default) no external plugin is loaded.</li>
             <li><code>QUIMERA_PLUGINS_DEV=true</code> (requires the previous one) shows the <em>Allow unsigned plugins</em> switch in Settings. Use it only while you develop your own plugins.</li>
         </ul>
         <p>There are three trust levels: <strong>verified</strong> (signed by the project after a review), <strong>signed by its author</strong> (nobody tampered with it, but that does not make it safe) and <strong>unsigned</strong> (only with both variables and the switch on). A plugin runs with the same permissions as the server, so install only the ones you trust.</p>
@@ -308,11 +315,11 @@
         </details>
         <details class="faq-item">
             <summary>Can I read offline on my phone?</summary>
-            <p>Yes. The Android, Windows and Linux apps can download books, covers and audio, and sync your progress back to the server when you are online again.</p>
+            <p>Yes. The web app and the Android, Windows and Linux apps can download books, comics, covers and audio, and sync your progress back to the server when you are online again.</p>
         </details>
         <details class="faq-item">
             <summary>Which file formats are supported?</summary>
-            <p>EPUB for ebooks, and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks.</p>
+            <p>EPUB for ebooks; CBZ, CBR and CB7 for comics and manga (through the built-in comics plugin); and MP3, M4B, M4A and WAV for audiobooks, including multi-file audiobooks.</p>
         </details>
     </main>
 

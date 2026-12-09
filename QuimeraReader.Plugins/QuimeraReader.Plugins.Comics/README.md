@@ -2,9 +2,11 @@
 
 Reads comic and manga archives in QuimeraReader: the scanner imports them, the server serves their pages and every
 app (web, Android, Windows, desktop) opens them in a page viewer, either page by page (with manga mode and double
-page) or as a vertical scroll for webtoons, with zoom and progress synced across devices.
+page) or as a vertical scroll for webtoons, with zoom and progress synced across devices. Turn on *Available offline*
+on a comic and the apps save its pages to read it without a connection.
 
-It ships **built into the server** and is always on, but it is written exactly like a third-party plugin: it only
+It ships **built into the server** and is on by default (an admin can turn it off in *Settings → System → Plugins*:
+your comics stay in the library and open again when you turn it back on), but it is written exactly like a third-party plugin: it only
 uses the public contracts in [`QuimeraReader.Plugins.Abstractions`](../QuimeraReader.Plugins.Abstractions) and
 nothing from the server. Read it as the reference example for [writing your own plugin](../README.md).
 
@@ -85,6 +87,14 @@ How a match is chosen:
 - Comic Vine needs an API key: *Settings → System → Plugins → Comic Vine API key* (free at
   comicvine.gamespot.com/api). Without it, it isn't queried. The key is stored on the server and never sent back.
 - **Only metadata and cover images** are requested. The plugin never downloads pages or chapters from any service.
+
+#### Comic Vine's terms
+
+Comic Vine's API is free for **non-commercial** use and asks for no more than 200 requests per resource per hour, no
+bursts, cached responses and a **link back** wherever its data is shown. The plugin follows them: every request goes
+through `ComicVineLimiter` (at most 180 per resource and hour, one every 1.5 s, responses cached for 24 h, and 15
+minutes of silence if Comic Vine says the limit was hit), and a book whose data came from Comic Vine shows *Data:
+Comic Vine* with a link to its page there. Each server uses its own key; nothing from Comic Vine leaves your server.
 
 
 ## How it plugs in

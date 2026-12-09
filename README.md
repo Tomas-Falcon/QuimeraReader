@@ -57,7 +57,7 @@ QuimeraReader.slnx
 - **Audio-to-Text Synchronization (Read-Along):** Utilizes Whisper.net to generate local synchronization maps (SyncMaps), actively highlighting text as the audiobook plays.
 - **CQRS-Driven Backend:** High-performance, modular use cases using MediatR to ensure maintainability, testability, and clean separation of concerns.
 - **Background Library Scanner:** Automatically detects and processes newly dropped EPUBs/Audiobooks in background jobs, extracting metadata without freezing the UI.
-- **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read page by page (manga right-to-left mode, double page on wide screens) or as a vertical scroll for webtoons, with zoom and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
+- **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read page by page (manga right-to-left mode, double page on wide screens) or as a vertical scroll for webtoons, with zoom, offline reading and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
 - **Resilient Metadata Scraping (Polly):** Intelligent extraction of metadata embedded in EPUBs, combined with external API providers equipped with exponential backoff and retry policies:
   - **Hardcover API** (Sync and Metadata)
   - **Google Books**
@@ -65,7 +65,7 @@ QuimeraReader.slnx
 - **Accent-insensitive Search:** SQLite FTS5 index over titles, authors and series (`jk rowling`, words in any order), built for libraries of 100,000+ books.
 - **Series & Universes:** Series are read from the EPUB (`calibre:series` / EPUB3 collections); universes group several series and standalone books and are created by the user.
 - **Two Ingestion Modes:** *Move* copies books into `/library`; *Leave in place* (for torrent folders) keeps the EPUB in `/media` and links it from `/library`.
-- **Offline Reading:** books, covers and audio can be downloaded to the Android/desktop apps and progress syncs back (the most recent reading wins).
+- **Offline Reading:** books, comics, covers and audio can be downloaded to the web, Android and desktop apps and progress syncs back (the most recent reading wins).
 - **System Health Checks:** Built-in health monitoring endpoint (`/api/health`) reporting the real-time status of the database and disk storage.
 - **Hardcover Sync:** Automatically sync your read books with your Hardcover.app library.
 - **Maintenance Engine** (Settings → Tasks/System): missing-file audit, content-hash duplicate detection and merging, cover repair, JSON/ZIP backups and restore, database snapshots, and a full library reset that keeps user data.
@@ -175,10 +175,12 @@ services:
 
 #### Plugins
 
-QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). Today a plugin can add **book formats** (the built-in comics plugin is one); [QuimeraReader.Plugins](QuimeraReader.Plugins/README.md) explains how to write and install your own. Signing and installing from the web arrive in the next releases.
+QuimeraReader is opening up to server plugins: extensions that run inside the server and can add services, react to events (book imported, scan finished, alignment ready…), expose endpoints under `/api/plugins/{id}/`, run background jobs or provide metadata, cover and transcription sources. The design is in [adr/0002](adr/0002-plugins-y-claves-de-api.md). Today a plugin can add **book formats** (the built-in comics plugin is one); **[QuimeraReader.Plugins](QuimeraReader.Plugins/README.md) is the plugin catalog** and explains how to manage, write and package your own. Signing and an official catalog to install from arrive in the next releases.
 
-- **Built-in plugins** (comics & manga) are part of the server and always on.
-- **External plugins** go in their own folder inside `/config/plugins` (`plugin.json` plus their `.dll` files) and are loaded at startup. Until signing exists they count as unsigned, so they need both variables below and the *Allow unsigned plugins* switch.
+From *Settings → System → Plugins* an administrator can **turn any plugin on or off, install or update one from its `.zip`, uninstall it and configure it** (an API key…). Changes apply on restart and the screen offers the restart button. Turning a plugin off deletes nothing: its books stay in the library marked *Needs the plugin "…"* (they can't be opened or imported meanwhile) and its settings are kept. If two plugins claim the same file extension, *Settings* shows the conflict and which one wins.
+
+- **Built-in plugins** (comics & manga, marked *Official*) are part of the server and on by default. They can be turned off, not uninstalled. A `.zip` with the same id and a higher version updates one without waiting for a server release.
+- **External plugins** live in their own folder inside `/config/plugins` (`plugin.json` plus their `.dll` files) and are loaded at startup. Until signing exists they count as unsigned, so they need both variables below and the *Allow unsigned plugins* switch.
 
 - **`QUIMERA_PLUGINS=true`** turns plugins on. While it is `false` (the default) no plugin is loaded and the install section does not exist, so a stolen admin session cannot put code on your server.
 - **`QUIMERA_PLUGINS_DEV=true`** (requires the previous one) shows the *Allow unsigned plugins* switch in *Settings → System → Plugins*. Use it only while you develop and test your own plugins. Turning the variable off closes the door again, even if the switch was left on.
