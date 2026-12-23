@@ -108,7 +108,8 @@ public class CoverSearchService
 
         // Un cómic (u otro formato de plugin) busca con los proveedores de su plugin; un EPUB, con los del núcleo
         var bookProviders = _formats.ProvidersFor(book.EpubFilePath,
-            new QuimeraReader.Infrastructure.Providers.PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, Path.GetFileName(book.EpubFilePath)),
+            new QuimeraReader.Infrastructure.Providers.PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, Path.GetFileName(book.EpubFilePath),
+                SeriesNumberUnit: book.SeriesNumberUnit),
             _providers, _logger);
         var providers = bookProviders.Where(p => string.IsNullOrEmpty(provider) || p.ProviderName == provider).ToList();
         var searches = providers.Select(async p =>

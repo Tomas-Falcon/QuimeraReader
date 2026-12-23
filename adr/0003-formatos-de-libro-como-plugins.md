@@ -155,3 +155,14 @@ páginas que entrega `IPageSource.OpenOfflinePage` (por defecto, la misma que `O
 `offline` ("file", "pages" o "none") y las apps solo miran ese campo, nunca el formato: un modo nuevo se añade al
 contrato y a las apps sin que estas deduzcan nada del tipo de archivo. Un formato que no lo declara no se copia a los
 dispositivos.
+
+## Tomo, número o capítulo (contrato 1.4)
+
+`SeriesVolume` era un número sin unidad: el tomo 3 y el capítulo 3 de un manga compartían sitio en la saga y los
+proveedores buscaban el uno con los datos del otro. El formato declara ahora la unidad en
+`BookFileMetadata.SeriesNumberUnit` (`Volume`, `Issue`, `Chapter` o `Unspecified`). El núcleo solo la guarda
+(`Book.SeriesNumberUnit`, nula en los EPUB y en lo importado antes), la devuelve en `MetadataQuery`, ordena los
+capítulos sueltos detrás de los tomos y las apps la escriben. Cómo se deduce es cosa del plugin.
+
+El tipo de obra (manga, manhwa, manhua, webtoon) no entra en el contrato: el plugin de cómics lo entrega como
+categorías, que el núcleo ya entiende. Con pistas insuficientes no pone ninguna, en vez de adivinar.

@@ -211,6 +211,9 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.Property<int?>("SeriesId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("SeriesNumberUnit")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("SeriesVolume")
                         .HasColumnType("REAL");
 
@@ -412,6 +415,9 @@ namespace QuimeraReader.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SeriesName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SeriesNumberUnit")
                         .HasColumnType("TEXT");
 
                     b.Property<double?>("SeriesVolume")

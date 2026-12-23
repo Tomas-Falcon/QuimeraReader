@@ -193,7 +193,7 @@ public static class BookDeduplicator
             keeper.IsAvailableOffline |= dup.IsAvailableOffline;
             keeper.IsReadInHardcover |= dup.IsReadInHardcover;
             keeper.SeriesId ??= dup.SeriesId;
-            keeper.SeriesVolume ??= dup.SeriesVolume;
+            if (keeper.SeriesVolume == null) (keeper.SeriesVolume, keeper.SeriesNumberUnit) = (dup.SeriesVolume, dup.SeriesNumberUnit);
             keeper.UniverseId ??= dup.UniverseId;
             keeper.ContentHash ??= dup.ContentHash;
             if (string.IsNullOrEmpty(keeper.CoverImagePath)) keeper.CoverImagePath = dup.CoverImagePath;

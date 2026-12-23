@@ -391,6 +391,8 @@
   "BookDetails_BackToLibrary": "Back to Library",
   "BookDetails_NoCover": "No Cover",
   "BookDetails_Series": "Series:",
+  "Series_VolumeNumber": "Vol. {0}",
+  "Series_ChapterNumber": "Ch. {0}",
   "BookDetails_AverageRating": "Average Rating",
   "BookDetails_NoDescription": "No synopsis available for this book.",
   "BookDetails_ReadingProgress": "READING PROGRESS",

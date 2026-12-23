@@ -48,6 +48,21 @@ public abstract class ComicMetadataProvider : IBookMetadataProvider
         return (series, number);
     }
 
+    /// <summary>Si el número es de tomo, de capítulo o de número suelto: lo que sabe el servidor o, si no, lo que diga el nombre.</summary>
+    public static SeriesNumberUnit Unit(MetadataQuery query)
+    {
+        if (query.SeriesNumberUnit != SeriesNumberUnit.Unspecified) return query.SeriesNumberUnit;
+        var number = Target(query).Number;
+        return new[] { ComicFileName.Parse(query.Text), ComicFileName.Parse(query.FileName) }
+            .FirstOrDefault(f => f?.Number != null && f.Number == number && f.Unit != SeriesNumberUnit.Unspecified)?.Unit ?? SeriesNumberUnit.Unspecified;
+    }
+
+    /// <summary>El tomo del que son los datos: el número si no es un capítulo, o el tomo que lo contiene si el nombre lo trae.</summary>
+    public static double? VolumeNumber(MetadataQuery query) =>
+        Unit(query) != SeriesNumberUnit.Chapter
+            ? Target(query).Number
+            : ComicFileName.Parse(query.Text)?.Volume ?? ComicFileName.Parse(query.FileName)?.Volume;
+
     /// <summary>
     /// Si un servicio que solo tiene manga, manhwa y manhua (AniList, MangaDex) puede aplicar su resultado sin que nadie lo
     /// revise. Solo si el archivo dice que es de ese tipo o si se conoce el autor (y así se descartan los de otro): por el

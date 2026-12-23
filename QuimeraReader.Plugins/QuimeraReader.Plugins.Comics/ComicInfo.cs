@@ -23,6 +23,8 @@ public sealed record ComicInfo
     public string? Summary { get; init; }
     public IReadOnlyList<string> Creators { get; init; } = [];
     public IReadOnlyList<string> Genres { get; init; } = [];
+    /// <summary>Etiquetas libres. Solo sirven de pista del tipo de obra: no pasan a categorías.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
     public string? LanguageIso { get; init; }
     public string? Gtin { get; init; }
     public int? PageCount { get; init; }
@@ -78,6 +80,7 @@ public sealed record ComicInfo
             Summary = Text("Summary"),
             Creators = CreatorFields.SelectMany(f => List(Text(f))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             Genres = List(Text("Genre")).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            Tags = List(Text("Tags")).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             LanguageIso = Text("LanguageISO"),
             Gtin = Text("GTIN"),
             PageCount = Int(Text("PageCount")),
@@ -87,16 +90,29 @@ public sealed record ComicInfo
         };
     }
 
-    /// <summary>"Yes" y "YesAndRightToLeft": se lee de derecha a izquierda (el lector deja cambiarlo).</summary>
-    public bool IsRightToLeft => Manga is { } m && (m.Equals("YesAndRightToLeft", StringComparison.OrdinalIgnoreCase) || m.Equals("Yes", StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// Se lee de derecha a izquierda (el lector deja cambiarlo): "YesAndRightToLeft", o "Yes" si no es un manhwa, un manhua
+    /// ni un webtoon, que muchos editores marcan también como manga y se leen de izquierda a derecha.
+    /// </summary>
+    public bool IsRightToLeft => Is(Manga, "YesAndRightToLeft") || (Is(Manga, "Yes") && !IsOtherAsian);
+
+    /// <summary>Marcado como manga y sin nada que diga que es de otro origen.</summary>
+    public bool IsMarkedAsManga => Manga != null && !Is(Manga, "No") && !Is(Manga, "Unknown") && !IsOtherAsian;
+
+    private bool IsOtherAsian => IsWebtoon || Genres.Concat(Tags).Any(g => Is(g, "Manhwa") || Is(g, "Manhua"));
+
+    private static bool Is(string? value, string expected) => string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Webtoon (Format, o el género que le ponen algunos editores): se lee en cascada.</summary>
     public bool IsWebtoon =>
         Format?.Contains("webtoon", StringComparison.OrdinalIgnoreCase) == true
-        || Genres.Any(g => g.Equals("Webtoon", StringComparison.OrdinalIgnoreCase));
+        || Genres.Concat(Tags).Any(g => Is(g, "Webtoon"));
 
     /// <summary>Número dentro de la serie: Number ("3", "3.5", el primero de "14-19") o, si no hay, Volume.</summary>
     public double? SeriesVolume => NumberRange.Start ?? (NumberRange.HasNumber ? null : Volume);
+
+    /// <summary>Si Number trae un número (y no solo Volume).</summary>
+    public bool HasNumber => NumberRange.HasNumber;
 
     /// <summary>Último número si Number es un rango ("14-19").</summary>
     public double? SeriesVolumeEnd => NumberRange.End;
@@ -133,14 +149,32 @@ public sealed record ComicInfo
     /// <summary>Universo: la editorial ("DC Comics" → "DC"), si no el sello y si no el grupo de series.</summary>
     public string? Universe => Metadata.ComicText.UniverseName(Publisher ?? Imprint) ?? SeriesGroup;
 
+    /// <summary>
+    /// Título de un libro que no trae el suyo. Lleva siempre su número y si es tomo o capítulo: con el nombre de la serie
+    /// a secas, el tomo 2 y el tomo 3 se tomarían por el mismo libro.
+    /// </summary>
+    public string NumberedTitle(string series, SeriesNumberUnit unit)
+    {
+        // Sin Number, el número es el de Volume
+        var number = Number;
+        if (!HasNumber && Volume is { } volume) (number, unit) = (volume.ToString(CultureInfo.InvariantCulture), SeriesNumberUnit.Volume);
+        if (number == null) return series;
+        var chapter = LanguageIso?.StartsWith("es", StringComparison.OrdinalIgnoreCase) == true ? "Cap." : "Ch.";
+        return unit switch
+        {
+            SeriesNumberUnit.Volume => $"{series} Vol. {number}",
+            SeriesNumberUnit.Chapter => $"{series} {chapter} {number}",
+            _ => $"{series} #{number}",
+        };
+    }
+
     public BookFileMetadata ToMetadata()
     {
-        // Sin título propio, el de la serie con su número ("Akira 3"): mejor que el nombre del archivo
-        var title = Title ?? (SeriesName != null ? (Number != null ? $"{SeriesName} #{Number}" : SeriesName) : null);
+        // Sin título propio, el de la serie con su número ("Akira #3"): mejor que el nombre del archivo
+        var title = Title ?? (SeriesName != null ? NumberedTitle(SeriesName, SeriesNumberUnit.Unspecified) : null);
         var isbns = Gtin != null && Gtin.Count(char.IsAsciiDigit) is 10 or 13 ? new[] { new string(Gtin.Where(char.IsAsciiDigit).ToArray()) } : [];
         var categories = Genres.ToList();
-        if (Manga != null && !Manga.Equals("No", StringComparison.OrdinalIgnoreCase) && !Manga.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
-            && !categories.Contains("Manga", StringComparer.OrdinalIgnoreCase))
+        if (IsMarkedAsManga && !categories.Contains("Manga", StringComparer.OrdinalIgnoreCase))
             categories.Add("Manga");
 
         return new BookFileMetadata

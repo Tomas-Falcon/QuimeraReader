@@ -27,7 +27,7 @@ public static class MetadataCacheService
                 .Select(b => new
                 {
                     b.Id, b.ContentHash, b.Title, b.Description, b.Isbn, b.AverageRating, b.TotalPages, b.CoverImagePath,
-                    b.IsMetadataComplete, b.SeriesVolume, SeriesName = b.Series != null ? b.Series.Name : null,
+                    b.IsMetadataComplete, b.SeriesVolume, b.SeriesNumberUnit, SeriesName = b.Series != null ? b.Series.Name : null,
                     Authors = b.Authors.OrderBy(a => a.AuthorId).Select(a => a.Author.Name).ToList(),
                     Categories = b.Categories.Select(c => c.Category.Name).ToList()
                 })
@@ -57,6 +57,7 @@ public static class MetadataCacheService
                 entry.Categories = categories.Count > 0 ? string.Join("\n", categories) : null;
                 entry.SeriesName = b.SeriesName;
                 entry.SeriesVolume = b.SeriesVolume;
+                entry.SeriesNumberUnit = b.SeriesNumberUnit;
                 entry.CoverImagePath = b.CoverImagePath;
                 entry.IsMetadataComplete = b.IsMetadataComplete;
                 entry.CachedAt = DateTime.UtcNow;

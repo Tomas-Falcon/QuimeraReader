@@ -175,6 +175,29 @@ public sealed class ComicMetadataTests
     public void ComicVine_RecognisesCollectionsOfOtherIssues(string? description, double number, bool other) =>
         ComicVineProvider.CollectsOtherIssues(description, number).Should().Be(other);
 
+    [Theory]
+    [InlineData("Akira v03", "issue 903")]   // el tomo 3, no el número 3 de la serie periódica
+    [InlineData("Akira #3", "issue 803")]
+    [InlineData("Akira c003", null)]         // Comic Vine no tiene capítulos: el "3" sería otra cosa
+    public async Task ComicVine_DoesNotMixVolumesIssuesAndChapters(string text, string? description)
+    {
+        var http = Fake(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("/search/")) return Json("""{"status_code":1,"results":[{"id":80,"name":"Akira","count_of_issues":38},{"id":90,"name":"Akira","count_of_issues":6}]}""");
+            if (url.Contains("filter=volume:80")) return Json("""{"status_code":1,"number_of_total_results":1,"results":[{"issue_number":"3","name":"Number 41","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-803/"}]}""");
+            if (url.Contains("filter=volume:90")) return Json("""{"status_code":1,"number_of_total_results":1,"results":[{"issue_number":"3","name":"Volume 3","api_detail_url":"https://comicvine.gamespot.com/api/issue/4000-903/"}]}""");
+            var id = url.Split("/issue/4000-")[1].Split('/')[0];
+            return Json("{\"status_code\":1,\"results\":{\"name\":\"x\",\"description\":\"issue " + id + "\"}}");
+        });
+        var results = await new ComicVineProvider(http, new ComicVineLimiter(delay: (_, _) => Task.CompletedTask)).SearchAsync(new MetadataQuery
+        {
+            Text = text, Settings = new Dictionary<string, string> { [ComicVineProvider.ApiKeySetting] = "k" },
+        });
+
+        results.Select(r => r.Description).Should().Equal(description == null ? [] : [description]);
+    }
+
     [Fact]
     public async Task ComicVine_OnImport_NeverAppliesTheSeriesDataToAnIssueItCouldNotFind()
     {

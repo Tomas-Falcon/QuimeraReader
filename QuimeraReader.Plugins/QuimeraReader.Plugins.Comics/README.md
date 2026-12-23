@@ -35,13 +35,13 @@ The scanner uses [`ComicInfo.xml`](https://anansi-project.github.io/docs/comicin
 
 | ComicInfo | QuimeraReader |
 |---|---|
-| `Title` (or `Series` + `Number`, e.g. "Akira 3") | Title. Without ComicInfo, the file name. |
+| `Title` (or `Series` + `Number`, e.g. "Akira #3", "Akira Vol. 3", "Akira Ch. 3") | Title. Without ComicInfo, the file name. |
 | `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer`, `CoverArtist`, `Editor` | Authors, writer first, without duplicates. |
-| `Series` (or `AlternateSeries`), `Number` (or `Volume`) | Series and number. A range ("14-19") orders by its first number. With a number, `Volume` tells runs apart: "Batman (2016)", "Batman Vol. 3" are separate series. |
+| `Series` (or `AlternateSeries`), `Number` (or `Volume`) | Series and number. A range ("14-19") orders by its first number. With a number, `Volume` tells runs apart: "Batman (2016)", "Batman Vol. 3" are separate series. In manga, manhwa, manhua and webtoons `Volume` is the volume that contains the chapter, so it never splits the series. |
 | `Publisher` (or `Imprint`, or `SeriesGroup`) | Universe of the series: "DC Comics" → "DC", "Image Comics, Inc." → "Image". |
 | `Summary` | Description. |
 | `Genre` | Categories. |
-| `Manga` = `Yes` / `YesAndRightToLeft` | "Manga" category and right-to-left reading. |
+| `Manga` = `Yes` / `YesAndRightToLeft` | "Manga" category and right-to-left reading. If a genre or tag says manhwa, manhua or webtoon, that wins and `Yes` reads left to right. |
 | `GTIN` (10 or 13 digits) | ISBN. |
 | `Pages/Page[@Type='FrontCover']` | Cover page (otherwise the first page). |
 
@@ -52,6 +52,35 @@ issues 14 to 19, ordered as 14; also "Batman 012 (2016)", "Akira v03", "Saga Vol
 "One Piece - Chapter 1050", "[Group] Solo Leveling c012", and "Marvel Team-Up 14 - Spider-Man conoce a Invencible"
 (series "Marvel Team-Up", 14: the issue title after the dash is not part of the series). Tags in brackets or
 parentheses are ignored.
+
+### What kind of comic it is
+
+`ComicClassifier` decides it from the file alone, without internet. Origin and shape are separate answers: a vertical
+strip is a *Webtoon*, but it can be Korean, Chinese or Western.
+
+| Clue | Result |
+|---|---|
+| `Genre`, `Tags` or `Format` in ComicInfo, or a tag in the file name: "(Manga)", "[Manhwa]" | That kind. Manhwa and manhua win over `Manga=Yes`. |
+| A publisher of a single origin (Shueisha, Kodansha, Naver, Marvel, DC, Image…) | Manga, manhwa or Western comic. |
+| Two of: a manga imprint (VIZ, Ivrea…), a demographic genre (Seinen, Shounen…), Japanese language | Manga, unless the pages are vertical strips. |
+| Most sampled pages at least 2.2 times taller than wide (up to six, skipping the cover and the last page) | Webtoon. |
+
+The kind becomes a category (*Manga*, *Manhwa*, *Manhua*, *Webtoon*). Western comics get none, and neither does a file
+whose clues aren't enough: it stays unconfirmed instead of being guessed. Webtoons cut into normal-sized pages can't
+be told apart by shape.
+
+### Volume, issue or chapter
+
+The number says what it counts, so volume 3 and chapter 3 are different things:
+
+- From the file name: "v03", "Tomo 5" → volume; "c120", "Cap 12", "Ep. 15" → chapter; "#51" → issue. "Naruto v03 c021"
+  is chapter 21 (of volume 3).
+- From ComicInfo: only `Volume` → volume; `Number` and a different `Volume` in an Asian comic → chapter; a *TPB*,
+  *Omnibus*… format → volume; a Western publisher → issue.
+- Otherwise, for manga, the length of the file: 120 pages or more is a volume, 8 to 80 a chapter. In between, or in
+  other comics, it stays as a plain "#3".
+
+The series page shows volumes first and loose chapters after them.
 
 ### Universe → series → issues
 
@@ -101,6 +130,9 @@ How a match is chosen:
   plus one per volume.
 - Comic Vine needs an API key: *Settings → System → Plugins → Comic Vine API key* (free at
   comicvine.gamespot.com/api). Without it, it isn't queried. The key is stored on the server and never sent back.
+- Volumes, issues and chapters aren't mixed: "Akira v03" only matches a collected edition or an issue called "Volume 3"
+  in Comic Vine (never issue 3 of the periodical), a chapter isn't looked up there when importing, and MangaDex gives
+  the cover of the volume that contains the chapter, if the file name says which.
 - **Only metadata and cover images** are requested. The plugin never downloads pages or chapters from any service.
 
 #### Comic Vine's terms

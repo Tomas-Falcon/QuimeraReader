@@ -78,21 +78,32 @@ public sealed class ComicArchive : IPageSource
     public bool HasComicInfo => _comicInfo != null;
 
     /// <summary>
-    /// Lee de una pasada ComicInfo.xml y la página <paramref name="pageIndex"/>, sin descomprimir el resto: es lo que
+    /// Lee de una pasada ComicInfo.xml, el tamaño de unas pocas páginas (en <paramref name="sizes"/>, si se pide) y la página <paramref name="pageIndex"/>, sin descomprimir el resto: es lo que
     /// necesita la importación y así un archivo sólido no deja una copia completa en la caché.
     /// </summary>
-    public (string? ComicInfoXml, byte[]? Page) ReadForImport(int pageIndex)
+    public (string? ComicInfoXml, byte[]? Page) ReadForImport(int pageIndex, ICollection<(int Width, int Height)>? sizes = null)
     {
+        var sample = sizes != null ? SampleIndexes(_pages.Count) : [];
         var page = pageIndex >= 0 && pageIndex < _pages.Count ? _pages[pageIndex] : null;
         if (!_archive.IsSolid)
         {
+            foreach (var index in sample)
+                if (ReadSize(_pages[index]) is { } size) sizes!.Add(size);
             return (_comicInfo != null ? Text(ReadAll(_comicInfo)) : null, page != null ? ReadAll(page) : null);
         }
 
         string? xml = null;
         byte[]? bytes = null;
+        // Aquí las páginas salen en el orden del archivo y saltar una cuesta como leerla: se miden las primeras que pasan
+        var pageKeys = _pages.Select(p => p.Key!).ToHashSet();
+        var toMeasure = sample.Count;
+        void Measure(byte[] image)
+        {
+            toMeasure--;
+            if (ImageSize.Read(image) is { } size) sizes!.Add(size);
+        }
         using var reader = _archive.ExtractAllEntries();
-        while ((xml == null && _comicInfo != null || bytes == null && page != null) && reader.MoveToNextEntry())
+        while ((xml == null && _comicInfo != null || bytes == null && page != null || toMeasure > 0) && reader.MoveToNextEntry())
         {
             var key = reader.Entry.Key;
             if (reader.Entry.IsDirectory || key == null) continue;
@@ -101,6 +112,8 @@ public sealed class ComicArchive : IPageSource
                 using var buffer = new MemoryStream();
                 reader.WriteEntryTo(buffer);
                 bytes = buffer.ToArray();
+                // La portada solo cuenta si es la única página
+                if (toMeasure > 0 && _pages.Count == 1) Measure(bytes);
             }
             else if (_comicInfo != null && key == _comicInfo.Key)
             {
@@ -108,8 +121,42 @@ public sealed class ComicArchive : IPageSource
                 reader.WriteEntryTo(buffer);
                 xml = Text(buffer.ToArray());
             }
+            else if (toMeasure > 0 && pageKeys.Contains(key))
+            {
+                using var buffer = new MemoryStream();
+                reader.WriteEntryTo(buffer);
+                Measure(buffer.ToArray());
+            }
         }
         return (xml, bytes);
+    }
+
+    /// <summary>
+    /// Qué páginas se miden: hasta seis repartidas por el libro, sin la primera ni la última (portada y créditos, que
+    /// en un webtoon suelen tener forma de página normal).
+    /// </summary>
+    public static IReadOnlyList<int> SampleIndexes(int pageCount)
+    {
+        if (pageCount <= 0) return [];
+        var (first, last) = pageCount >= 4 ? (1, pageCount - 2) : (0, pageCount - 1);
+        var count = Math.Min(6, last - first + 1);
+        return count == 1 ? [first] : Enumerable.Range(0, count).Select(i => first + i * (last - first) / (count - 1)).ToList();
+    }
+
+    // Una página ilegible no impide importar el libro: simplemente no cuenta para saber su forma
+    private static (int Width, int Height)? ReadSize(IArchiveEntry entry)
+    {
+        try
+        {
+            using var source = entry.OpenEntryStream();
+            var buffer = new byte[ImageSize.HeaderBytes];
+            var read = source.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            return ImageSize.Read(buffer.AsSpan(0, read));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or SharpCompress.Common.SharpCompressException)
+        {
+            return null;
+        }
     }
 
     private static byte[] ReadAll(IArchiveEntry entry)

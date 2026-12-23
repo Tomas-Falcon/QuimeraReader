@@ -22,6 +22,8 @@ public sealed class MangaDexProvider : ComicMetadataProvider
     {
         if (!MayMatchAsianCatalog(query)) return [];
         var (series, number) = Target(query);
+        // La portada es la de un tomo: el capítulo 21 no lleva la del tomo 21
+        var volume = VolumeNumber(query);
         var limit = Math.Clamp(query.MaxResults, 1, 10);
         var url = $"{Api}/manga?title={Uri.EscapeDataString(series)}&limit={limit}&includes[]=author&includes[]=artist&includes[]=cover_art"
                   + "&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&order[relevance]=desc";
@@ -41,7 +43,7 @@ public sealed class MangaDexProvider : ComicMetadataProvider
             // Solo para el mejor resultado: la portada del tomo y la nota cuestan una petición más cada una
             if (results.Count == 0 && Str(manga, "id") is { } id)
             {
-                if (number is double n && await VolumeCoverAsync(id, n, cancellationToken) is { } volumeCover)
+                if (volume is double n && await VolumeCoverAsync(id, n, cancellationToken) is { } volumeCover)
                     result = result with { CoverImageUrl = volumeCover };
                 if (await RatingAsync(id, cancellationToken) is { } stats)
                     result = result with { Rating = stats.Rating, RatingsCount = stats.Votes };

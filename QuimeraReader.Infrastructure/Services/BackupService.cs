@@ -80,6 +80,7 @@ public class BackupService
         public bool IsReadInHardcover { get; set; }
         public string? SeriesName { get; set; }
         public double? SeriesVolume { get; set; }
+        public string? SeriesNumberUnit { get; set; }
         public string? UniverseName { get; set; }
         public string? SyncMapJson { get; set; }
         public List<BackupAnnotation> Annotations { get; set; } = new();
@@ -184,6 +185,7 @@ public class BackupService
                 IsReadInHardcover = b.IsReadInHardcover,
                 SeriesName = b.Series?.Name,
                 SeriesVolume = b.SeriesVolume,
+                SeriesNumberUnit = b.SeriesNumberUnit,
                 UniverseName = b.Universe?.Name,
                 SyncMapJson = b.SyncMap?.SyncMapJson,
                 UserStates = b.UserStates.Where(s => NameOf(s.UserId) != null).OrderBy(s => s.UserId).Select(s => new BackupUserState
@@ -480,7 +482,7 @@ public class BackupService
         if (book.SeriesId == null && !string.IsNullOrWhiteSpace(item.SeriesName))
         {
             book.Series = await SeriesAssigner.FindOrCreateAsync(_db, item.SeriesName, cancellationToken);
-            book.SeriesVolume ??= item.SeriesVolume;
+            if (book.SeriesVolume == null) (book.SeriesVolume, book.SeriesNumberUnit) = (item.SeriesVolume, item.SeriesNumberUnit);
         }
         if (book.UniverseId == null && !string.IsNullOrWhiteSpace(item.UniverseName))
         {

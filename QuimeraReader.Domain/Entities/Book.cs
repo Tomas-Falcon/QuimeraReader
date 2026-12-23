@@ -42,6 +42,8 @@ public class Book
     public int? SeriesId { get; set; }
     public Series? Series { get; set; }
     public double? SeriesVolume { get; set; } // Puede ser 1.5, etc.
+    /// <summary>Qué cuenta SeriesVolume: "volume", "issue" o "chapter"; null si no se sabe (un EPUB, un nombre ambiguo).</summary>
+    public string? SeriesNumberUnit { get; set; }
 
     // Universo de un libro suelto (sin saga) p. ej. "Animales fantásticos" en el mundo de Harry Potter.
     // Los libros de una saga heredan el universo de la saga (Series.UniverseId).

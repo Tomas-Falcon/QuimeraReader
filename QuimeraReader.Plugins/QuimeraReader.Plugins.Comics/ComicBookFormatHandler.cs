@@ -30,24 +30,45 @@ public sealed class ComicBookFormatHandler : IBookFormatHandler
 
     /// <summary>
     /// Sin ComicInfo.xml (o sin serie en él), la serie y el número salen del nombre del archivo: "Invencible #14-19.cbr"
-    /// queda en la saga «Invencible», número 14.
+    /// queda en la saga «Invencible», número 14. El tipo de obra y si el número es de tomo o de capítulo los decide
+    /// <see cref="ComicClassifier"/> con todas las pistas del archivo.
     /// </summary>
-    public async Task<BookFileMetadata> ReadMetadataAsync(string path, string? originalFileName, CancellationToken cancellationToken = default)
+    public Task<BookFileMetadata> ReadMetadataAsync(string path, string? originalFileName, CancellationToken cancellationToken = default)
     {
-        var metadata = await ReadArchiveMetadataAsync(path);
-        if (metadata.SeriesName != null) return metadata;
-        var parsed = ComicFileName.Parse(originalFileName ?? Path.GetFileName(path));
-        return parsed?.Number != null
-            ? metadata with { SeriesName = parsed.Series, SeriesVolume = parsed.Number, SeriesVolumeEnd = parsed.NumberEnd }
-            : metadata;
+        cancellationToken.ThrowIfCancellationRequested();
+        var fileName = originalFileName ?? Path.GetFileName(path);
+        var (metadata, info, sizes) = ReadArchiveMetadata(path);
+        var found = ComicClassifier.Classify(info, fileName, metadata.PageCount ?? 0, sizes);
+
+        metadata = metadata with
+        {
+            Categories = metadata.Categories.Concat(found.Categories).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+        };
+        if (metadata.SeriesName != null)
+        {
+            // En un cómic asiático Volume es el tomo, no la etapa: el capítulo 12 del tomo 2 es de «Naruto», no de
+            // «Naruto Vol. 2»
+            var series = found.IsAsian ? info!.Series ?? info.AlternateSeries! : metadata.SeriesName;
+            return Task.FromResult(metadata with
+            {
+                SeriesName = series,
+                Title = info!.Title ?? info.NumberedTitle(series, found.Unit),
+                SeriesNumberUnit = found.Unit,
+            });
+        }
+        var parsed = ComicFileName.Parse(fileName);
+        return Task.FromResult(parsed?.Number != null
+            ? metadata with { SeriesName = parsed.Series, SeriesVolume = parsed.Number, SeriesVolumeEnd = parsed.NumberEnd, SeriesNumberUnit = found.Unit }
+            : metadata);
     }
 
-    private Task<BookFileMetadata> ReadArchiveMetadataAsync(string path)
+    private (BookFileMetadata Metadata, ComicInfo? Info, IReadOnlyCollection<(int Width, int Height)> Sizes) ReadArchiveMetadata(string path)
     {
         using var archive = ComicArchive.Open(path, _cacheRoot);
         if (archive.PageCount == 0) throw new InvalidDataException($"'{Path.GetFileName(path)}' no contiene imágenes");
 
-        var (xml, cover) = archive.ReadForImport(0);
+        var sizes = new List<(int Width, int Height)>();
+        var (xml, cover) = archive.ReadForImport(0, sizes);
         var info = xml != null ? ComicInfo.Parse(xml) : null;
         // ComicInfo.xml puede marcar otra página como portada (p. ej. la 0 es una página de créditos)
         if (info?.CoverPageIndex is { } coverIndex && coverIndex > 0 && coverIndex < archive.PageCount)
@@ -58,7 +79,7 @@ public sealed class ComicBookFormatHandler : IBookFormatHandler
             PageCount = archive.PageCount,
             CoverImage = cover,
         };
-        return Task.FromResult(metadata);
+        return (metadata, info, sizes);
     }
 
     public IPageSource OpenPages(string path) => ComicArchive.Open(path, _cacheRoot);

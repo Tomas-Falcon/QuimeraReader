@@ -82,7 +82,7 @@ else
                             @if (!string.IsNullOrEmpty(_book.Series))
                             {
                                 <a href="@($"series/{_book.SeriesId}")" class="text-warning text-decoration-none">
-                                    <i class="bi bi-collection"></i> @Translation["BookDetails_Series"] @_book.Series@(_book.SeriesVolume.HasValue ? $" · #{QuimeraReader.Shared.Components.CollectionBookTile.FormatVolume(_book.SeriesVolume.Value)}" : "")
+                                    <i class="bi bi-collection"></i> @Translation["BookDetails_Series"] @_book.Series@(_book.SeriesVolume.HasValue ? $" · {QuimeraReader.Shared.Components.CollectionBookTile.NumberLabel(Translation, _book.SeriesVolume.Value, _book.SeriesNumberUnit)}" : "")
                                 </a>
                             }
                             @if (!string.IsNullOrEmpty(_book.Universe))

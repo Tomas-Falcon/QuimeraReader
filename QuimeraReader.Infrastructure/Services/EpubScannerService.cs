@@ -150,6 +150,9 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             {
                 book.Series = await SeriesAssigner.FindOrCreateAsync(_dbContext, cached.SeriesName);
                 book.SeriesVolume = cached.SeriesVolume;
+                // Una caché anterior a las unidades no la trae: vale la del archivo si el número es el mismo
+                book.SeriesNumberUnit = cached.SeriesNumberUnit
+                    ?? (fileMeta?.SeriesVolume == cached.SeriesVolume && fileMeta != null ? PluginMetadataContext.Stored(fileMeta.SeriesNumberUnit) : null);
             }
             _logger.LogInformation("Metadatos de '{Title}' reutilizados de la caché (sin consultar servicios externos)", book.Title);
         }
@@ -299,7 +302,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         // plugin (los de libros, sin ISBN, daban a "Akira 3" la sinopsis y la portada de otra obra)
         var bookProviders = _formats.ProvidersFor(originalFileName ?? sourceFilePath,
             new PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, originalFileName ?? Path.GetFileName(sourceFilePath),
-                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList()),
+                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList(), book.SeriesNumberUnit),
             _providers, _logger);
         var orderedProviders = cached != null
             ? Enumerable.Empty<IMetadataProvider>()
@@ -639,8 +642,9 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             book.Categories.Add(new BookCategory { Category = category });
         }
 
-        if (!string.IsNullOrWhiteSpace(meta.SeriesName))
-            await SeriesAssigner.ApplyAsync(_dbContext, book, new EpubSeriesInfo(meta.SeriesName.Trim(), meta.SeriesVolume));
+        if (!string.IsNullOrWhiteSpace(meta.SeriesName)
+            && await SeriesAssigner.ApplyAsync(_dbContext, book, new EpubSeriesInfo(meta.SeriesName.Trim(), meta.SeriesVolume)))
+            book.SeriesNumberUnit = meta.SeriesVolume != null ? PluginMetadataContext.Stored(meta.SeriesNumberUnit) : null;
         // El universo que dice el archivo (la editorial de un cómic): a la saga si aún no tiene, o al libro suelto
         await UniverseAssigner.ApplyAsync(_dbContext, book, meta.Universe);
     }
@@ -665,7 +669,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
         // Un formato de plugin busca con los proveedores de su plugin; un EPUB, con los del núcleo
         var bookProviders = _formats.ProvidersFor(book.EpubFilePath,
             new PluginMetadataContext(book.Title, book.Series?.Name, book.SeriesVolume, Path.GetFileName(book.EpubFilePath),
-                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList()), _providers, _logger);
+                book.Categories.Select(c => c.Category?.Name).OfType<string>().ToList(), book.SeriesNumberUnit), _providers, _logger);
         var orderedProviders = bookProviders.OrderByDescending(p => p.ProviderName == preferredProviderName);
 
         BookMetadata? metadata = null;

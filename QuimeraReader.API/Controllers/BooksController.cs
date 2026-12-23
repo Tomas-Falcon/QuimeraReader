@@ -231,6 +231,7 @@ public class BooksController : ControllerBase
             Series = book.Series != null ? book.Series.Name : null,
             SeriesId = book.SeriesId,
             SeriesVolume = book.SeriesVolume,
+            SeriesNumberUnit = book.SeriesNumberUnit,
             // Universo efectivo: el de su saga o, si es un libro suelto, el suyo propio
             Universe = book.Series?.Universe?.Name ?? book.Universe?.Name,
             UniverseId = book.Series?.UniverseId ?? book.UniverseId,
