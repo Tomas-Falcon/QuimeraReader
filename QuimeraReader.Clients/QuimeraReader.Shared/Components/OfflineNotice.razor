@@ -1,0 +1,6 @@
+@* Lista vacía porque no hay conexión ni copia guardada: no se dice "todavía no hay nada". Se recarga sola al volver *@
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+<EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Layout_Offline"]" Message="@TranslationService["Offline_NothingSaved"]">
+    <a href="offline-library" class="btn btn-outline-primary btn-sm">@TranslationService["Offline_GoToDownloads"]</a>
+</EmptyState>

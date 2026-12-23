@@ -13,6 +13,20 @@ public static class MediaProxyInterceptor
     // Sin timeout global: un audiolibro puede tardar en descargarse; la cancelación la gestiona el propio WebView
     private static readonly HttpClient _http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
+    /// <summary>Si el servidor responde: estas peticiones ocupan los hilos del WebView y sin esto lo bloqueaban sin red.</summary>
+    public static ServerReachability Reachability { get; } =
+        new(ServerProbe.Create(() => Preferences.Default.Get(MobileServerConfigService.ServerUrlKey, "")));
+
+    /// <summary>Portadas ya vistas: se sirven sin preguntar al servidor.</summary>
+    public static CoverDiskCache Covers { get; } = new(Path.Combine(FileSystem.AppDataDirectory, "covers"));
+
+    private static bool IsOffline => Reachability.IsDown || Preferences.Default.Get("ForceOffline", false);
+
+    private static Task<HttpResponseMessage> SendAsync(Uri target, string? range) =>
+        IsOffline
+            ? throw new ServerUnreachableException()
+            : Reachability.GuardAsync(token => _http.SendAsync(BuildRequest(target, range), HttpCompletionOption.ResponseHeadersRead, token), isAlive: ServerProbe.IsAlive);
+
     // Content-Length y Content-Type NO se copian a mano en Android: el WebView los añade él mismo (del mimeType y de
     // available() del stream) y, si además van en las cabeceras, quedan duplicados ("0, 2097152") y el audio se corta.
     private static readonly string[] ForwardedResponseHeaders =
@@ -44,22 +58,26 @@ public static class MediaProxyInterceptor
         var target = new Uri(new Uri(serverUrl.EndsWith('/') ? serverUrl : serverUrl + "/"), relative);
         var range = GetRequestHeader(e, "Range");
 
+        if (Covers.Find(relative, IsOffline) is { } cover)
+        {
+            ServeCover(e, cover);
+            return;
+        }
+
 #if WINDOWS
         // En Windows el evento llega por el hilo de UI: se difiere la respuesta de WebView2 para no bloquearlo
         if (e.PlatformArgs?.RequestEventArgs is { } windowsArgs && e.PlatformArgs.Sender is { } coreWebView)
         {
-            RespondDeferred(coreWebView, windowsArgs, target, range);
+            RespondDeferred(coreWebView, windowsArgs, target, relative, range);
             return;
         }
 #endif
 
         try
         {
-            var request = BuildRequest(target, range);
-
             // El estado y las cabeceras (206, Content-Range) deben conocerse antes de responder, así que se espera a las cabeceras.
             // Task.Run evita bloquear un posible contexto de sincronización; el cuerpo se transmite después en streaming.
-            var response = Task.Run(() => _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead)).GetAwaiter().GetResult();
+            var response = Task.Run(() => SendAsync(target, range)).GetAwaiter().GetResult();
 
             var headers = NewHeaders();
             foreach (var name in ForwardedResponseHeaders)
@@ -80,13 +98,37 @@ public static class MediaProxyInterceptor
                 if (length < 0) length = served.Length;
             }
 
-            var body = Task.Run(() => response.Content.ReadAsStreamAsync()).GetAwaiter().GetResult();
+            Stream body;
+            if (status == 200 && CoverDiskCache.IsCover(relative))
+            {
+                var image = Task.Run(() => response.Content.ReadAsByteArrayAsync()).GetAwaiter().GetResult();
+                _ = Covers.SaveAsync(relative, image);
+                body = new MemoryStream(image);
+                length = image.Length;
+            }
+            else body = Task.Run(() => response.Content.ReadAsStreamAsync()).GetAwaiter().GetResult();
             Respond(e, status, response.ReasonPhrase, contentType, headers, body, start, length);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[MediaProxy] Error reenviando {target}: {ex.Message}");
             e.SetResponse(502, "Bad Gateway");
+        }
+    }
+
+    private static void ServeCover(WebViewWebResourceRequestedEventArgs e, string path)
+    {
+        try
+        {
+            var image = File.ReadAllBytes(path);
+            var headers = NewHeaders();
+            // Que el WebView la conserve en memoria: la URL cambia con cada portada nueva
+            headers["Cache-Control"] = "public, max-age=86400";
+            Respond(e, 200, "OK", CoverDiskCache.ContentType(image) ?? "image/jpeg", headers, new MemoryStream(image), 0, image.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            e.SetResponse(404, "Not Found");
         }
     }
 
@@ -196,7 +238,7 @@ public static class MediaProxyInterceptor
 
 #if WINDOWS
     private static void RespondDeferred(Microsoft.Web.WebView2.Core.CoreWebView2 coreWebView,
-        Microsoft.Web.WebView2.Core.CoreWebView2WebResourceRequestedEventArgs args, Uri target, string? range)
+        Microsoft.Web.WebView2.Core.CoreWebView2WebResourceRequestedEventArgs args, Uri target, string relative, string? range)
     {
         var deferral = args.GetDeferral();
         _ = Task.Run(async () =>
@@ -209,7 +251,7 @@ public static class MediaProxyInterceptor
             var body = new MemoryStream();
             try
             {
-                using var response = await _http.SendAsync(BuildRequest(target, range), HttpCompletionOption.ResponseHeadersRead);
+                using var response = await SendAsync(target, range);
                 status = (int)response.StatusCode;
                 reason = response.ReasonPhrase ?? "OK";
                 // WebView2 (a diferencia del WebView de Android) no añade Content-Type/Length por su cuenta
@@ -221,6 +263,7 @@ public static class MediaProxyInterceptor
                     }
                 }
                 await response.Content.CopyToAsync(body);
+                if (status == 200 && CoverDiskCache.IsCover(relative)) await Covers.SaveAsync(relative, body.ToArray());
                 body.Position = 0;
             }
             catch (Exception ex)

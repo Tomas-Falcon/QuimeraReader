@@ -1,0 +1,33 @@
+@* Portada de muestra de una saga, universo, género o autor. Si no carga (sin conexión y sin copia guardada) queda el
+   icono, nunca el recuadro de imagen rota; al volver la conexión se intenta otra vez. *@
+@inject IBookService BookService
+
+@if (!string.IsNullOrEmpty(Url) && !_failed)
+{
+    <img src="@BookService.GetMediaUrl(Url)" alt="@Alt" loading="lazy" style="@Style" @onerror="OnError" />
+}
+else if (!string.IsNullOrEmpty(Icon))
+{
+    <i class="bi @Icon fs-1 opacity-50" aria-hidden="true"></i>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string? Alt { get; set; }
+    [Parameter] public string? Style { get; set; }
+    [Parameter] public string? Icon { get; set; }
+
+    private bool _failed;
+    private (string?, int) _failedFor;
+
+    protected override void OnParametersSet()
+    {
+        if (_failed && _failedFor != (Url, ServerReachability.Recoveries)) _failed = false;
+    }
+
+    private void OnError()
+    {
+        _failed = true;
+        _failedFor = (Url, ServerReachability.Recoveries);
+    }
+}

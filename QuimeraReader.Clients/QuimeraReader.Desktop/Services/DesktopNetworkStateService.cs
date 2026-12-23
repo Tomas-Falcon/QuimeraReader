@@ -1,35 +1,25 @@
-using System;
 using System.Net.NetworkInformation;
 using System.Threading.Tasks;
-using QuimeraReader.Shared.Interfaces;
+using QuimeraReader.Shared.Services;
 
 namespace QuimeraReader.Desktop.Services;
 
-public class DesktopNetworkStateService : INetworkStateService
+/// <summary>Los cambios de red del equipo solo provocan una comprobación: el servidor puede estar en este mismo equipo.</summary>
+public class DesktopNetworkStateService : ReachabilityNetworkState
 {
     private const string ForceOfflineKey = "ForceOffline";
 
-    public bool IsOffline => IsForceOffline || !NetworkInterface.GetIsNetworkAvailable();
-    public bool IsForceOffline { get; private set; }
-
-    public event Action? OnNetworkStateChanged;
-
-    public DesktopNetworkStateService()
+    public DesktopNetworkStateService(ServerReachability reachability) : base(reachability)
     {
-        NetworkChange.NetworkAddressChanged += (s, e) => OnNetworkStateChanged?.Invoke();
-        NetworkChange.NetworkAvailabilityChanged += (s, e) => OnNetworkStateChanged?.Invoke();
+        NetworkChange.NetworkAddressChanged += (_, _) => DeviceNetworkChanged(hasNetwork: true);
+        NetworkChange.NetworkAvailabilityChanged += (_, _) => DeviceNetworkChanged(hasNetwork: true);
     }
 
-    public Task InitializeAsync()
+    public override Task InitializeAsync()
     {
         IsForceOffline = DesktopPreferences.Get(ForceOfflineKey, false);
         return Task.CompletedTask;
     }
 
-    public void SetForceOffline(bool forceOffline)
-    {
-        IsForceOffline = forceOffline;
-        DesktopPreferences.Set(ForceOfflineKey, forceOffline);
-        OnNetworkStateChanged?.Invoke();
-    }
+    protected override void SaveForceOffline(bool forceOffline) => DesktopPreferences.Set(ForceOfflineKey, forceOffline);
 }

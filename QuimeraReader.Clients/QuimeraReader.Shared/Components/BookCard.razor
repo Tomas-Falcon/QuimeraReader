@@ -71,6 +71,7 @@
     private string? _coverSrcSet;
     private string? _firstAuthor;
     private bool _imgFailed;
+    private int _failedAt;
     private bool _imgLoaded;
     private (int Id, long Version, string? Local, bool HasCover) _coverKey = (-1, -1, null, false);
 
@@ -80,7 +81,8 @@
 
         // Las URLs solo se recalculan si cambia la portada (no en cada render de la grilla)
         var key = (Book?.Id ?? 0, Book?.CoverVersion ?? 0, Book?.LocalCoverPath, Book?.HasCover ?? false);
-        if (key == _coverKey) return;
+        // Una portada que falló sin conexión se vuelve a intentar cuando el servidor vuelve
+        if (key == _coverKey && !(_imgFailed && _failedAt != QuimeraReader.Shared.Services.ServerReachability.Recoveries)) return;
         _coverKey = key;
         _imgFailed = false;
         _imgLoaded = false;
@@ -103,7 +105,11 @@
 
     private void OnImageLoaded() => _imgLoaded = true;
 
-    private void OnImageError() => _imgFailed = true;
+    private void OnImageError()
+    {
+        _imgFailed = true;
+        _failedAt = QuimeraReader.Shared.Services.ServerReachability.Recoveries;
+    }
 
     private void HandleCardClick()
     {

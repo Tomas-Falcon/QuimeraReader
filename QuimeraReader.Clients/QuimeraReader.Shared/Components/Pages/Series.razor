@@ -1,6 +1,5 @@
 @page "/series"
 @inject CollectionsService Collections
-@inject IBookService BookService
 @inject NavigationManager NavManager
 @inject ToastService ToastService
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
@@ -18,6 +17,16 @@
     @if (_series == null)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+    }
+    else if (_series.Count == 0 && _loadFailed && IsOffline)
+    {
+        <OfflineNotice />
+    }
+    else if (_series.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Series_ListLoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
     }
     else if (_series.Count == 0)
     {
@@ -37,14 +46,7 @@
             {
                 <div class="collection-card" @key="s.Id" @onclick="@(() => NavManager.NavigateTo($"/series/{s.Id}"))">
                     <div class="collection-cover">
-                        @if (!string.IsNullOrEmpty(s.SampleCoverUrl))
-                        {
-                            <img src="@BookService.GetMediaUrl(s.SampleCoverUrl)" alt="@s.Name" loading="lazy" />
-                        }
-                        else
-                        {
-                            <i class="bi bi-collection fs-1 opacity-50"></i>
-                        }
+                        <SampleCover Url="@s.SampleCoverUrl" Alt="@s.Name" Icon="bi-collection" />
                     </div>
                     <div class="p-2">
                         <div class="fw-semibold text-truncate" title="@s.Name">@s.Name</div>
@@ -72,12 +74,14 @@
     private const int PageSize = 60;
     private List<SeriesSummary>? _series;
     private string _search = "";
+    private bool _loadFailed;
     private bool _hasMore;
     private bool _loadingMore;
     private int _version;
     private CancellationTokenSource? _debounce;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnConnectionChangedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
@@ -88,11 +92,14 @@
             if (version != _version) return;
             _series = page;
             _hasMore = page.Count == PageSize;
+            _loadFailed = false;
         }
         catch
         {
-            if (version == _version) _series = new();
-            ToastService.ShowError(TranslationService["Series_ListLoadError"]);
+            // Lo que ya se veía se queda; el aviso solo sale si no hay nada que enseñar
+            if (version != _version) return;
+            _series ??= new();
+            _loadFailed = true;
         }
     }
 
@@ -108,6 +115,7 @@
             _series.AddRange(page);
             _hasMore = page.Count == PageSize;
         }
+        catch { ToastService.ShowError(TranslationService["Series_ListLoadError"]); }
         finally { _loadingMore = false; }
     }
 

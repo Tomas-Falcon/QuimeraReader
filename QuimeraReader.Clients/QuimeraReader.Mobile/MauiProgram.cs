@@ -73,13 +73,26 @@ public static class MauiProgram
 #else
             HttpMessageHandler inner = new HttpClientHandler();
 #endif
-            return new HttpClient(new QuimeraReader.Shared.Services.AuthHeaderHandler(() => config.AuthToken, inner))
+            var network = sp.GetRequiredService<QuimeraReader.Shared.Interfaces.INetworkStateService>();
+            return new HttpClient(new QuimeraReader.Shared.Services.AuthHeaderHandler(() => config.AuthToken, inner,
+                sp.GetRequiredService<QuimeraReader.Shared.Services.ServerReachability>(), () => network.IsOffline))
             {
                 BaseAddress = new Uri(url),
                 Timeout = TimeSpan.FromSeconds(25)
             };
         });
         builder.Services.AddScoped<QuimeraReader.Shared.Services.AuthStateService>();
+
+        // Lo último que mandó el servidor (listas, portadas) y lo leído sin enviar: para usar la app sin conexión.
+        // El proxy de medios los comparte y atiende al WebView fuera del contenedor, así que las instancias son únicas
+        builder.Services.AddSingleton(QuimeraReader.Mobile.Services.MediaProxyInterceptor.Reachability);
+        builder.Services.AddSingleton(QuimeraReader.Mobile.Services.MediaProxyInterceptor.Covers);
+        builder.Services.AddSingleton<QuimeraReader.Shared.Services.IResponseCache>(new QuimeraReader.Shared.Services.FileResponseCache(
+            Path.Combine(FileSystem.AppDataDirectory, "responses")));
+        builder.Services.AddSingleton(new QuimeraReader.Shared.Services.PendingReading(Path.Combine(FileSystem.AppDataDirectory, "pending-reading.json")));
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.CachedReads>();
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.PendingReadingSender>();
+        builder.Services.AddScoped<QuimeraReader.Shared.Services.OfflineWarmup>();
 
         builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();
         builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, QuimeraReader.Shared.Services.SettingsService>();
@@ -102,6 +115,9 @@ public static class MauiProgram
 #endif
 
 
+        // Ya, mientras se carga la interfaz: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
+        _ = QuimeraReader.Mobile.Services.MediaProxyInterceptor.Reachability.CheckAsync();
+        QuimeraReader.Mobile.Data.LocalBookRepository.WarmUp();
 		return builder.Build();
 	}
 }

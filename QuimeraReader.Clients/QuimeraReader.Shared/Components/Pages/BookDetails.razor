@@ -203,6 +203,10 @@ else
                             <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="extension_off"
                                           Text="@(_book.RequiredPlugin != null ? string.Format(Translation["BookDetails_NeedsPlugin"], _book.RequiredPlugin) : Translation["Reader_NeedsPluginTitle"])" />
                         }
+                        else if (IsOffline && !_onDevice)
+                        {
+                            <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="cloud_off" Text="@Translation["BookDetails_NotDownloaded"]" />
+                        }
                         else
                         {
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold shadow-sm" Click="@GoToRead" style="transition: transform 0.2s;" Icon="play_circle">
@@ -220,14 +224,14 @@ else
                                 }
                             </RadzenButton>
                         }
-                        @if (_book.HasAudio && _book.HasEpub)
+                        @if (_book.HasAudio && _book.HasEpub && (!IsOffline || _onDevice))
                         {
                             @* Escuchar: abre el lector directamente en la vista de audio *@
                             <RadzenButton ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Click="@GoToListen" Icon="headphones"
                                           Text="@(_book.CurrentAudioPosition > 0 ? Translation["Audio_ContinueListening"] : Translation["Audio_Listen"])" />
                         }
                         
-                        @if (Auth.IsAdmin)
+                        @if (Auth.IsAdmin && !IsOffline)
                         {
                         <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold shadow-sm" Click="@FetchSingleMetadataAsync" Disabled="@_isFetchingMetadata" style="transition: transform 0.2s;" Icon="@(_isFetchingMetadata ? "" : "cloud_download")">
                             @if (_isFetchingMetadata)
@@ -254,7 +258,7 @@ else
                                     <h6 class="mb-0"><i class="bi bi-cloud-arrow-down me-2"></i> @Translation["BookDetails_AvailableOffline"]</h6>
                                     <small class="text-muted">@Translation["BookDetails_AvailableOfflineDesc"]</small>
                                 </div>
-                                <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" />
+                                <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" Disabled="@IsOffline" />
                             </div>
                         }
                         @if (Auth.IsAdmin && (_book.HasEpub || _book.HasAudio))
@@ -342,13 +346,23 @@ else
         ? BookService.GetMediaUrl(_book!.ThumbnailUrl(CoverUrls.LargeWidth))
         : BookService.GetMediaUrl(QuimeraReader.Shared.Helpers.ImageHelper.GetImageSource(_book.LocalCoverPath, BookService.BaseAddress));
 
+    // Descargado en este dispositivo: se puede leer sin conexión
+    private bool _onDevice;
+
     protected override async Task OnInitializedAsync()
     {
         await LoadBookAsync();
     }
+
+    protected override async Task OnConnectionChangedAsync()
+    {
+        _onDevice = await BookService.IsOnDeviceAsync(Id);
+        if (_book == null || !IsOffline) await LoadBookAsync();
+    }
     
     private async Task LoadBookAsync()
     {
+        _onDevice = await BookService.IsOnDeviceAsync(Id);
         // Si ya tenemos el libro en la caché en memoria (porque el usuario acaba de tocar su tarjeta en BookList),
         // mostrarlo de forma instantánea (< 5ms) sin bloquear con "Cargando detalles..." y refrescar en segundo plano
         var cached = BookService.GetCachedBook(Id);

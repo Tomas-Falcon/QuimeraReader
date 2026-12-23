@@ -51,6 +51,8 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
             var dbContext = scope.ServiceProvider.GetRequiredService<LocalAppDbContext>();
             
             await localRepo.EnsureCreatedAsync();
+            // Lo leído sin conexión, antes de pedir nada: así lo que se baje ya lo tiene en cuenta
+            await scope.ServiceProvider.GetRequiredService<PendingReadingSender>().FlushAsync();
 
             // 0. LOGS: los envía MauiDbLoggerProvider (cada 10s). Aquí no se duplica para evitar bloqueos SQLite y envíos dobles.
             if (QuimeraReader.Mobile.Logging.MauiDbLoggerProvider.Instance != null)
@@ -237,6 +239,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                 catch { }
             }
             
+            await scope.ServiceProvider.GetRequiredService<OfflineWarmup>().RunAsync();
             _logger.LogInformation("Sincronización offline completada.");
         }
         catch (Exception ex)

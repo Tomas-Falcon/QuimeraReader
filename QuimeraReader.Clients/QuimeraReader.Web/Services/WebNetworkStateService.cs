@@ -1,47 +1,32 @@
-using System;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
-using QuimeraReader.Shared.Interfaces;
+using QuimeraReader.Shared.Services;
 
 namespace QuimeraReader.Web.Services
 {
-    public class WebNetworkStateService : INetworkStateService
+    public class WebNetworkStateService : ReachabilityNetworkState
     {
         private readonly IJSRuntime _jsRuntime;
         private bool _initialized;
-        public bool IsOffline { get; private set; }
-        public bool IsForceOffline { get; private set; }
 
-        public event Action? OnNetworkStateChanged;
-
-        public WebNetworkStateService(IJSRuntime jsRuntime)
+        public WebNetworkStateService(IJSRuntime jsRuntime, ServerReachability reachability) : base(reachability)
         {
             _jsRuntime = jsRuntime;
         }
 
-        public async Task InitializeAsync()
+        public override async Task InitializeAsync()
         {
             if (_initialized) return;
             _initialized = true;
 
-            var isOnline = await _jsRuntime.InvokeAsync<bool>("window.quimeraNetwork.isOnline");
-            IsOffline = !isOnline;
-            
-            var dotNetRef = DotNetObjectReference.Create(this);
-            await _jsRuntime.InvokeVoidAsync("window.quimeraNetwork.registerListener", dotNetRef);
+            if (!await _jsRuntime.InvokeAsync<bool>("window.quimeraNetwork.isOnline")) Reachability.MarkDown();
+            await _jsRuntime.InvokeVoidAsync("window.quimeraNetwork.registerListener", DotNetObjectReference.Create(this));
         }
 
         [JSInvokable]
-        public void OnNetworkStateChangedJS(bool isOnline)
-        {
-            IsOffline = !isOnline;
-            OnNetworkStateChanged?.Invoke();
-        }
+        public void OnNetworkStateChangedJS(bool isOnline) => DeviceNetworkChanged(isOnline);
 
-        public void SetForceOffline(bool forceOffline)
-        {
-            IsForceOffline = forceOffline;
-            OnNetworkStateChanged?.Invoke();
-        }
+        // En la web dura lo que la pestaña
+        protected override void SaveForceOffline(bool forceOffline) { }
     }
 }

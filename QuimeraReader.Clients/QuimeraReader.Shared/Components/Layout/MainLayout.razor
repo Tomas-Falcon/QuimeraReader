@@ -1,5 +1,6 @@
 ﻿@inherits LayoutComponentBase
 @inject QuimeraReader.Shared.Interfaces.INetworkStateService NetworkStateService
+@inject QuimeraReader.Shared.Services.PendingReadingSender PendingReading
 @implements IDisposable
 
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
@@ -321,6 +322,7 @@ else
         }
         if (!NetworkStateService.IsOffline)
         {
+            _ = PendingReading.FlushAsync();
             var worker = (QuimeraReader.Shared.Interfaces.IOfflineSyncWorker?)ServiceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.IOfflineSyncWorker));
             if (worker != null)
             {

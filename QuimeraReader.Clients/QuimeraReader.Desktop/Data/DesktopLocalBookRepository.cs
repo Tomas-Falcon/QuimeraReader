@@ -26,6 +26,34 @@ public class DesktopLocalBookRepository : ILocalBookRepository
     /// </summary>
     public async Task EnsureCreatedAsync()
     {
+        await _warmUp;
+        await InitializeSchemaAsync();
+    }
+
+    private static Task _warmUp = Task.CompletedTask;
+    public Task Ready => _warmUp;
+
+    /// <summary>
+    /// La primera consulta prepara el modelo de datos y tarda segundos en un teléfono: hecha al pintar la biblioteca sin
+    /// conexión congelaba la pantalla. Se hace al arrancar en otro hilo y quien necesite la base local la espera.
+    /// </summary>
+    public static void WarmUp() => _warmUp = Task.Run(WarmUpAsync);
+
+    private static async Task WarmUpAsync()
+    {
+        try
+        {
+            using var db = new DesktopLocalAppDbContext();
+            var repository = new DesktopLocalBookRepository(db);
+            await repository.InitializeSchemaAsync();
+            await repository.ReadBooksAsync();
+            await repository.ReadBookAsync(0);
+        }
+        catch (System.Exception ex) { System.Diagnostics.Debug.WriteLine($"[LocalDb] {ex.Message}"); }
+    }
+
+    private async Task InitializeSchemaAsync()
+    {
         if (_schemaInitialized) return;
         try { await _dbContext.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"); } catch { }
         var added = await QuimeraReader.Clients.Common.LocalSchemaSync.EnsureSchemaAsync(_dbContext);
@@ -100,6 +128,11 @@ public class DesktopLocalBookRepository : ILocalBookRepository
     public async Task<List<Book>> GetOfflineBooksAsync()
     {
         await EnsureCreatedAsync();
+        return await ReadBooksAsync();
+    }
+
+    private async Task<List<Book>> ReadBooksAsync()
+    {
         var domainBooks = await _dbContext.Books
             .Include(b => b.Authors)
             .ThenInclude(a => a.Author)
@@ -114,6 +147,11 @@ public class DesktopLocalBookRepository : ILocalBookRepository
     public async Task<Book?> GetBookByIdAsync(int id)
     {
         await EnsureCreatedAsync();
+        return await ReadBookAsync(id);
+    }
+
+    private async Task<Book?> ReadBookAsync(int id)
+    {
         var domainBook = await _dbContext.Books
             .Include(b => b.Authors).ThenInclude(a => a.Author)
             .Include(b => b.Categories).ThenInclude(c => c.Category)

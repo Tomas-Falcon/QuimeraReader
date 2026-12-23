@@ -219,6 +219,11 @@
         }
         if (_manifest != null)
         {
+            if (FromDevice)
+            {
+                _positionBaselineUtc = Book.LastReadAt is { } readAt ? QuimeraReader.Shared.Services.ReadingContinuity.AsUtc(readAt) : DateTime.MinValue;
+                _ = CheckRemotePositionAsync();
+            }
             _anchorPage = FromStart ? 0 : PageLocation.Resolve(Book.CurrentEpubCfi, Book.PercentageCompleted, _manifest.PageCount);
             _rtl = _manifest.Direction == "rtl";
             // Hasta leer las preferencias, lo que diga el archivo (un webtoon abre ya en cascada)
@@ -535,6 +540,9 @@
     // distinta es de otro dispositivo: no se pisa y se ofrece ir allí.
     private DateTime _positionBaselineUtc = DateTime.UtcNow;
     private bool _checkingRemote;
+
+    /// <summary>Abierto de la copia descargada sin esperar al servidor: allí puede haber algo leído después.</summary>
+    [Parameter] public bool FromDevice { get; set; }
 
     [JSInvokable]
     public Task OnPageVisible() => CheckRemotePositionAsync();

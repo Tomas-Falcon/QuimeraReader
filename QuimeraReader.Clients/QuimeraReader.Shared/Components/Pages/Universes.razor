@@ -1,6 +1,5 @@
 @page "/universes"
 @inject CollectionsService Collections
-@inject IBookService BookService
 @inject NavigationManager NavManager
 @inject ToastService ToastService
 @inject Radzen.DialogService DialogService
@@ -20,13 +19,13 @@
             }
             else
             {
-                @if (_universes?.Count > 0)
+                @if (_universes?.Count > 0 && !IsOffline)
                 {
                     <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
                 }
                 <div class="d-flex gap-2" style="flex: 1 1 280px; max-width: 420px;">
                     <input class="form-control" placeholder="@TranslationService["Universes_NewNamePlaceholder"]" @bind="_newName" @bind:event="oninput" />
-                    <button class="btn btn-primary text-nowrap" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="@(() => CreateAsync(_newName, null))">
+                    <button class="btn btn-primary text-nowrap" disabled="@(IsOffline || string.IsNullOrWhiteSpace(_newName))" @onclick="@(() => CreateAsync(_newName, null))">
                         <i class="bi bi-plus-lg me-1"></i> @TranslationService["Common_Create"]
                     </button>
                 </div>
@@ -43,7 +42,17 @@
     }
     else
     {
-        @if (_universes.Count == 0)
+        @if (_universes.Count == 0 && _loadFailed && IsOffline)
+        {
+            <OfflineNotice />
+        }
+        else if (_universes.Count == 0 && _loadFailed)
+        {
+            <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Universes_LoadError"]">
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+            </EmptyState>
+        }
+        else if (_universes.Count == 0)
         {
             <div class="text-center py-4 collection-meta">@TranslationService["Universes_Empty"]</div>
         }
@@ -61,14 +70,7 @@
                             </div>
                         }
                         <div class="collection-cover">
-                            @if (!string.IsNullOrEmpty(u.SampleCoverUrl))
-                            {
-                                <img src="@BookService.GetMediaUrl(u.SampleCoverUrl)" alt="@u.Name" loading="lazy" />
-                            }
-                            else
-                            {
-                                <i class="bi bi-globe2 fs-1 opacity-50"></i>
-                            }
+                            <SampleCover Url="@u.SampleCoverUrl" Alt="@u.Name" Icon="bi-globe2" />
                         </div>
                         <div class="p-2">
                             <div class="fw-semibold text-truncate" title="@u.Name">@u.Name</div>
@@ -109,22 +111,33 @@
     private List<UniverseSuggestion> _suggestions = new();
     private string _newName = "";
 
+    private bool _loadFailed;
+
     protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnConnectionChangedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         try
         {
-            var universesTask = Collections.GetUniversesAsync();
-            var suggestionsTask = Collections.GetSuggestionsAsync();
-            _universes = await universesTask;
+            var suggestionsTask = LoadSuggestionsAsync();
+            _universes = await Collections.GetUniversesAsync();
+            _loadFailed = false;
             _suggestions = await suggestionsTask;
         }
         catch
         {
             _universes ??= new();
-            ToastService.ShowError(TranslationService["Universes_LoadError"]);
+            _loadFailed = true;
         }
+    }
+
+    // Las sugerencias son para crear universos: sin conexión no hacen falta, y su fallo no es el de la lista
+    private async Task<List<UniverseSuggestion>> LoadSuggestionsAsync()
+    {
+        if (IsOffline) return new();
+        try { return await Collections.GetSuggestionsAsync(); }
+        catch { return new(); }
     }
 
     // Selección múltiple, como en Autores: los universos se borran desde la lista (antes solo entrando en cada uno)

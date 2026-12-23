@@ -6,6 +6,8 @@ namespace QuimeraReader.Shared.Interfaces;
 
 public interface ILocalBookRepository
 {
+    /// <summary>Termina cuando la base local está lista para consultarse (al arrancar tarda unos segundos).</summary>
+    Task Ready => Task.CompletedTask;
     Task<List<Book>> GetOfflineBooksAsync();
     Task<Book?> GetBookByIdAsync(int id);
     Task SaveBookAsync(Book book);

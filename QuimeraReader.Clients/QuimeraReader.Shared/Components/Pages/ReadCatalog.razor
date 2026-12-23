@@ -20,6 +20,10 @@
             <p class="mt-3 text-muted">@TranslationService["Common_Loading"]</p>
         </div>
     }
+    else if (_books.Count == 0 && IsOffline)
+    {
+        <OfflineNotice />
+    }
     else if (_books.Count == 0)
     {
         <div class="text-center p-5">
@@ -32,7 +36,7 @@
         <div class="row m-0 row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-4">
             @foreach (var book in _books)
             {
-                <div class="col">
+                <div class="col" @key="book.Id">
                     <BookCard Book="book" />
                 </div>
             }
@@ -54,8 +58,15 @@
             StateHasChanged();
         }
 
+        await LoadAsync();
+    }
+
+    protected override Task OnConnectionChangedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
         // STRICT CONDITION: Only fetch books explicitly marked as 'Read'
-        var result = await BookService.GetBooksAsync(1, 1000, readingStatus: "Read");
+        var result = await BookService.GetBooksAsync(1, QuimeraReader.Shared.Services.BookService.FullStatusPageSize, readingStatus: "Read");
         if (result != null && result.Data != null)
         {
             _books = result.Data.ToList();

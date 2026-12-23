@@ -22,8 +22,13 @@ public partial class App : Application
 		var window = new Window(new MainPage()) { Title = "QuimeraReader.Mobile" };
         
         window.Created += (s, e) => StartSyncLoop();
+        var reachability = _serviceProvider.GetRequiredService<QuimeraReader.Shared.Services.ServerReachability>();
+        window.Stopped += (s, e) => reachability.Paused = true;
         window.Resumed += (s, e) => {
             _isForeground = true;
+            // La red pudo cambiar con la app en segundo plano: se sabe antes de que el usuario toque nada
+            reachability.Paused = false;
+            _ = reachability.CheckAsync();
             TriggerSyncFireAndForget();
         };
         window.Deactivated += (s, e) => _isForeground = false;

@@ -29,11 +29,16 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
     private HttpListener? _listener;
     private string? _baseUrl;
 
-    public DesktopLocalMediaServer() : this(DesktopStorage.AppDataDirectory) { }
+    private readonly ServerReachability _reachability;
+    private readonly CoverDiskCache _covers;
+    private readonly INetworkStateService _network;
 
-    public DesktopLocalMediaServer(string directory)
+    public DesktopLocalMediaServer(ServerReachability reachability, CoverDiskCache covers, INetworkStateService network)
     {
-        _directory = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _reachability = reachability;
+        _covers = covers;
+        _network = network;
+        _directory = Path.GetFullPath(DesktopStorage.AppDataDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
     public string? GetUrl(string localFilePath)
@@ -176,7 +181,7 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
         }
     }
 
-    private static async Task ForwardAsync(HttpListenerContext context, string relative)
+    private async Task ForwardAsync(HttpListenerContext context, string relative)
     {
         var response = context.Response;
         var serverUrl = DesktopServerConfigService.CurrentServerUrl;
@@ -186,13 +191,37 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
             return;
         }
 
-        using var request = new HttpRequestMessage(context.Request.HttpMethod == "HEAD" ? HttpMethod.Head : HttpMethod.Get, new Uri(new Uri(serverUrl), relative));
-        var token = DesktopServerConfigService.CurrentToken;
-        if (!string.IsNullOrEmpty(token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var range = context.Request.Headers["Range"];
-        if (!string.IsNullOrEmpty(range)) request.Headers.TryAddWithoutValidation("Range", range);
+        // Portadas ya vistas: del disco, sin preguntar al servidor
+        if (_covers.Find(relative, _network.IsOffline) is { } cover)
+        {
+            await RespondImageAsync(response, await File.ReadAllBytesAsync(cover));
+            return;
+        }
+        if (_network.IsOffline)
+        {
+            response.StatusCode = 503;
+            return;
+        }
 
-        using var upstream = await RemoteClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        HttpRequestMessage NewRequest()
+        {
+            var request = new HttpRequestMessage(context.Request.HttpMethod == "HEAD" ? HttpMethod.Head : HttpMethod.Get, new Uri(new Uri(serverUrl), relative));
+            var token = DesktopServerConfigService.CurrentToken;
+            if (!string.IsNullOrEmpty(token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var range = context.Request.Headers["Range"];
+            if (!string.IsNullOrEmpty(range)) request.Headers.TryAddWithoutValidation("Range", range);
+            return request;
+        }
+
+        using var upstream = await _reachability.GuardAsync(
+            token => RemoteClient.SendAsync(NewRequest(), HttpCompletionOption.ResponseHeadersRead, token), isAlive: ServerProbe.IsAlive);
+        if (upstream.StatusCode == HttpStatusCode.OK && context.Request.HttpMethod == "GET" && CoverDiskCache.IsCover(relative))
+        {
+            var image = await upstream.Content.ReadAsByteArrayAsync();
+            await _covers.SaveAsync(relative, image);
+            await RespondImageAsync(response, image);
+            return;
+        }
         response.StatusCode = (int)upstream.StatusCode;
         foreach (var header in new[] { "Accept-Ranges", "Cache-Control", "ETag", "Last-Modified" })
         {
@@ -206,6 +235,15 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
 
         await using var body = await upstream.Content.ReadAsStreamAsync();
         await body.CopyToAsync(response.OutputStream);
+    }
+
+    private static async Task RespondImageAsync(HttpListenerResponse response, byte[] image)
+    {
+        response.ContentType = CoverDiskCache.ContentType(image) ?? "image/jpeg";
+        // La URL lleva la versión de la portada: una nueva es otra URL
+        response.AddHeader("Cache-Control", "public, max-age=86400");
+        response.ContentLength64 = image.Length;
+        await response.OutputStream.WriteAsync(image);
     }
 
     public void Dispose()
