@@ -37,11 +37,17 @@ public class ReadingController : ControllerBase
         }
         if (!await _db.Books.AnyAsync(b => b.Id == request.BookId, cancellationToken)) return NotFound();
 
+        // El cliente repite el envío si se cortó la conexión sin recibir la respuesta: el mismo rato no cuenta dos veces
+        var userId = User.GetUserId();
+        var startedAt = request.StartedAt.ToUniversalTime();
+        if (await _db.ReadingSessions.AnyAsync(s => s.UserId == userId && s.BookId == request.BookId && s.StartedAt == startedAt, cancellationToken))
+            return NoContent();
+
         _db.ReadingSessions.Add(new ReadingSession
         {
-            UserId = User.GetUserId(),
+            UserId = userId,
             BookId = request.BookId,
-            StartedAt = request.StartedAt.ToUniversalTime(),
+            StartedAt = startedAt,
             EndedAt = request.EndedAt.ToUniversalTime(),
             ActiveSeconds = request.ActiveSeconds,
             WordsRead = request.WordsRead,

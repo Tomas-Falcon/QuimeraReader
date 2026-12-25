@@ -1,0 +1,115 @@
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using QuimeraReader.Shared.Interfaces;
+using QuimeraReader.Shared.Models;
+using QuimeraReader.Shared.Services;
+
+namespace QuimeraReader.Tests.Clients;
+
+/// <summary>El progreso tiene que llegar al servidor solo, sin esperar a que se pase otra página.</summary>
+public class PendingReadingSenderTests
+{
+    private const int User = 1;
+    private static readonly ReachabilityTimings Fast = new() { MinProbeGap = TimeSpan.Zero, Backoff = [TimeSpan.FromMilliseconds(30)] };
+
+    private sealed class Network(ServerReachability server) : INetworkStateService
+    {
+        public bool IsOffline => server.IsDown;
+        public bool IsForceOffline => false;
+        public event Action OnNetworkStateChanged { add { } remove { } }
+        public Task InitializeAsync() => Task.CompletedTask;
+        public void SetForceOffline(bool forceOffline) { }
+    }
+
+    private sealed class Config : IServerConfigService
+    {
+        public bool NeedsConfiguration => false;
+        public string? ServerUrl => "http://server/";
+        public void SaveServerUrl(string url) { }
+        public bool UsesBearerToken => true;
+        public string? AuthToken => null;
+        public void SaveAuthToken(string? token) { }
+        public bool UseNativeMediaProxy => false;
+        public string? CachedUserJson => """{"Id":1}""";
+    }
+
+    private sealed class Handler(Func<int, CancellationToken, Task<HttpStatusCode>> answer) : HttpMessageHandler
+    {
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            new(await answer(Interlocked.Increment(ref Calls), cancellationToken));
+    }
+
+    private static async Task<HttpStatusCode> DeadConnection(CancellationToken token)
+    {
+        await Task.Delay(Timeout.Infinite, token);
+        return HttpStatusCode.OK;
+    }
+
+    private static PendingReadingSender Sender(HttpMessageHandler handler, PendingReading pending, ServerReachability server) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("http://server/") }, pending, new Network(server), new Config(), server,
+            new ServiceCollection().BuildServiceProvider(), NullLogger<PendingReadingSender>.Instance)
+        { SendTimeout = TimeSpan.FromMilliseconds(100) };
+
+    private static UpdatePositionRequest Page(double percentage) => new() { CurrentEpubCfi = "cfi", PercentageCompleted = percentage, ReadAt = DateTime.UtcNow };
+
+    [Fact]
+    public async Task A_send_stuck_on_a_dead_connection_is_repeated_when_the_server_is_there()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var pending = new PendingReading(null);
+        var handler = new Handler((call, token) => call == 1 ? DeadConnection(token) : Task.FromResult(HttpStatusCode.OK));
+
+        await Sender(handler, pending, server).SavePositionAsync(15, Page(8), sendNow: true).WaitAsync(TimeSpan.FromSeconds(5));
+
+        handler.Calls.Should().Be(2);
+        pending.Positions(User).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Without_server_it_is_kept_and_the_connection_marked_as_down_so_its_return_sends_it()
+    {
+        var up = false;
+        using var server = new ServerReachability(_ => Task.FromResult(up), Fast);
+        var pending = new PendingReading(null);
+        var handler = new Handler((_, token) => up ? Task.FromResult(HttpStatusCode.OK) : DeadConnection(token));
+        var sender = Sender(handler, pending, server);
+        var sent = new TaskCompletionSource();
+        server.Changed += async () => { if (!server.IsDown) { await sender.FlushAsync(); sent.TrySetResult(); } };
+
+        await sender.SavePositionAsync(15, Page(8), sendNow: true).WaitAsync(TimeSpan.FromSeconds(5));
+        server.IsDown.Should().BeTrue();
+        pending.Positions(User).Should().ContainSingle();
+
+        up = true;
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        pending.Positions(User).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task It_gives_up_after_a_few_tries_and_keeps_what_was_read()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var pending = new PendingReading(null);
+        var handler = new Handler((_, token) => DeadConnection(token));
+
+        await Sender(handler, pending, server).SavePositionAsync(15, Page(8), sendNow: true).WaitAsync(TimeSpan.FromSeconds(5));
+
+        handler.Calls.Should().Be(3);
+        pending.Positions(User).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_server_error_is_not_repeated_right_away()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var pending = new PendingReading(null);
+        var handler = new Handler((_, _) => Task.FromResult(HttpStatusCode.InternalServerError));
+
+        await Sender(handler, pending, server).SavePositionAsync(15, Page(8), sendNow: true);
+
+        handler.Calls.Should().Be(1);
+        pending.Positions(User).Should().ContainSingle();
+    }
+}

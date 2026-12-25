@@ -7,10 +7,14 @@ using QuimeraReader.Shared.Models;
 namespace QuimeraReader.Shared.Services;
 
 /// <summary>Envía al servidor lo leído sin conexión (<see cref="PendingReading"/>) en cuanto vuelve.</summary>
-public sealed class PendingReadingSender(HttpClient http, PendingReading pending, INetworkStateService network, IServerConfigService config, IServiceProvider services, ILogger<PendingReadingSender> logger)
+public sealed class PendingReadingSender(HttpClient http, PendingReading pending, INetworkStateService network, IServerConfigService config, ServerReachability server, IServiceProvider services, ILogger<PendingReadingSender> logger)
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private const int MaxTries = 3;
     private static int _requests;
+
+    /// <summary>Son unos pocos bytes: si tarda más, la conexión murió con el cambio de red.</summary>
+    public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>Usuario de este dispositivo; null si nadie ha entrado (entonces no se guarda nada pendiente).</summary>
     public int? UserId
@@ -71,7 +75,7 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
             do
             {
                 attended = Volatile.Read(ref _requests);
-                if (!await SendAllAsync(user)) return;
+                if (!await SendAllRetryingAsync(user)) return;
             }
             while (attended != Volatile.Read(ref _requests));
         }
@@ -82,6 +86,26 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
         finally
         {
             Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Un corte breve deja el envío colgado en la conexión vieja sin que el servidor llegue a darse por caído: nadie
+    /// avisaría de su vuelta y lo leído esperaría a la siguiente página. Si el servidor está, se repite ya; si no, queda
+    /// marcado como caído y al volver se envía (MainLayout).
+    /// </summary>
+    private async Task<bool> SendAllRetryingAsync(int user)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await SendAllAsync(user);
+            }
+            catch (Exception ex) when (ServerReachability.IsConnectionFailure(ex))
+            {
+                if (!await server.CheckAsync() || attempt == MaxTries) throw;
+            }
         }
     }
 
@@ -104,7 +128,8 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
     // false = reintentar más tarde (servidor averiado o sesión caducada). Un 400/404 no se arregla reintentando
     private async Task<bool> SendAsync<T>(string url, T body)
     {
-        using var response = await http.PostAsJsonAsync(url, body);
+        using var limit = new CancellationTokenSource(SendTimeout);
+        using var response = await http.PostAsJsonAsync(url, body, limit.Token);
         var status = (int)response.StatusCode;
         return status is not (401 or 403 or 408 or 429) && status < 500;
     }

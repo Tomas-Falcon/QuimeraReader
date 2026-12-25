@@ -47,6 +47,9 @@
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\CoverDiskCache.cs" Link="Clients\CoverDiskCache.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\OfflineCatalog.cs" Link="Clients\OfflineCatalog.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReading.cs" Link="Clients\PendingReading.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReadingSender.cs" Link="Clients\PendingReadingSender.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\IServerConfigService.cs" Link="Clients\IServerConfigService.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\INetworkStateService.cs" Link="Clients\INetworkStateService.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\ReadingContinuity.cs" Link="Clients\ReadingContinuity.cs" />
     <Compile Include="..\QuimeraReader.Clients\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
     <!-- Lógica pura del visor de páginas (cómics): posición, pliegos y gestos -->
