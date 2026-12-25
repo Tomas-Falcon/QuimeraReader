@@ -60,7 +60,7 @@
           "applicationCategory": "MultimediaApplication",
           "applicationSubCategory": "Ebook and audiobook server",
           "operatingSystem": "Docker, Linux, Windows, Android",
-          "softwareVersion": "1.0.25",
+          "softwareVersion": "1.0.26",
           "url": "https://tomas-falcon.github.io/QuimeraReader/",
           "downloadUrl": "https://github.com/Tomas-Falcon/QuimeraReader/releases/latest",
           "codeRepository": "https://github.com/Tomas-Falcon/QuimeraReader",
@@ -266,7 +266,7 @@
 
   # Optional: automatic and on-demand updates
   watchtower:
-    image: containrrr/watchtower
+    image: nickfedor/watchtower
     container_name: watchtower
     environment:
       - DOCKER_API_VERSION=1.44

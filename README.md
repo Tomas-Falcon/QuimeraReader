@@ -139,7 +139,7 @@ services:
 
   # Automatic and on-demand updates (Watchtower). Only this service needs the Docker socket.
   watchtower:
-    image: containrrr/watchtower
+    image: nickfedor/watchtower
     container_name: watchtower
     environment:
       - DOCKER_API_VERSION=1.44

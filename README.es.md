@@ -83,7 +83,7 @@ services:
 
   # Actualizaciones automáticas y bajo demanda. Solo este servicio necesita el socket de Docker.
   watchtower:
-    image: containrrr/watchtower
+    image: nickfedor/watchtower
     container_name: watchtower
     environment:
       - DOCKER_API_VERSION=1.44
