@@ -1,0 +1,28 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Server version
+      placeholder: v1.0.26
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options: [Web, Android, Windows, Linux, Server / Docker]
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Server log
+      description: Output of `docker logs quimerareader`. Remove tokens, addresses and other private data.
+      render: text
