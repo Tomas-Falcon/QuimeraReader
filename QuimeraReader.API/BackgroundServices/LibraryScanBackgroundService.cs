@@ -21,6 +21,8 @@ public class LibraryScanBackgroundService : BackgroundService
     private readonly ILogger<LibraryScanBackgroundService> _logger;
     private readonly LibraryScanState _scanState;
     private readonly HashSet<string> _attemptedFiles = new();
+    /// <summary>Lo que quedaba al cancelar: no se importa solo, espera a que se pida otro escaneo.</summary>
+    private readonly HashSet<string> _cancelledFiles = new();
 
     public LibraryScanBackgroundService(IServiceProvider serviceProvider, ILogger<LibraryScanBackgroundService> logger, LibraryScanState scanState)
     {
@@ -36,22 +38,26 @@ public class LibraryScanBackgroundService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            var requested = _scanState.TakeRequest();
+            if (requested) _cancelledFiles.Clear();
             try
             {
-                await PerformFullScanAsync(stoppingToken);
+                await PerformFullScanAsync(requested, stoppingToken);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error occurred executing LibraryScanBackgroundService.");
                 _scanState.IsScanning = false;
             }
+            // Pedido a mano y sin nada nuevo que importar: también ha terminado
+            if (requested) _scanState.IsScanning = false;
 
             // Descansar 5 minutos antes de volver a comprobar si hay archivos nuevos
-            await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+            await _scanState.WaitForRequestAsync(TimeSpan.FromMinutes(5), stoppingToken);
         }
     }
 
-    private async Task PerformFullScanAsync(CancellationToken stoppingToken)
+    private async Task PerformFullScanAsync(bool requested, CancellationToken stoppingToken)
     {
         if (_scanState.Paused) return;
 
@@ -92,11 +98,13 @@ public class LibraryScanBackgroundService : BackgroundService
                                 .Where(f => epubExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) || audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                                 .ToArray();
 
-        var pendingFiles = rawFiles.Where(f => !processedSources.Contains(f) && !processedAudios.Contains(f) && !_attemptedFiles.Contains(f)).ToArray();
+        var pendingFiles = rawFiles.Where(f => !processedSources.Contains(f) && !processedAudios.Contains(f) && !_attemptedFiles.Contains(f) && !_cancelledFiles.Contains(f)).ToArray();
 
         if (pendingFiles.Length == 0) return;
 
-        _scanState.IsScanning = true;
+        // Con un escaneo pedido, una cancelación que llegue antes de empezar también vale; la de otra tarea, no
+        if (!requested) _scanState.ClearCancel();
+        _scanState.IsScanning = !_scanState.CancelRequested;
         _scanState.TotalFilesFound = pendingFiles.Length;
         _scanState.FilesProcessed = 0;
 
@@ -107,7 +115,7 @@ public class LibraryScanBackgroundService : BackgroundService
             // Procesar en lotes creando un Scope nuevo por lote para no saturar el DbContext
             for (int i = 0; i < pendingFiles.Length; i += batchSize)
             {
-                if (stoppingToken.IsCancellationRequested || _scanState.Paused) break;
+                if (stoppingToken.IsCancellationRequested || _scanState.Paused || _scanState.CancelRequested) break;
 
                 var batchFiles = pendingFiles.Skip(i).Take(batchSize).ToArray();
                 await ProcessBatchFilesAsync(batchFiles, scanFolder, epubExtensions, audioExtensions, stoppingToken);
@@ -115,6 +123,7 @@ public class LibraryScanBackgroundService : BackgroundService
         }
         finally
         {
+            if (_scanState.CancelRequested) _cancelledFiles.UnionWith(pendingFiles.Where(f => !_attemptedFiles.Contains(f)));
             _scanState.IsScanning = false;
             _logger.LogInformation("Escaneo de biblioteca finalizado.");
         }
@@ -138,7 +147,7 @@ public class LibraryScanBackgroundService : BackgroundService
 
         foreach (var file in files)
         {
-            if (stoppingToken.IsCancellationRequested || _scanState.Paused) break;
+            if (stoppingToken.IsCancellationRequested || _scanState.Paused || _scanState.CancelRequested) break;
             _scanState.CurrentFile = Path.GetFileName(file);
             // Recordar el archivo durante la vida del proceso: duplicados y EPUB corruptos no se reintentan en bucle
             _attemptedFiles.Add(file);

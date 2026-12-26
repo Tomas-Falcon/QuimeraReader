@@ -354,21 +354,16 @@ public class BooksController : ControllerBase
         }
 
         await _dbContext.SaveChangesAsync();
-        _scanState.IsScanning = true;
+        _scanState.RequestScan();
         return Ok(new { Message = "Escaneo programado." });
     }
 
     [Authorize(Policy = Policies.Admin)]
     [HttpPost("scan/cancel")]
-    public async Task<IActionResult> CancelScan()
+    public IActionResult CancelScan()
     {
-        _scanState.IsScanning = false;
-        var setting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "IncomingScanFolder");
-        if (setting != null)
-        {
-            setting.Value = ""; // Clear incoming scan folder to prevent background worker from picking it up again
-            await _dbContext.SaveChangesAsync();
-        }
+        // La carpeta configurada no se toca: es un ajuste del usuario y sin ella dejaría de importarse lo nuevo
+        _scanState.CancelScan();
         return Ok(new { Message = "Escaneo cancelado." });
     }
 
