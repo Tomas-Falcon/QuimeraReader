@@ -94,7 +94,8 @@ public class Program
             .SetUseOsDefaultSize(false)
             .Center();
 
-        // Icono de la ventana (X11 y Windows). En Wayland el icono sale del archivo .desktop: ver linux/install.sh
+        // Icono de la ventana (X11 y Windows). En Wayland sale del archivo .desktop
+        QuimeraReader.Desktop.Services.LinuxWindowIcon.Register(AppContext.BaseDirectory);
         var iconPath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "favicon.png");
         if (File.Exists(iconPath))
         {
