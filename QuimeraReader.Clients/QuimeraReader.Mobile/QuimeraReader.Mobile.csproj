@@ -56,6 +56,7 @@
     <!-- Canal de actualizaciones (dev / stable) que fija el CI; sin canal (builds locales) la app no busca actualizaciones -->
     <ItemGroup Condition="'$(QuimeraUpdateChannel)' != ''">
         <AssemblyMetadata Include="QuimeraUpdateChannel" Value="$(QuimeraUpdateChannel)" />
+        <AssemblyMetadata Include="QuimeraBuildNumber" Value="$(QuimeraBuildNumber)" />
     </ItemGroup>
 
     <ItemGroup>
@@ -96,6 +97,7 @@
   <ItemGroup>
     <!-- Esquema de la BD local de los clientes: un único archivo compartido entre Mobile, Desktop y los tests -->
     <Compile Include="..\Common\LocalSchemaSync.cs" Link="Data\LocalSchemaSync.cs" />
+    <Compile Include="..\Common\DesktopAppUpdateService.cs" Link="Services\DesktopAppUpdateService.cs" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
   </ItemGroup>
 </Project>
 

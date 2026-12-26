@@ -112,6 +112,11 @@ public static class MauiProgram
 #if ANDROID
         // Actualizar la app desde la propia app (APK de las releases de GitHub)
         builder.Services.AddSingleton<QuimeraReader.Shared.Services.IAppUpdateService, QuimeraReader.Mobile.Services.AndroidAppUpdateService>();
+#elif WINDOWS
+        builder.Services.AddSingleton<QuimeraReader.Shared.Services.IAppUpdateService>(new QuimeraReader.Shared.Services.DesktopAppUpdateService(
+            key => Preferences.Default.Get(key, string.Empty), (key, value) => Preferences.Default.Set(key, value ?? string.Empty),
+            Path.Combine(FileSystem.CacheDirectory, "updates"),
+            () => MainThread.BeginInvokeOnMainThread(() => Application.Current?.Quit())));
 #endif
 
 

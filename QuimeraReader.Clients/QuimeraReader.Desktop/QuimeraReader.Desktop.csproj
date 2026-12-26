@@ -19,6 +19,12 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Canal y número de compilación que fija el CI; sin canal (builds locales) la app no busca actualizaciones -->
+  <ItemGroup Condition="'$(QuimeraUpdateChannel)' != ''">
+    <AssemblyMetadata Include="QuimeraUpdateChannel" Value="$(QuimeraUpdateChannel)" />
+    <AssemblyMetadata Include="QuimeraBuildNumber" Value="$(QuimeraBuildNumber)" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Instalador del acceso directo y el icono en Linux (va en la raíz del paquete) -->
     <None Include="linux\install.sh" Link="install.sh" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -32,5 +38,6 @@
   <ItemGroup>
     <!-- Esquema de la BD local de los clientes: un único archivo compartido entre Mobile, Desktop y los tests -->
     <Compile Include="..\Common\LocalSchemaSync.cs" Link="Data\LocalSchemaSync.cs" />
+    <Compile Include="..\Common\DesktopAppUpdateService.cs" Link="Services\DesktopAppUpdateService.cs" />
   </ItemGroup>
 </Project>

@@ -18,6 +18,9 @@ public class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Arrancado por la versión anterior para sustituirla: ni ventana ni servicios
+        if (FolderUpdate.RunIfRequested(args)) return;
+
         var appBuilder = PhotinoBlazorAppBuilder.CreateDefault(args);
 
         // UI Components
@@ -76,10 +79,16 @@ public class Program
         appBuilder.Services.AddSingleton<QuimeraReader.Shared.Services.IOfflinePageStore>(sp => new QuimeraReader.Shared.Services.FileOfflinePageStore(
             DesktopStorage.AppDataDirectory, sp.GetService<ILocalMediaServer>()));
 
+        // Actualizar la app desde la propia app (paquete de las releases de GitHub)
+        PhotinoBlazorApp? running = null;
+        appBuilder.Services.AddSingleton<IAppUpdateService>(new DesktopAppUpdateService(
+            key => DesktopPreferences.Get(key, ""), (key, value) => DesktopPreferences.Set(key, value ?? ""),
+            Path.Combine(DesktopStorage.AppDataDirectory, "updates"), () => running?.MainWindow.Invoke(() => running.MainWindow.Close())));
+
         // Register Root Component
         appBuilder.RootComponents.Add<Routes>("#app");
 
-        var app = appBuilder.Build();
+        var app = running = appBuilder.Build();
         // Ya, mientras se carga la ventana: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
         _ = app.Services.GetRequiredService<ServerReachability>().CheckAsync();
         QuimeraReader.Desktop.Data.DesktopLocalBookRepository.WarmUp();
@@ -94,7 +103,8 @@ public class Program
             .SetUseOsDefaultSize(false)
             .Center();
 
-        // Icono de la ventana (X11 y Windows). En Wayland el icono sale del archivo .desktop: ver linux/install.sh
+        // Icono de la ventana (X11 y Windows). En Wayland sale del archivo .desktop
+        QuimeraReader.Desktop.Services.LinuxWindowIcon.Register(AppContext.BaseDirectory);
         var iconPath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "favicon.png");
         if (File.Exists(iconPath))
         {

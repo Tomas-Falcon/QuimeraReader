@@ -11,6 +11,7 @@
 @inject IJSRuntime JSRuntime
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject AuthStateService Auth
+@inject IServerConfigService ServerConfig
 @inject UploadService Uploads
 @inject QuimeraReader.Shared.Interfaces.INetworkStateService Network
 @namespace QuimeraReader.Shared.Components
@@ -176,7 +177,10 @@
         {
             <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
                 <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
-                <a href="settings" class="btn btn-outline-secondary btn-sm">@TranslationService["Library_ChangeServer"]</a>
+                @if (ServerConfig.UsesBearerToken)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-1" @onclick="Auth.RequestServerChange">@TranslationService["Library_ChangeServer"]</button>
+                }
             </EmptyState>
         }
         else if (IsSearching)

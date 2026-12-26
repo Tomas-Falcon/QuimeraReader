@@ -16,6 +16,8 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+		// Arrancado por la versión anterior para sustituirla: ni ventana ni servicios
+		if (QuimeraReader.Shared.Services.FolderUpdate.RunIfRequested(Environment.GetCommandLineArgs())) Environment.Exit(0);
 		this.InitializeComponent();
 	}
 
