@@ -250,15 +250,7 @@ public partial class SettingsPanel : ComponentBase
     {
         if (string.IsNullOrWhiteSpace(_clientServerUrl)) return;
 
-        var rawUrl = _clientServerUrl.Trim();
-        if (!rawUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
-            !rawUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            rawUrl = "http://" + rawUrl;
-        }
-        if (!rawUrl.EndsWith("/")) rawUrl += "/";
-
-        if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var testUri))
+        if (ServerAddress.Normalize(_clientServerUrl) is not { } url)
         {
             ToastService.ShowError(TranslationService["Settings_InvalidUrl"]);
             return;
@@ -266,40 +258,18 @@ public partial class SettingsPanel : ComponentBase
 
         _isTestingClientConnection = true;
         StateHasChanged();
-
-        bool canConnect = false;
-        try
+        var responds = await ServerAddress.RespondsAsync(url);
+        _isTestingClientConnection = false;
+        if (!responds)
         {
-            using var testClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            var pingUri = new Uri(testUri, "api/health"); // público: no requiere la API key
-            using var response = await testClient.GetAsync(pingUri);
-            if (response.IsSuccessStatusCode)
-            {
-                canConnect = true;
-            }
-        }
-        catch
-        {
-            canConnect = false;
-        }
-        finally
-        {
-            _isTestingClientConnection = false;
+            ToastService.ShowError(TranslationService["Settings_ConnectionFailed"]);
+            return;
         }
 
         // El token es de la sesión en el servidor anterior: con otro servidor hay que volver a entrar
-        if (!string.Equals(ServerConfig.ServerUrl, rawUrl, StringComparison.OrdinalIgnoreCase)) ServerConfig.SaveAuthToken(null);
-        ServerConfig.SaveServerUrl(rawUrl);
-
-        if (canConnect)
-        {
-            ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
-        }
-        else
-        {
-            ToastService.ShowError(TranslationService["Settings_ConnectionFailed"]);
-        }
-
+        if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
+        ServerConfig.SaveServerUrl(url);
+        ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
         await Task.Delay(1500);
         NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
     }

@@ -14,6 +14,7 @@
 @inject QuimeraReader.Shared.Services.ToastService ToastService
 @inject HttpClient Http
 @inject QuimeraReader.Shared.Services.AuthStateService Auth
+@inject QuimeraReader.Shared.Services.ServerReachability Reachability
 @using QuimeraReader.Shared.Services
 @using System.Net.Http.Json
 @namespace QuimeraReader.Shared.Components.Layout
@@ -38,6 +39,17 @@
                     <span>@TranslationService["Settings_Connect"]</span>
                 }
             </button>
+            @if (_unreachableUrl is { } unreachable && !_isTestingConfig)
+            {
+                <div class="alert alert-warning small mt-3 mb-0" role="alert">
+                    <p class="mb-2">@TranslationService["Settings_ConnectionFailed"]</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => UseServer(unreachable)">@TranslationService["Settings_SaveAnyway"]</button>
+                </div>
+            }
+            @if (!ServerConfig.NeedsConfiguration)
+            {
+                <button type="button" class="btn btn-link w-100 mt-2 small" @onclick="CancelServerChange" disabled="@_isTestingConfig">@TranslationService["Button_Cancel"]</button>
+            }
         </div>
     </div>
     <QuimeraReader.Shared.Components.ToastContainer />
@@ -108,6 +120,11 @@ else
                                 <RadzenMenuItem Text="@TranslationService["Library_Upload"]" Icon="upload_file" Value="@("upload")" Disabled="@NetworkStateService.IsOffline" />
                                 <RadzenMenuItem Text="@(_isFetchingMetadata ? TranslationService["Layout_FetchingMetadata"] : TranslationService["Layout_FetchMissingMetadata"])" Icon="cloud_download"
                                                 Value="@("metadata")" Disabled="@(_isFetchingMetadata || NetworkStateService.IsOffline)" />
+                            }
+                            @if (ServerConfig.UsesBearerToken)
+                            {
+                                @* Siempre a mano: con una dirección equivocada no hay sesión ni Ajustes desde donde corregirla *@
+                                <RadzenMenuItem Text="@TranslationService["Auth_ChangeServer"]" Icon="dns" Value="@("server")" />
                             }
                             @if (Auth.User != null)
                             {
@@ -204,6 +221,9 @@ else
             case "upload":
                 await OpenUploadPickerAsync();
                 break;
+            case "server":
+                ChangeServer();
+                break;
             case "account":
                 NavManager.NavigateTo("account");
                 break;
@@ -261,6 +281,7 @@ else
 
         NavManager.LocationChanged += OnLocationChanged;
         Auth.Changed += HandleAuthChanged;
+        Auth.ServerChangeRequested += HandleServerChangeRequested;
         if (!ServerConfig.NeedsConfiguration)
         {
             _ = Auth.RefreshAsync(_cts.Token);
@@ -389,6 +410,7 @@ else
         TranslationService.OnLanguageChanged -= HandleTranslationsLoaded;
         NavManager.LocationChanged -= OnLocationChanged;
         Auth.Changed -= HandleAuthChanged;
+        Auth.ServerChangeRequested -= HandleServerChangeRequested;
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -418,26 +440,29 @@ else
 
     // Apps nativas: desde la pantalla de login se puede volver a elegir servidor (Ajustes es solo para administradores)
     private bool _changingServer;
+    private string? _unreachableUrl;
 
     private void ChangeServer()
     {
         _serverInput = ServerConfig.ServerUrl ?? "http://";
+        _unreachableUrl = null;
         _changingServer = true;
     }
 
+    private void CancelServerChange()
+    {
+        _changingServer = false;
+        _unreachableUrl = null;
+    }
+
+    private void HandleServerChangeRequested() => _ = InvokeAsync(() => { ChangeServer(); StateHasChanged(); });
+
+    // Una dirección que no contesta no se guarda sin más: la app se quedaba sin conexión y sin forma de corregirla
     private async Task SaveConfig()
     {
+        _unreachableUrl = null;
         if (string.IsNullOrWhiteSpace(_serverInput)) return;
-
-        var rawUrl = _serverInput.Trim();
-        if (!rawUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
-            !rawUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            rawUrl = "http://" + rawUrl;
-        }
-        if (!rawUrl.EndsWith("/")) rawUrl += "/";
-
-        if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var testUri))
+        if (ServerAddress.Normalize(_serverInput) is not { } url)
         {
             ToastService.ShowError(TranslationService["Settings_InvalidUrl"]);
             return;
@@ -445,46 +470,27 @@ else
 
         _isTestingConfig = true;
         StateHasChanged();
-
-        bool canConnect = false;
-        try
+        var responds = await ServerAddress.RespondsAsync(url);
+        _isTestingConfig = false;
+        if (!responds)
         {
-            using var testClient = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            var pingUri = new Uri(testUri, "api/health"); // público: no requiere sesión
-            using var response = await testClient.GetAsync(pingUri);
-            if (response.IsSuccessStatusCode)
-            {
-                canConnect = true;
-            }
-        }
-        catch
-        {
-            canConnect = false;
-        }
-        finally
-        {
-            _isTestingConfig = false;
-            StateHasChanged();
+            _unreachableUrl = url;
+            return;
         }
 
-        // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
-        if (!string.Equals(ServerConfig.ServerUrl?.TrimEnd('/'), rawUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
-        {
-            ServerConfig.SaveAuthToken(null);
-        }
-        ServerConfig.SaveServerUrl(rawUrl);
-
-        if (canConnect)
-        {
-            ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
-        }
-        else
-        {
-            ToastService.ShowError(TranslationService["Settings_ConnectionFailed"]);
-        }
-
+        Reachability.ReportSuccess();
+        ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
+        StateHasChanged();
         await Task.Delay(1200);
-        NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
+        UseServer(url);
+    }
+
+    private void UseServer(string url)
+    {
+        // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
+        if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
+        ServerConfig.SaveServerUrl(url);
+        NavManager.NavigateTo("", forceLoad: true);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

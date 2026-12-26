@@ -62,6 +62,10 @@ public sealed class AuthStateService
 
     public event Action? Changed;
 
+    /// <summary>Una pantalla pide volver a elegir servidor (la dirección se escribe en el layout, sin sesión ni conexión).</summary>
+    public event Action? ServerChangeRequested;
+    public void RequestServerChange() => ServerChangeRequested?.Invoke();
+
     private sealed class StatusResponse
     {
         public bool SetupRequired { get; set; }
