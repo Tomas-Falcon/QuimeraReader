@@ -131,6 +131,8 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
         using var limit = new CancellationTokenSource(SendTimeout);
         using var response = await http.PostAsJsonAsync(url, body, limit.Token);
         var status = (int)response.StatusCode;
+        // Lo contesta el proxy mientras el servidor se reinicia: es un corte, y como tal se repite o se espera a que vuelva
+        if (status is 502 or 503 or 504) throw new ServerUnreachableException();
         return status is not (401 or 403 or 408 or 429) && status < 500;
     }
 }

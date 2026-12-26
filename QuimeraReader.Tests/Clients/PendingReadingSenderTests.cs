@@ -101,6 +101,19 @@ public class PendingReadingSenderTests
     }
 
     [Fact]
+    public async Task A_proxy_answering_503_during_a_restart_counts_as_a_drop()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var pending = new PendingReading(null);
+        var handler = new Handler((call, _) => Task.FromResult(call == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK));
+
+        await Sender(handler, pending, server).SavePositionAsync(15, Page(8), sendNow: true).WaitAsync(TimeSpan.FromSeconds(5));
+
+        handler.Calls.Should().Be(2);
+        pending.Positions(User).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_server_error_is_not_repeated_right_away()
     {
         using var server = new ServerReachability(_ => Task.FromResult(true), Fast);

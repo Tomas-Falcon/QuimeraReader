@@ -279,11 +279,26 @@ else
         }
     }
 
+    // En la web los lectores son módulos que se piden al abrir el primer libro: sin conexión, uno ya descargado no se abría
+    private async Task PreloadReadersAsync()
+    {
+        foreach (var file in new[] { "epubInterop.js", "pageReaderInterop.js", "playerInterop.js" })
+        {
+            try
+            {
+                await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", _cts.Token, QuimeraReader.Shared.Helpers.AssetVersion.SharedModule(file));
+            }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
+        }
+    }
+
     private async Task DelayedWebSyncAsync(QuimeraReader.Shared.Interfaces.IOfflineSyncWorker worker)
     {
         try
         {
-            await Task.Delay(15000, _cts.Token);
+            await Task.Delay(3000, _cts.Token);
+            await PreloadReadersAsync();
+            await Task.Delay(12000, _cts.Token);
             await worker.SyncNowAsync();
         }
         catch { }
@@ -309,6 +324,8 @@ else
 
     private void HandleAuthChanged()
     {
+        // La sesión caducó mientras se leía: al volver a entrar se envía lo que se quedó sin mandar
+        if (Auth.Status == AuthStatus.LoggedIn) _ = PendingReading.FlushAsync();
         InvokeAsync(StateHasChanged);
     }
 
