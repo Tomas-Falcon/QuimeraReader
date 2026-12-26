@@ -47,4 +47,23 @@ public class AppUpdatePolicyTests
         Assert.True(AppUpdatePolicy.ShouldAutoCheck(now.AddHours(-7), now));
         Assert.True(AppUpdatePolicy.ShouldAutoCheck(now.AddDays(1), now)); // reloj cambiado hacia atrás
     }
+
+    [Fact]
+    public void Each_platform_reads_its_own_manifest()
+    {
+        Assert.EndsWith("/releases/latest/download/windows-update.json", AppUpdatePolicy.ManifestUrl("stable", AppUpdatePolicy.WindowsManifestFileName));
+        Assert.EndsWith("/releases/download/dev-latest/linux-update.json", AppUpdatePolicy.ManifestUrl("dev", AppUpdatePolicy.LinuxManifestFileName));
+    }
+
+    [Fact]
+    public void The_notice_repeats_after_a_day_and_for_newer_versions()
+    {
+        var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+        var mark = AppUpdatePolicy.NotifiedMark(100, now);
+        Assert.True(AppUpdatePolicy.WasNotified(mark, 100, now.AddHours(7)));
+        Assert.False(AppUpdatePolicy.WasNotified(mark, 100, now.AddHours(25)));
+        Assert.False(AppUpdatePolicy.WasNotified(mark, 101, now.AddHours(1)));
+        Assert.False(AppUpdatePolicy.WasNotified("100", 100, now)); // lo que guardaban las versiones anteriores
+        Assert.False(AppUpdatePolicy.WasNotified(null, 100, now));
+    }
 }

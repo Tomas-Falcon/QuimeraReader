@@ -122,6 +122,9 @@
                 case AppUpdateState.NeedsPermission:
                     <p class="small mb-3" role="status">@TranslationService["Update_NeedsPermission"]</p>
                     break;
+                case AppUpdateState.ReadOnlyFolder:
+                    <p class="small text-danger mb-3" role="status">@TranslationService["Update_ReadOnlyFolder"]</p>
+                    break;
                 case AppUpdateState.Installing:
                     <p class="small mb-3" role="status">@TranslationService["Update_Installing"]</p>
                     break;

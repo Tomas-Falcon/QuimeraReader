@@ -13,14 +13,22 @@ public enum AppUpdateState
     NeedsPermission,
     /// <summary>Se abrió el instalador del sistema; Android pide confirmar y reinicia la app.</summary>
     Installing,
+    ReadOnlyFolder,
     Failed
 }
 
-public enum AppInstallResult { Started, NeedsPermission, Failed }
+public enum AppInstallResult
+{
+    Started,
+    NeedsPermission,
+    /// <summary>Escritorio: la app está en una carpeta en la que no se puede escribir.</summary>
+    ReadOnlyFolder,
+    Failed
+}
 
 /// <summary>
 /// Busca una versión nueva de la app en las releases de GitHub, la descarga y abre el instalador.
-/// Solo se registra en las apps que saben instalarse (Android); en web y escritorio no existe.
+/// Solo se registra en las apps que saben instalarse (Android, Windows y Linux); la web se actualiza con el servidor.
 /// </summary>
 public interface IAppUpdateService
 {
@@ -47,7 +55,7 @@ public interface IAppUpdateService
 
     Task<AppInstallResult> DownloadAndInstallAsync();
 
-    /// <summary>¿Ya se avisó de esta versión? Así el aviso automático sale una sola vez por versión.</summary>
+    /// <summary>¿Ya se avisó de esta versión en las últimas 24 h?</summary>
     bool WasNotified(AppUpdateManifest manifest);
     void MarkNotified(AppUpdateManifest manifest);
 }
@@ -72,11 +80,12 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
 
     protected abstract string? GetPreference(string key);
     protected abstract void SetPreference(string key, string? value);
+    protected virtual string ManifestFileName => AppUpdatePolicy.AndroidManifestFileName;
     /// <summary>Carpeta donde dejar el APK descargado (debe poder compartirse con el instalador).</summary>
     protected abstract string DownloadDirectory { get; }
     protected abstract Task<AppInstallResult> LaunchInstallerAsync(string apkPath);
 
-    public bool IsEnabled => AppUpdatePolicy.ManifestUrl(Channel) is not null;
+    public bool IsEnabled => AppUpdatePolicy.ManifestUrl(Channel, ManifestFileName) is not null;
     public AppUpdateState State { get; private set; } = AppUpdateState.Idle;
     public AppUpdateManifest? Available { get; private set; }
     public double? DownloadProgress { get; private set; }
@@ -98,7 +107,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
 
     public async Task<AppUpdateManifest?> CheckAsync()
     {
-        var url = AppUpdatePolicy.ManifestUrl(Channel);
+        var url = AppUpdatePolicy.ManifestUrl(Channel, ManifestFileName);
         if (url is null) return null;
         if (!await _gate.WaitAsync(0)) return Available; // ya hay una comprobación o descarga en curso
         try
@@ -146,7 +155,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
             Directory.CreateDirectory(DownloadDirectory);
             var apkPath = Path.Combine(DownloadDirectory, manifest.Apk);
 
-            if (!File.Exists(apkPath))
+            if (!File.Exists(apkPath) || !await MatchesAsync(apkPath, manifest.Sha256))
             {
                 DownloadProgress = 0;
                 SetState(AppUpdateState.Downloading);
@@ -176,6 +185,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
                         }
                         if (total > 0 && read != total) throw new IOException("Descarga incompleta");
                     }
+                    if (!await MatchesAsync(partial, manifest.Sha256)) throw new IOException("La descarga no coincide con la publicada");
                     File.Move(partial, apkPath, overwrite: true);
                 }
                 catch
@@ -193,6 +203,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
             {
                 AppInstallResult.Started => AppUpdateState.Installing,
                 AppInstallResult.NeedsPermission => AppUpdateState.NeedsPermission,
+                AppInstallResult.ReadOnlyFolder => AppUpdateState.ReadOnlyFolder,
                 _ => AppUpdateState.Failed
             });
             return result;
@@ -204,10 +215,19 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
     }
 
     public bool WasNotified(AppUpdateManifest manifest) =>
-        int.TryParse(GetPreference(NotifiedKey), out var code) && code >= manifest.VersionCode;
+        AppUpdatePolicy.WasNotified(GetPreference(NotifiedKey), manifest.VersionCode, DateTime.UtcNow);
 
     public void MarkNotified(AppUpdateManifest manifest) =>
-        SetPreference(NotifiedKey, manifest.VersionCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SetPreference(NotifiedKey, AppUpdatePolicy.NotifiedMark(manifest.VersionCode, DateTime.UtcNow));
+
+    /// <summary>Los manifiestos anteriores a la 1.0.28 no llevan sha256.</summary>
+    private static async Task<bool> MatchesAsync(string path, string? sha256)
+    {
+        if (string.IsNullOrEmpty(sha256)) return true;
+        await using var file = File.OpenRead(path);
+        var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file));
+        return hash.Equals(sha256, StringComparison.OrdinalIgnoreCase);
+    }
 
     private void SetState(AppUpdateState state)
     {
@@ -221,7 +241,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
         try
         {
             if (!Directory.Exists(DownloadDirectory)) return;
-            foreach (var f in Directory.EnumerateFiles(DownloadDirectory)) TryDelete(f);
+            Directory.Delete(DownloadDirectory, recursive: true);
         }
         catch { /* sin importancia */ }
     }

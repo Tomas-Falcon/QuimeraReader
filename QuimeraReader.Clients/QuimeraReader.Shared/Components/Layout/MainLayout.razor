@@ -526,7 +526,7 @@ else
     }
 
     /// <summary>
-    /// Android: al abrir la app (como mucho cada 6 h) mira si hay una versión nueva y avisa una vez por versión,
+    /// Apps: al abrir (como mucho cada 6 h) mira si hay una versión nueva y avisa, una vez al día por versión,
     /// con un botón que la descarga e instala. El detalle y la opción de desactivarlo están en "Mi cuenta".
     /// </summary>
     private async Task NotifyAppUpdateAsync()
@@ -544,10 +544,13 @@ else
                 TranslationService["Update_Install"],
                 async () =>
                 {
-                    ToastService.ShowInfo(TranslationService["Update_Downloading"]);
+                    // En "Mi cuenta" se ve el progreso de la descarga
+                    NavManager.NavigateTo("account");
                     var result = await updates.DownloadAndInstallAsync();
                     if (result == QuimeraReader.Shared.Services.AppInstallResult.NeedsPermission)
                         ToastService.ShowInfo(TranslationService["Update_NeedsPermission"]);
+                    else if (result == QuimeraReader.Shared.Services.AppInstallResult.ReadOnlyFolder)
+                        ToastService.ShowError(TranslationService["Update_ReadOnlyFolder"]);
                     else if (result == QuimeraReader.Shared.Services.AppInstallResult.Failed)
                         ToastService.ShowError(TranslationService["Update_Failed"]);
                 }));
