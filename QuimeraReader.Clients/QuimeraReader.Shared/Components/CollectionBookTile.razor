@@ -1,18 +1,19 @@
 @* Libro dentro de una saga o universo: portada, número de volumen y título *@
 @inject IBookService BookService
 @inject NavigationManager NavManager
+@inherits LocalizedComponentBase
 
 <div class="collection-card position-relative" @onclick="@(() => NavManager.NavigateTo($"/book/{Book.Id}"))">
     @if (ShowVolume && Book.SeriesVolume.HasValue)
     {
-        <span class="volume-badge">#@FormatVolume(Book.SeriesVolume.Value)</span>
+        <span class="volume-badge">@NumberLabel(LocalizationSource, Book.SeriesVolume.Value, Book.SeriesNumberUnit)</span>
     }
     <div class="collection-cover">
         <CoverPlaceholder Seed="@Book.Id" Title="@Book.Title" Author="@Book.Authors.FirstOrDefault()" />
         @if (Book.HasCover && !_imgFailed)
         {
             <img src="@BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.CardWidth))" width="300" height="450" alt="@Book.Title"
-                 loading="lazy" decoding="async" class="tile-cover-img" @onerror="@(() => _imgFailed = true)" />
+                 loading="lazy" decoding="async" class="tile-cover-img" @onerror="OnImageError" />
         }
     </div>
     <div class="p-2">
@@ -32,12 +33,27 @@
     [Parameter] public bool ShowVolume { get; set; } = true;
 
     private bool _imgFailed;
+    private int _failedAt;
     private int _lastBookId;
 
     protected override void OnParametersSet()
     {
-        if (Book.Id != _lastBookId) { _imgFailed = false; _lastBookId = Book.Id; }
+        if (Book.Id != _lastBookId || _failedAt != ServerReachability.Recoveries) { _imgFailed = false; _lastBookId = Book.Id; }
     }
+
+    private void OnImageError()
+    {
+        _imgFailed = true;
+        _failedAt = ServerReachability.Recoveries;
+    }
+
+    /// <summary>"Tomo 3", "Cap. 120" o, si no se sabe qué cuenta o es un número suelto, "#3".</summary>
+    public static string NumberLabel(QuimeraReader.Shared.Interfaces.ITranslationService translation, double number, string? unit) => unit switch
+    {
+        "volume" => string.Format(translation["Series_VolumeNumber"], FormatVolume(number)),
+        "chapter" => string.Format(translation["Series_ChapterNumber"], FormatVolume(number)),
+        _ => $"#{FormatVolume(number)}",
+    };
 
     // 1.0 -> "1", 1.5 -> "1.5"
     public static string FormatVolume(double volume) =>

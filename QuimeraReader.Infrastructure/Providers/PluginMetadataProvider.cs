@@ -7,7 +7,14 @@ namespace QuimeraReader.Infrastructure.Providers;
 
 /// <summary>Lo que se sabe de un libro de formato de plugin al buscar sus metadatos (de su archivo o de su saga).</summary>
 public sealed record PluginMetadataContext(string? Title, string? SeriesName, double? SeriesNumber, string? FileName,
-    IReadOnlyList<string>? Categories = null);
+    IReadOnlyList<string>? Categories = null, string? SeriesNumberUnit = null)
+{
+    /// <summary>La unidad guardada en el libro ("volume", "issue", "chapter") como la del contrato de plugins.</summary>
+    public SeriesNumberUnit Unit => Enum.TryParse<SeriesNumberUnit>(SeriesNumberUnit, ignoreCase: true, out var unit) ? unit : default;
+
+    /// <summary>La unidad del contrato como se guarda en el libro (null si no se sabe).</summary>
+    public static string? Stored(SeriesNumberUnit unit) => unit == default ? null : unit.ToString().ToLowerInvariant();
+}
 
 /// <summary>
 /// Un proveedor de metadatos de un plugin (<see cref="IBookMetadataProvider"/>) visto como uno del núcleo, para que la
@@ -90,6 +97,7 @@ public sealed class PluginMetadataProvider : IMetadataProvider
             Text = string.IsNullOrWhiteSpace(text) ? _context.Title ?? "" : text.Trim(),
             SeriesName = custom ? null : _context.SeriesName,
             SeriesNumber = custom ? null : _context.SeriesNumber,
+            SeriesNumberUnit = custom ? default : _context.Unit,
             FileName = custom ? null : _context.FileName,
             Authors = string.IsNullOrWhiteSpace(author) ? [] : [author],
             Isbns = isbns?.ToList() ?? [],

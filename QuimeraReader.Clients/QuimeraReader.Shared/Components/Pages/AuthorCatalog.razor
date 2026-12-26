@@ -149,7 +149,7 @@
                 g.Key,
                 g.First().Series!,
                 g.First().SeriesId,
-                g.OrderBy(b => b.SeriesVolume ?? double.MaxValue)
+                g.OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesNumberUnit == "chapter").ThenBy(b => b.SeriesVolume)
                  .ThenBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)
                  .ToList()))
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)

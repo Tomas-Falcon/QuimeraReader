@@ -141,6 +141,32 @@ public sealed class ComicScannerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task VolumesAndLooseChapters_ShareTheSeries_AndTheUnitSurvivesALibraryReset()
+    {
+        var scanner = Scanner();
+        async Task<Book> Import(string file)
+        {
+            var source = ComicTestFiles.CreateCbz(Path.Combine(Incoming, file), [$"{file}.png"]);
+            var book = await scanner.ScanEpubAsync(source, "GoogleBooks");
+            scanner.LastScanOutcome.Should().Be("Imported");
+            _db.Books.Add(book);
+            await _db.SaveChangesAsync();
+            return book;
+        }
+        foreach (var file in new[] { "Naruto c003.cbz", "Naruto v04.cbz", "Naruto v03.cbz", "Naruto v05 c040.cbz", "Naruto v05 c041.cbz" }) await Import(file);
+
+        var detail = await new QuimeraReader.API.Controllers.SeriesController(_db).GetSeriesById((await _db.Series.SingleAsync()).Id);
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(((Microsoft.AspNetCore.Mvc.OkObjectResult)detail).Value);
+        json.GetProperty("Books").EnumerateArray().Select(b => b.GetProperty("Title").GetString())
+            .Should().Equal("Naruto v03", "Naruto v04", "Naruto c003", "Naruto v05 c040", "Naruto v05 c041");
+        (await _db.Series.CountAsync()).Should().Be(1);
+
+        await MetadataCacheService.SnapshotLibraryAsync(_db);
+        var cached = await _db.BookMetadataCache.SingleAsync(c => c.Title == "Naruto v04");
+        cached.SeriesNumberUnit.Should().Be("volume");
+    }
+
+    [Fact]
     public async Task FileNameRange_SetsSeriesAndFirstNumber()
     {
         var temp = ComicTestFiles.CreateCbz(Path.Combine(_root, "upload.tmp.cbr"), ["1.png"]);
@@ -150,6 +176,7 @@ public sealed class ComicScannerTests : IAsyncLifetime
         book.Title.Should().Be("Invencible #14-19");
         book.Series!.Name.Should().Be("Invencible");
         book.SeriesVolume.Should().Be(14);
+        book.SeriesNumberUnit.Should().Be("issue");
         book.Series.Universe.Should().BeNull("sin ComicInfo no se sabe la editorial");
     }
 }

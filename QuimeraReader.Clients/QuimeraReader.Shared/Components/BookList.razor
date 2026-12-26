@@ -12,6 +12,7 @@
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject AuthStateService Auth
 @inject UploadService Uploads
+@inject QuimeraReader.Shared.Interfaces.INetworkStateService Network
 @namespace QuimeraReader.Shared.Components
 
 <div class="library-container">
@@ -264,6 +265,7 @@
         : TranslationService["Library_AllBooks"];
     private int? _totalAll;
     private bool _loadAllFailed;
+    private bool _allFromDevice;
     private string? _lastQueryParam;
     private string? _lastFilterValue;
 
@@ -316,7 +318,8 @@
             if (version != _allBooksVersion) return;
 
             var page = result.Data ?? Array.Empty<Book>();
-            if (result.ServerUnreachable && page.Length == 0 && _allBooks.Count == 0)
+            _allFromDevice = result.ServerUnreachable;
+            if (result.ServerUnreachable && page.Length == 0 && _allBooks.Count == 0 && !IsSearching && !_selectedCategories.Any())
             {
                 // Servidor caído y nada descargado: error con "Reintentar", no una biblioteca vacía
                 _hasMoreAll = false;
@@ -461,6 +464,36 @@
         }
     }
 
+    /// <summary>
+    /// Al irse la conexión no se toca lo que ya está en pantalla (solo se carga lo guardado si no había nada); al volver
+    /// se cambia la lista del dispositivo por la del servidor. Sin esto había que salir y volver a entrar.
+    /// </summary>
+    private void OnConnectionChanged() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            if (Network.IsOffline ? _allBooks.Count == 0 : _allFromDevice || _allBooks.Count == 0) await ReloadAllBooksAsync();
+            if (IsCatalogPage) await LoadCategoriesOnlyAsync();
+            else await LoadSecondarySectionsAsync();
+            StateHasChanged();
+        }
+        catch { }
+    });
+
+    // Abierta sin conexión, la lista guardada sale antes de que se puedan consultar las descargas: se suman al estar listas
+    private async Task AddDownloadsWhenReadyAsync()
+    {
+        try
+        {
+            await BookService.DownloadsReady;
+            if (!Network.IsOffline) return;
+            await ReloadAllBooksAsync();
+            if (!IsCatalogPage) await LoadSecondarySectionsAsync();
+            StateHasChanged();
+        }
+        catch { }
+    }
+
     // Una tanda de subidas terminó (aunque se haya subido desde otra página): la lista se recarga si está a la vista
     private void OnUploadsCompleted(int uploaded) => _ = InvokeAsync(async () =>
     {
@@ -478,6 +511,8 @@
         // Sin parámetros que cambien, el padre no la re-renderiza al cambiar de idioma: se suscribe ella misma
         TranslationService.OnLanguageChanged += HandleLanguageChanged;
         Uploads.BatchCompleted += OnUploadsCompleted;
+        Network.OnNetworkStateChanged += OnConnectionChanged;
+        if (!BookService.DownloadsReady.IsCompleted) _ = AddDownloadsWhenReadyAsync();
 
         // 1. Pintar de forma instantánea desde la caché en memoria si venimos de vuelta desde otra pantalla
         var cachedCats = BookService.GetCachedCategories();
@@ -712,6 +747,7 @@
     {
         TranslationService.OnLanguageChanged -= HandleLanguageChanged;
         Uploads.BatchCompleted -= OnUploadsCompleted;
+        Network.OnNetworkStateChanged -= OnConnectionChanged;
         _debounceTimer?.Stop();
         _debounceTimer?.Dispose();
         try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch { }

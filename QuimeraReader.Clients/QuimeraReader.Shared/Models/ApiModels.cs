@@ -15,6 +15,8 @@ public record Book
     public string? Universe { get; init; }
     public int? SeriesId { get; init; }
     public double? SeriesVolume { get; init; }
+    /// <summary>Qué cuenta SeriesVolume: "volume", "issue" o "chapter"; null si no se sabe (un EPUB, un nombre ambiguo).</summary>
+    public string? SeriesNumberUnit { get; init; }
     public int? UniverseId { get; init; }
     
     public bool HasCover { get; init; }
@@ -236,6 +238,7 @@ public class SeriesBook
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public double? SeriesVolume { get; set; }
+    public string? SeriesNumberUnit { get; set; }
     public List<string> Authors { get; set; } = new();
     public bool HasCover { get; set; }
     public bool HasEpub { get; set; }

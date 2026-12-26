@@ -88,13 +88,15 @@
     private LoadState _state = LoadState.Loading;
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
+    // Al volver se refresca; al irse, lo que se ve ya está cargado
+    protected override Task OnConnectionChangedAsync() => _series == null || !IsOffline ? LoadAsync() : Task.CompletedTask;
 
     // Antes _series == null valía tanto para "cargando" como para "error": tras un 404 el spinner no se iba nunca
     private async Task LoadAsync()
     {
-        _series = null;
+        if (_series?.Id != Id) _series = null;
         _choosingUniverse = false;
-        _state = LoadState.Loading;
+        if (_series == null) _state = LoadState.Loading;
         try
         {
             _series = await Collections.GetSeriesByIdAsync(Id);
@@ -106,7 +108,7 @@
         }
         catch
         {
-            _state = LoadState.Error;
+            if (_series == null) _state = LoadState.Error;
         }
     }
 

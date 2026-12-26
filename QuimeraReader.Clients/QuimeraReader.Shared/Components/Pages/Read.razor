@@ -20,11 +20,11 @@
 else if (_pageBook != null)
 {
     @* Cómics, manga y demás formatos de páginas (plugins con ReaderKind.Pages) *@
-    <PageReader @key="BookId" Book="@_pageBook" FromStart="@FromStart" />
+    <PageReader @key="BookId" Book="@_pageBook" FromStart="@FromStart" FromDevice="@_fromDevice" />
 }
 else if (_resolved)
 {
-    <ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" />
+    <ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" Opened="@_opened" />
 }
 
 @code {
@@ -41,6 +41,9 @@ else if (_resolved)
 
     private QuimeraReader.Shared.Models.Book? _pageBook;
     private bool _resolved;
+    private bool _fromDevice;
+    // El libro ya pedido aquí, para que el lector no lo pida otra vez
+    private QuimeraReader.Shared.Services.OpenedBook? _opened;
     private QuimeraReader.Shared.Models.Book? _unavailable;
     private int? _resolvedFor;
 
@@ -53,8 +56,14 @@ else if (_resolved)
         _resolved = false;
         _pageBook = null;
         _unavailable = null;
+        _opened = null;
         var book = BookService.GetCachedBook(BookId);
-        if (!Listen && book?.Reader != "epub") book = await BookService.GetBookAsync(BookId);
+        if (!Listen && book?.Reader != "epub")
+        {
+            _opened = await BookService.GetBookForReadingAsync(BookId);
+            book = _opened.Book;
+            _fromDevice = _opened.FromDevice;
+        }
         _pageBook = book?.IsPageBook == true && !Listen ? book : null;
         // Escuchar el audiolibro sigue funcionando: solo el archivo de lectura necesita el plugin
         _unavailable = book?.IsUnavailable == true && !Listen ? book : null;

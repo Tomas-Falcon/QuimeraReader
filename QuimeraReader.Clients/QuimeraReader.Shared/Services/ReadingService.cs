@@ -6,9 +6,6 @@ namespace QuimeraReader.Shared.Services;
 /// <summary>Velocidad de lectura, minutos de hoy y racha del usuario (los calcula el servidor con sus ratos de lectura).</summary>
 public sealed record ReadingStatsDto(int? WordsPerMinute, int SampleMinutes, int MinutesToday, int StreakDays, DateTime? LastReadAt);
 
-public sealed record ReadingSessionDto(int BookId, DateTime StartedAt, DateTime EndedAt, int ActiveSeconds, int WordsRead,
-    double? StartPercentage, double? EndPercentage);
-
 public interface IReadingService
 {
     /// <summary>Último resumen conocido (puede ser de la caché si no hay conexión).</summary>
@@ -28,13 +25,14 @@ public sealed class ReadingService : IReadingService
     // Estáticos: el servicio es "scoped" y en Android/escritorio el ámbito dura lo que la app; en la web, la pestaña
     private static ReadingStatsDto? _stats;
     private static DateTime _statsAt = DateTime.MinValue;
-    private static readonly List<ReadingSessionDto> Pending = new();
-    private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public ReadingService(HttpClient http, ILogger<ReadingService> logger)
+    private readonly PendingReadingSender _pending;
+
+    public ReadingService(HttpClient http, ILogger<ReadingService> logger, PendingReadingSender pending)
     {
         _http = http;
         _logger = logger;
+        _pending = pending;
     }
 
     public ReadingStatsDto? CachedStats => _stats;
@@ -61,29 +59,9 @@ public sealed class ReadingService : IReadingService
 
     public async Task SaveSessionAsync(ReadingSessionDto session)
     {
-        await Gate.WaitAsync();
-        try
-        {
-            Pending.Add(session);
-            // Los pendientes de antes (sin conexión) salen primero; se guardan como mucho 50
-            while (Pending.Count > 50) Pending.RemoveAt(0);
-            while (Pending.Count > 0)
-            {
-                var next = Pending[0];
-                var response = await _http.PostAsJsonAsync("api/reading/sessions", next);
-                // 400/404: la sesión no es válida o el libro ya no existe; no tiene sentido reintentarla
-                if (!response.IsSuccessStatusCode && (int)response.StatusCode >= 500) break;
-                Pending.RemoveAt(0);
-            }
-            _statsAt = DateTime.MinValue; // la próxima consulta trae la velocidad actualizada
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "[ReadingService] Rato de lectura pendiente de enviar");
-        }
-        finally
-        {
-            Gate.Release();
-        }
+        // Siempre por la lista de pendientes (en disco): sale ya si hay conexión, con lo que quedara de antes
+        try { await _pending.SaveSessionAsync(session); }
+        catch (Exception ex) { _logger.LogDebug(ex, "[ReadingService] Rato de lectura sin enviar"); }
+        _statsAt = DateTime.MinValue; // la próxima consulta trae la velocidad actualizada
     }
 }

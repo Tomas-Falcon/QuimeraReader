@@ -10,7 +10,8 @@ public static class PluginContract
     // 1.1: IBookMetadataProvider, IPageSource.Flow y el nombre original del archivo al importar
     // 1.2: MetadataResult.SourceUrl (la ficha del servicio, para citarlo junto a sus datos)
     // 1.3: IBookFormatHandler.Offline e IPageSource.OpenOfflinePage (el plugin decide si y cómo se lee sin conexión)
-    public const int Minor = 3;
+    // 1.4: SeriesNumberUnit (si el número de la serie es de tomo, de número suelto o de capítulo)
+    public const int Minor = 4;
     public static string Version => $"{Major}.{Minor}";
 
     /// <summary>Si el servidor (este contrato) puede cargar un plugin que pide <paramref name="required"/> ("1.0").</summary>

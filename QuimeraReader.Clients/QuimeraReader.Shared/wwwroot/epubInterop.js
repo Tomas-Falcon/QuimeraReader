@@ -331,6 +331,45 @@ function applyLayout(force, cfi) {
 // Al saltar a otro capítulo es peor: las fuentes y el interlineado del lector se aplican después de calcular la página
 // y el texto se recoloca, así que epub.js se quedaba al principio del capítulo. Se espera a que la maquetación se asiente
 // y se corrige hasta que el CFI quede a la vista.
+// Con densidad de pantalla fraccionaria (2,75 en muchos móviles) scrollLeft vuelve redondeado (393,09 en vez de 393).
+// epub.js lo compara tal cual: creía que el capítulo había terminado una página antes y saltaba al siguiente sin
+// enseñar la última. Aquí se cuenta en páginas enteras, que además no arrastran el error de una a otra.
+function pagedScroll(manager) {
+    try {
+        var delta = manager.layout && manager.layout.delta;
+        if (!manager.isPaginated || manager.settings.axis !== "horizontal" || manager.settings.fullsize) return null;
+        if (manager.settings.direction === "rtl" || !(delta > 0) || !manager.views || !manager.views.length) return null;
+        return {
+            delta: delta,
+            current: Math.round(manager.container.scrollLeft / delta),
+            total: Math.round(manager.container.scrollWidth / delta)
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+function turnWholePages(manager) {
+    if (!manager || manager._qrWholePages) return;
+    manager._qrWholePages = true;
+    var next = manager.next, prev = manager.prev;
+    var goTo = function (page, delta) {
+        manager.scrollTo(page * delta, 0, true);
+        manager.scrollLeft = manager.container.scrollLeft;
+    };
+    manager.next = function () {
+        var at = pagedScroll(manager);
+        if (at && at.current + 1 < at.total) return goTo(at.current + 1, at.delta);
+        return next.apply(manager, arguments);
+    };
+    manager.prev = function () {
+        var at = pagedScroll(manager);
+        if (at && at.current > 0) return goTo(at.current - 1, at.delta);
+        if (at) manager.container.scrollLeft = 0;
+        return prev.apply(manager, arguments);
+    };
+}
+
 async function displayExactCfi(r, cfi) {
     await r.display(cfi);
     for (var attempt = 0; attempt < 5; attempt++) {
@@ -500,6 +539,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     if (initialLayout && typeof initialLayout.gap === "number") renderOptions.gap = initialLayout.gap;
     var rendition = book.renderTo(elementId, renderOptions);
     window.epubRendition = rendition;
+    rendition.started.then(function () { turnWholePages(rendition.manager); });
 
     // Un único tema base: todo el texto hereda el color del body. El color y el fondo de cada tema se aplican con
     // themes.override (estilo en línea con !important que epub.js reaplica a cada capítulo nuevo). Antes había tres
@@ -648,6 +688,10 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
                 if (location.start.displayed) {
                     chapterPage = location.start.displayed.page || 0;
                     chapterPages = location.start.displayed.total || 0;
+                    var at = rendition.manager && pagedScroll(rendition.manager);
+                    if (at && rendition.manager.views.length === 1) {
+                        chapterPage = Math.min(at.current * (rendition.manager.layout.divisor || 1) + 1, chapterPages);
+                    }
                 }
             } catch (e) {}
             // Índice del capítulo en el spine: el lector marca con él el capítulo actual del índice

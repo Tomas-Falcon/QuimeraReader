@@ -32,12 +32,14 @@ public class SeriesController : ControllerBase
 
     // Libro dentro de una saga o universo (lo justo para pintar la tarjeta)
     internal static IQueryable<object> ProjectBooks(IQueryable<Book> books, int userId) => books
-        .OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesVolume).ThenBy(b => b.Title)
+        // Los capítulos sueltos, detrás de los tomos: el 3 de unos y otros no es el mismo sitio de la historia
+        .OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesNumberUnit == "chapter").ThenBy(b => b.SeriesVolume).ThenBy(b => b.Title)
         .Select(b => new
         {
             b.Id,
             b.Title,
             b.SeriesVolume,
+            b.SeriesNumberUnit,
             Authors = b.Authors.Where(a => a.Author != null).Select(a => a.Author!.Name).ToList(),
             HasCover = b.CoverImagePath != null && b.CoverImagePath != "",
             b.CoverVersion,
@@ -80,7 +82,7 @@ public class SeriesController : ControllerBase
                 BookCount = s.Books.Count(),
                 // Portada del primer volumen que la tenga
                 SampleBookId = s.Books.Where(b => b.CoverImagePath != null && b.CoverImagePath != "")
-                    .OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesVolume).ThenByDescending(b => b.Id)
+                    .OrderBy(b => b.SeriesVolume == null).ThenBy(b => b.SeriesNumberUnit == "chapter").ThenBy(b => b.SeriesVolume).ThenByDescending(b => b.Id)
                     .Select(b => (int?)b.Id).FirstOrDefault()
             })
             .ToListAsync();

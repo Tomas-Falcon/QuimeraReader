@@ -39,6 +39,10 @@
             <p class="mt-3 text-muted">@TranslationService["Authors_Loading"]</p>
         </div>
     }
+    else if (IsOffline && !FilteredAuthors.Any() && string.IsNullOrWhiteSpace(_searchQuery))
+    {
+        <OfflineNotice />
+    }
     else if (!FilteredAuthors.Any())
     {
         <div class="empty-state text-center py-5">
@@ -68,7 +72,7 @@
                         <div class="author-cover position-relative" style="aspect-ratio: 1; background: var(--qr-surface-2);">
                             @if (!string.IsNullOrEmpty(author.SampleCoverUrl))
                             {
-                                <img src="@BookService.GetMediaUrl(author.SampleCoverUrl)" alt="@author.Name" loading="lazy" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px);" />
+                                <SampleCover Url="@author.SampleCoverUrl" Alt="@author.Name" Style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px);" />
                                 <div class="position-absolute top-50 start-50 translate-middle text-center">
                                     <div class="qr-avatar rounded-circle d-flex align-items-center justify-content-center shadow-lg mx-auto qr-tile-avatar">
                                         <span class="fw-bold fs-3">@(author.Name.FirstOrDefault())</span>
@@ -122,6 +126,8 @@
     private HashSet<int> _selectedAuthorIds = new();
 
     private IEnumerable<Author> FilteredAuthors => authors ?? Enumerable.Empty<Author>();
+
+    protected override Task OnConnectionChangedAsync() => LoadDataAsync();
 
     protected override async Task OnInitializedAsync()
     {

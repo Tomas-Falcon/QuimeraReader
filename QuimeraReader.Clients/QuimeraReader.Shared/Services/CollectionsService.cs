@@ -6,22 +6,32 @@ namespace QuimeraReader.Shared.Services;
 public class CollectionsService
 {
     private readonly HttpClient _httpClient;
+    private readonly CachedReads _reads;
 
-    public CollectionsService(HttpClient httpClient)
+    public CollectionsService(HttpClient httpClient, CachedReads reads)
     {
         _httpClient = httpClient;
+        _reads = reads;
     }
 
     public async Task<List<SeriesSummary>> GetSeriesAsync(string? search = null, int offset = 0, int limit = 60, bool withoutUniverse = false)
     {
         var url = $"api/series?offset={offset}&limit={limit}";
-        if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search.Trim())}";
         if (withoutUniverse) url += "&withoutUniverse=true";
-        return await _httpClient.GetFromJsonAsync<List<SeriesSummary>>(url) ?? new();
+        if (string.IsNullOrWhiteSpace(search)) return (await _reads.GetAsync<List<SeriesSummary>>(url)).Value ?? new();
+        try
+        {
+            return await _httpClient.GetFromJsonAsync<List<SeriesSummary>>($"{url}&search={Uri.EscapeDataString(search.Trim())}") ?? new();
+        }
+        catch (Exception ex) when (ServerReachability.IsConnectionFailure(ex))
+        {
+            // Sin conexión se busca entre las guardadas
+            var stored = await _reads.GetStoredAsync<List<SeriesSummary>>(url) ?? throw new ServerUnreachableException(ex);
+            return stored.Where(s => s.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        }
     }
 
-    public Task<SeriesDetail?> GetSeriesByIdAsync(int id) =>
-        _httpClient.GetFromJsonAsync<SeriesDetail>($"api/series/{id}");
+    public async Task<SeriesDetail?> GetSeriesByIdAsync(int id) => (await _reads.GetAsync<SeriesDetail>($"api/series/{id}")).Value;
 
     public async Task AssignSeriesToUniverseAsync(int seriesId, int? universeId)
     {
@@ -30,10 +40,9 @@ public class CollectionsService
     }
 
     public async Task<List<UniverseSummary>> GetUniversesAsync() =>
-        await _httpClient.GetFromJsonAsync<List<UniverseSummary>>("api/universes") ?? new();
+        (await _reads.GetAsync<List<UniverseSummary>>("api/universes")).Value ?? new();
 
-    public Task<UniverseDetail?> GetUniverseAsync(int id) =>
-        _httpClient.GetFromJsonAsync<UniverseDetail>($"api/universes/{id}");
+    public async Task<UniverseDetail?> GetUniverseAsync(int id) => (await _reads.GetAsync<UniverseDetail>($"api/universes/{id}")).Value;
 
     public async Task<List<UniverseSuggestion>> GetSuggestionsAsync() =>
         await _httpClient.GetFromJsonAsync<List<UniverseSuggestion>>("api/universes/suggestions") ?? new();

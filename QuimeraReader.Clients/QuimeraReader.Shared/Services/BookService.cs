@@ -12,6 +12,14 @@ public interface IBookService
 {
     Task<PaginatedResult<Book>> GetBooksAsync(int page = 1, int pageSize = 50, string? search = null, int[]? categoryIds = null, string? readingStatus = null, int? skip = null, int? take = null, bool? isAvailableOffline = null, string? sortBy = null, string? author = null, string? category = null);
     Task<Book?> GetBookAsync(int id);
+    /// <summary>
+    /// Para el lector: un libro descargado se abre enseguida aunque la conexión vaya mal (se espera al servidor solo un momento).
+    /// </summary>
+    Task<OpenedBook> GetBookForReadingAsync(int id);
+    /// <summary>El libro está descargado en este dispositivo y se puede leer sin conexión.</summary>
+    Task<bool> IsOnDeviceAsync(int id);
+    /// <summary>Termina cuando ya se pueden consultar las descargas (al abrir la app tarda unos segundos).</summary>
+    Task DownloadsReady { get; }
     Book? GetCachedBook(int id);
     List<Book>? GetCachedStatusBooks(string readingStatus);
     List<Book>? GetCachedRecommendations();
@@ -53,6 +61,9 @@ public interface IBookService
     Task<PageManifestDto?> GetPageManifestAsync(int bookId);
 }
 
+/// <summary>Un libro para abrirlo en el lector. FromDevice: el servidor no contestó a tiempo y su posición aún puede ser más nueva.</summary>
+public sealed record OpenedBook(Book? Book, bool FromDevice);
+
 public class BookService : IBookService
 {
     private readonly HttpClient _httpClient;
@@ -60,6 +71,8 @@ public class BookService : IBookService
     private readonly INetworkStateService _networkState;
     private readonly IServiceProvider _serviceProvider;
     private readonly IServerConfigService _serverConfig;
+    private readonly CachedReads _reads;
+    private readonly PendingReadingSender _pending;
 
     private static readonly ConcurrentDictionary<int, Book> _bookCache = new();
     private static readonly ConcurrentDictionary<string, (PaginatedResult<Book> Result, DateTime Timestamp)> _queryCache = new();
@@ -71,8 +84,10 @@ public class BookService : IBookService
     private static List<Book>? _recommendationsCache;
     private static DateTime _recommendationsCacheTime = DateTime.MinValue;
 
-    public BookService(HttpClient httpClient, ILogger<BookService> logger, INetworkStateService networkState, IServiceProvider serviceProvider, IServerConfigService serverConfig)
+    public BookService(HttpClient httpClient, ILogger<BookService> logger, INetworkStateService networkState, IServiceProvider serviceProvider, IServerConfigService serverConfig, CachedReads reads, PendingReadingSender pending)
     {
+        _reads = reads;
+        _pending = pending;
         _httpClient = httpClient;
         _logger = logger;
         _networkState = networkState;
@@ -81,6 +96,8 @@ public class BookService : IBookService
     }
 
     private ILocalBookRepository? GetLocalRepo() => _serviceProvider.GetService<ILocalBookRepository>();
+
+    public Task DownloadsReady => GetLocalRepo()?.Ready ?? Task.CompletedTask;
 
     public string BaseAddress => _httpClient.BaseAddress?.ToString() ?? "";
 
@@ -132,6 +149,9 @@ public class BookService : IBookService
         _categoriesCache = null;
         _authorsCache = null;
         _recommendationsCache = null;
+        _reads.Clear();
+        _serviceProvider.GetService<CoverDiskCache>()?.Clear();
+        OfflineWarmup.Reset();
     }
 
     public void InvalidateCache()
@@ -163,13 +183,12 @@ public class BookService : IBookService
 
     public async Task<PaginatedResult<Book>> GetBooksAsync(int page = 1, int pageSize = 50, string? search = null, int[]? categoryIds = null, string? readingStatus = null, int? skip = null, int? take = null, bool? isAvailableOffline = null, string? sortBy = null, string? author = null, string? category = null)
     {
-        var network = _serviceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.INetworkStateService)) as QuimeraReader.Shared.Interfaces.INetworkStateService;
-        var localRepo = _serviceProvider.GetService(typeof(QuimeraReader.Shared.Interfaces.ILocalBookRepository)) as QuimeraReader.Shared.Interfaces.ILocalBookRepository;
+        // "Leyendo", "Leídos" y las páginas de autor y género se guardan en el dispositivo para verlas sin conexión
+        bool keep = string.IsNullOrWhiteSpace(search) && categoryIds is not { Length: > 0 }
+            && (!string.IsNullOrWhiteSpace(readingStatus) || !string.IsNullOrWhiteSpace(author) || !string.IsNullOrWhiteSpace(category));
 
-        if (network != null && network.IsOffline && localRepo != null)
-        {
-            return await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
-        }
+        Task<PaginatedResult<Book>> FromDevice() => GetDeviceBooksAsync(keep, page, pageSize, search, categoryIds, readingStatus, skip, take, sortBy, author, category);
+        if (_networkState.IsOffline) return await FromDevice();
 
         string catsKey = categoryIds != null && categoryIds.Length > 0 ? string.Join(",", categoryIds) : "";
         string cacheKey = $"{page}|{pageSize}|{search ?? ""}|{catsKey}|{readingStatus ?? ""}|{skip}|{take}|{isAvailableOffline}|{sortBy}|{author}|{category}";
@@ -182,24 +201,14 @@ public class BookService : IBookService
         var sw = Stopwatch.StartNew();
         try
         {
-            var url = $"api/Books?page={page}&pageSize={pageSize}";
-            if (skip.HasValue) url += $"&skip={skip.Value}";
-            if (take.HasValue) url += $"&take={take.Value}";
-            if (!string.IsNullOrWhiteSpace(search))
+            var url = BooksUrl(page, pageSize, search, categoryIds, readingStatus, skip, take, isAvailableOffline, sortBy, author, category);
+            PaginatedResult<Book>? response;
+            if (keep)
             {
-                url += $"&search={Uri.EscapeDataString(search)}";
+                (response, var stored) = await _reads.GetAsync<PaginatedResult<Book>>(url);
+                if (stored) return await FromDevice();
             }
-            if (categoryIds != null && categoryIds.Any())
-            {
-                foreach (var cid in categoryIds) url += $"&categoryIds={cid}";
-            }
-            if (!string.IsNullOrWhiteSpace(readingStatus)) url += $"&readingStatus={readingStatus}";
-            if (isAvailableOffline.HasValue) url += $"&isAvailableOffline={isAvailableOffline.Value.ToString().ToLowerInvariant()}";
-            if (!string.IsNullOrWhiteSpace(sortBy)) url += $"&sortBy={Uri.EscapeDataString(sortBy)}";
-            if (!string.IsNullOrWhiteSpace(author)) url += $"&author={Uri.EscapeDataString(author)}";
-            if (!string.IsNullOrWhiteSpace(category)) url += $"&category={Uri.EscapeDataString(category)}";
-
-            var response = await _httpClient.GetFromJsonAsync<PaginatedResult<Book>>(url);
+            else response = await _httpClient.GetFromJsonAsync<PaginatedResult<Book>>(url);
             sw.Stop();
             if (sw.ElapsedMilliseconds > 1500)
             {
@@ -227,98 +236,168 @@ public class BookService : IBookService
             sw.Stop();
             _logger.LogWarning(ex, "[BookService] Error tras {ElapsedMs}ms en GET api/Books (Status={Status}, Skip={Skip}). Usando caché/local.", sw.ElapsedMilliseconds, readingStatus, skip);
 
-            if (_queryCache.TryGetValue(cacheKey, out var staleCache))
-            {
-                return staleCache.Result with { ServerUnreachable = true };
-            }
-
-            if (localRepo != null)
-            {
-                try
-                {
-                    var local = await GetOfflineFilteredBooksAsync(localRepo, page, pageSize, search, readingStatus, skip, take);
-                    return local with { ServerUnreachable = true };
-                }
-                catch { }
-            }
-            return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = 0, Data = [], ServerUnreachable = true };
+            return await FromDevice();
         }
     }
 
-    private async Task<PaginatedResult<Book>> GetOfflineFilteredBooksAsync(
-        QuimeraReader.Shared.Interfaces.ILocalBookRepository localRepo,
-        int page, int pageSize, string? search, string? readingStatus, int? skip, int? take)
+    private static string BooksUrl(int page, int pageSize, string? search, int[]? categoryIds, string? readingStatus, int? skip, int? take, bool? isAvailableOffline, string? sortBy, string? author, string? category)
     {
-        var localBooks = await localRepo.GetOfflineBooksAsync();
-        foreach (var b in localBooks) CacheBookItem(b);
-        var filtered = localBooks.AsEnumerable();
-        
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            filtered = filtered.Where(b => 
-                (b.Title != null && b.Title.Contains(search, StringComparison.OrdinalIgnoreCase)) ||
-                (b.Authors != null && b.Authors.Any(a => a.Contains(search, StringComparison.OrdinalIgnoreCase))));
-        }
-        
-        if (!string.IsNullOrWhiteSpace(readingStatus))
-        {
-            filtered = filtered.Where(b => string.Equals(b.ReadingStatus, readingStatus, StringComparison.OrdinalIgnoreCase));
-        }
-
-        var totalCount = filtered.Count();
-        var data = filtered.Skip(skip ?? ((page - 1) * pageSize)).Take(take ?? pageSize).ToArray();
-        return new PaginatedResult<Book> { Page = page, PageSize = pageSize, Total = totalCount, Data = data };
+        var url = $"api/Books?page={page}&pageSize={pageSize}";
+        if (skip.HasValue) url += $"&skip={skip.Value}";
+        if (take.HasValue) url += $"&take={take.Value}";
+        if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search)}";
+        foreach (var cid in categoryIds ?? []) url += $"&categoryIds={cid}";
+        if (!string.IsNullOrWhiteSpace(readingStatus)) url += $"&readingStatus={readingStatus}";
+        if (isAvailableOffline.HasValue) url += $"&isAvailableOffline={isAvailableOffline.Value.ToString().ToLowerInvariant()}";
+        if (!string.IsNullOrWhiteSpace(sortBy)) url += $"&sortBy={Uri.EscapeDataString(sortBy)}";
+        if (!string.IsNullOrWhiteSpace(author)) url += $"&author={Uri.EscapeDataString(author)}";
+        if (!string.IsNullOrWhiteSpace(category)) url += $"&category={Uri.EscapeDataString(category)}";
+        return url;
     }
 
-    public async Task<Book?> GetBookAsync(int id)
+    /// <summary>Tamaño con el que se piden todos los libros de un estado ("Leídos").</summary>
+    public const int FullStatusPageSize = 1000;
+
+    /// <summary>
+    /// La misma consulta sin servidor. La lista entera se arma cada vez (guardado + descargado) y de ahí sale la página
+    /// pedida: así "cargar más" nunca repite libros.
+    /// </summary>
+    private async Task<PaginatedResult<Book>> GetDeviceBooksAsync(bool keep, int page, int pageSize, string? search, int[]? categoryIds, string? readingStatus, int? skip, int? take, string? sortBy, string? author, string? category)
+    {
+        PaginatedResult<Book>? stored = null;
+        if (keep)
+        {
+            int? first = skip.HasValue ? 0 : null;
+            stored = await _reads.GetStoredAsync<PaginatedResult<Book>>(BooksUrl(1, pageSize, null, null, readingStatus, first, take, null, sortBy, author, category))
+                ?? await _reads.GetStoredAsync<PaginatedResult<Book>>(BooksUrl(1, pageSize, null, null, readingStatus, first, take, null, null, author, category));
+            // La lista completa del estado (la de "Leídos", que se guarda al sincronizar) si esta fila no se llegó a ver
+            if (stored == null && !string.IsNullOrWhiteSpace(readingStatus) && string.IsNullOrWhiteSpace(author) && string.IsNullOrWhiteSpace(category))
+                stored = await _reads.GetStoredAsync<PaginatedResult<Book>>(BooksUrl(1, FullStatusPageSize, null, null, readingStatus, null, null, null, null, null, null));
+        }
+        foreach (var b in stored?.Data ?? []) _pending.WithPending(b);
+
+        // Recién abierta la app la base local tarda: si hay una lista guardada se enseña ya y las descargas se suman
+        // cuando está lista (ver DownloadsReady)
+        List<Book> local = new();
+        try { if ((stored == null || DownloadsReady.IsCompleted) && GetLocalRepo() is { } repo) local = await repo.GetOfflineBooksAsync(); }
+        catch (Exception ex) { _logger.LogWarning(ex, "[BookService] No se pudieron leer los libros descargados"); }
+
+        List<string>? categoryNames = null;
+        if (categoryIds is { Length: > 0 })
+            categoryNames = (await GetCategoriesAsync()).Where(c => categoryIds.Contains(c.Id)).Select(c => c.Name).ToList();
+
+        var books = OfflineCatalog.Merge(stored?.Data ?? [], local, b => OfflineCatalog.Matches(b, search, readingStatus, author, category, categoryNames));
+        if (sortBy == "Title") books = books.OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        else if (sortBy == "Author") books = books.OrderBy(b => b.Authors.FirstOrDefault(), StringComparer.CurrentCultureIgnoreCase).ToList();
+        foreach (var b in books) CacheBookItem(b);
+
+        return new PaginatedResult<Book>
+        {
+            Page = page,
+            PageSize = pageSize,
+            Total = books.Count,
+            Data = books.Skip(skip ?? ((page - 1) * pageSize)).Take(take ?? pageSize).ToArray(),
+            ServerUnreachable = true
+        };
+    }
+
+    public async Task<Book?> GetBookAsync(int id) =>
+        (_networkState.IsOffline ? null : await FetchBookAsync(id)) ?? await GetDeviceBookAsync(id);
+
+    /// <summary>El libro según el servidor (con lo leído aquí que aún no sabe), o null si no contesta.</summary>
+    private async Task<Book?> FetchBookAsync(int id)
     {
         var sw = Stopwatch.StartNew();
         try
         {
-            if (_networkState.IsOffline)
-            {
-                var localRepo = GetLocalRepo();
-                if (localRepo != null)
-                {
-                    var localBook = await localRepo.GetBookByIdAsync(id);
-                    if (localBook != null) CacheBookItem(localBook);
-                    return localBook ?? GetCachedBook(id);
-                }
-                return GetCachedBook(id);
-            }
-
-            var book = await _httpClient.GetFromJsonAsync<Book>($"api/Books/{id}");
-            sw.Stop();
+            var (book, stored) = await _reads.GetAsync<Book>($"api/Books/{id}");
+            if (stored || book == null) return null;
             if (sw.ElapsedMilliseconds > 1500)
             {
                 _logger.LogWarning("[BookService] Petición lenta ({ElapsedMs}ms): GET api/Books/{BookId}", sw.ElapsedMilliseconds, id);
             }
-            if (book != null)
-            {
-                CacheBookItem(book);
-            }
+            book = _pending.WithPending(book);
+            CacheBookItem(book);
             return book;
         }
         catch (Exception ex)
         {
-            sw.Stop();
-            _logger.LogError(ex, "[BookService] Error tras {ElapsedMs}ms obteniendo libro ID: {BookId}. Usando versión en caché/local.", sw.ElapsedMilliseconds, id);
-            var localRepo = GetLocalRepo();
-            if (localRepo != null)
-            {
-                try
-                {
-                    var localBook = await localRepo.GetBookByIdAsync(id);
-                    if (localBook != null)
-                    {
-                        CacheBookItem(localBook);
-                        return localBook;
-                    }
-                }
-                catch { }
-            }
-            return GetCachedBook(id);
+            _logger.LogWarning(ex, "[BookService] Error tras {ElapsedMs}ms obteniendo libro ID: {BookId}. Usando versión en caché/local.", sw.ElapsedMilliseconds, id);
+            return null;
         }
+    }
+
+    private async Task<Book?> GetDeviceBookAsync(int id)
+    {
+        if (await GetDownloadedBookAsync(id) is { } downloaded)
+        {
+            CacheBookItem(downloaded);
+            return downloaded;
+        }
+        // Las listas no traen el formato: si solo se vio en una, el detalle guardado es más completo
+        var cached = GetCachedBook(id);
+        if (cached?.Format != null) return cached;
+        if (await _reads.GetStoredAsync<Book>($"api/Books/{id}") is not { } stored) return cached;
+        stored = _pending.WithPending(stored);
+        CacheBookItem(stored);
+        return stored;
+    }
+
+    private async Task<Book?> GetDownloadedBookAsync(int id)
+    {
+        if (GetLocalRepo() is not { } repo) return null;
+        try
+        {
+            return await repo.GetBookByIdAsync(id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[BookService] No se pudo leer la copia local del libro {BookId}", id);
+            return null;
+        }
+    }
+
+    public async Task<bool> IsOnDeviceAsync(int id) => await GetDownloadedBookAsync(id) is { } book && await HasReadableCopyAsync(book);
+
+    private async Task<bool> HasReadableCopyAsync(Book book)
+    {
+        if (book.IsPageBook) return _serviceProvider.GetService<IOfflinePageStore>() is { } pages && await pages.GetAsync(book.Id) != null;
+        // En la web la copia está en IndexedDB y la ruta es solo un marcador
+        static bool Exists(string? path) => !string.IsNullOrEmpty(path) && (OperatingSystem.IsBrowser() || File.Exists(path));
+        return Exists(book.LocalEpubPath) || Exists(book.LocalAudioPath);
+    }
+
+    // Lo que se espera al servidor antes de abrir un libro que ya está en el dispositivo
+    private static readonly TimeSpan OpenPatience = TimeSpan.FromMilliseconds(1200);
+
+    public async Task<OpenedBook> GetBookForReadingAsync(int id)
+    {
+        var downloaded = await GetDownloadedBookAsync(id);
+        if (downloaded == null || !await HasReadableCopyAsync(downloaded)) return new OpenedBook(await GetBookAsync(id), false);
+
+        Book? book = null;
+        if (!_networkState.IsOffline)
+        {
+            var fetch = FetchBookAsync(id);
+            await Task.WhenAny(fetch, Task.Delay(OpenPatience));
+            if (fetch.IsCompleted) book = await fetch;
+        }
+        if (book == null)
+        {
+            CacheBookItem(downloaded);
+            return new OpenedBook(downloaded, true);
+        }
+
+        // Leído aquí después que en el servidor (sin conexión, aún sin sincronizar): se sigue por lo de aquí
+        if (downloaded.LastReadAt is { } here && (book.LastReadAt is not { } there || ReadingContinuity.AsUtc(here) > ReadingContinuity.AsUtc(there)))
+        {
+            book.CurrentEpubCfi = downloaded.CurrentEpubCfi;
+            book.PercentageCompleted = downloaded.PercentageCompleted;
+            book.CurrentAudioPosition = downloaded.CurrentAudioPosition;
+            book.CurrentAudioTrackNumber = downloaded.CurrentAudioTrackNumber;
+            book.LastReadAt = downloaded.LastReadAt;
+        }
+        return new OpenedBook(book, false);
     }
 
     public async Task<IEnumerable<Category>> GetCategoriesAsync(bool forceRefresh = false)
@@ -330,20 +409,17 @@ public class BookService : IBookService
 
         try
         {
-            if (!_networkState.IsOffline)
+            var (list, stored) = await _reads.GetAsync<List<Category>>("api/Books/categories");
+            if (list is { Count: > 0 })
             {
-                var list = (await _httpClient.GetFromJsonAsync<IEnumerable<Category>>("api/Books/categories"))?.ToList() ?? new List<Category>();
-                if (list.Count > 0)
-                {
-                    _categoriesCache = list;
-                    _categoriesCacheTime = DateTime.UtcNow;
-                    return list;
-                }
+                _categoriesCache = list;
+                if (!stored) _categoriesCacheTime = DateTime.UtcNow;
+                return list;
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[BookService] Error obteniendo categorías del servidor. Usando caché/local.");
+            _logger.LogWarning(ex, "[BookService] Error obteniendo categorías del servidor. Usando caché/local.");
         }
 
         if (_categoriesCache != null && _categoriesCache.Count > 0)
@@ -388,27 +464,48 @@ public class BookService : IBookService
             return _authorsCache;
         }
 
+        // La búsqueda se hace en el servidor: hay decenas de miles de autores y no caben en el cliente
+        var url = $"api/Books/authors?offset={offset}&limit={limit}";
+        List<Author>? stored = null;
         try
         {
-            if (!_networkState.IsOffline)
+            if (string.IsNullOrWhiteSpace(search))
             {
-                // La búsqueda se hace en el servidor: hay decenas de miles de autores y no caben en el cliente
-                var url = $"api/Books/authors?offset={offset}&limit={limit}";
-                if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search.Trim())}";
-                var list = (await _httpClient.GetFromJsonAsync<IEnumerable<Author>>(url))?.ToList() ?? new List<Author>();
-                if (cacheable)
+                var (list, fromDevice) = await _reads.GetAsync<List<Author>>(url);
+                if (!fromDevice)
                 {
-                    _authorsCache = list;
-                    _authorsCacheTime = DateTime.UtcNow;
+                    if (cacheable)
+                    {
+                        _authorsCache = list;
+                        _authorsCacheTime = DateTime.UtcNow;
+                    }
+                    return list ?? new List<Author>();
                 }
-                return list;
+                stored = list;
+            }
+            else
+            {
+                return await _httpClient.GetFromJsonAsync<List<Author>>($"{url}&search={Uri.EscapeDataString(search.Trim())}") ?? new List<Author>();
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[BookService] Error obteniendo autores.");
+            _logger.LogWarning(ex, "[BookService] Error obteniendo autores. Usando lo guardado.");
         }
-        return cacheable && _authorsCache != null ? _authorsCache : Enumerable.Empty<Author>();
+
+        if (offset > 0) return stored ?? Enumerable.Empty<Author>();
+        stored ??= await _reads.GetStoredAsync<List<Author>>(url) ?? new List<Author>();
+        // Sin servidor: los guardados y los de los libros descargados (con Id negativo, que no choca con los reales)
+        var known = stored.Select(a => a.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<Book> downloaded = new();
+        try { if (DownloadsReady.IsCompleted && GetLocalRepo() is { } repo) downloaded = await repo.GetOfflineBooksAsync(); } catch { }
+        var local = downloaded.SelectMany(b => b.Authors, (b, name) => (Book: b, Name: name))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Name) && !known.Contains(x.Name))
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select((g, i) => new Author { Id = -(i + 1), Name = g.Key, BookCount = g.Count(), SampleCoverUrl = g.First().Book.CoverUrl });
+        return stored.Concat(local)
+            .Where(a => string.IsNullOrWhiteSpace(search) || a.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 
     public async Task<string> GetSyncMapAsync(int id)
@@ -505,13 +602,10 @@ public class BookService : IBookService
                 catch { }
             }
 
-            if (_networkState.IsOffline)
-            {
-                return;
-            }
             var request = new UpdatePositionRequest { CurrentEpubCfi = epubCfi, CurrentAudioPosition = audioPosition, PercentageCompleted = percentage, CurrentAudioTrackNumber = audioTrackNumber, ReadAt = readAt };
-            var response = await _httpClient.PostAsJsonAsync($"api/Books/{bookId}/positions", request);
-            response.EnsureSuccessStatusCode();
+            // Primero a la lista de pendientes (en disco): si se va la conexión o se cierra la app no se pierde, también
+            // en los libros que se leen sin haberlos descargado
+            await _pending.SavePositionAsync(bookId, request, sendNow: !_networkState.IsOffline);
         }
         catch (Exception ex)
         { 
@@ -528,21 +622,18 @@ public class BookService : IBookService
 
         try
         {
-            if (!_networkState.IsOffline)
+            var (results, stored) = await _reads.GetAsync<List<Book>>("api/Books/recommendations");
+            if (results is { Count: > 0 })
             {
-                var results = await _httpClient.GetFromJsonAsync<List<Book>>("api/Books/recommendations") ?? new List<Book>();
-                if (results.Count > 0)
-                {
-                    foreach (var b in results) CacheBookItem(b);
-                    _recommendationsCache = results;
-                    _recommendationsCacheTime = DateTime.UtcNow;
-                }
-                return results;
+                foreach (var b in results) CacheBookItem(b);
+                _recommendationsCache = results;
+                if (!stored) _recommendationsCacheTime = DateTime.UtcNow;
             }
+            return results ?? new List<Book>();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[BookService] Error obteniendo recomendaciones.");
+            _logger.LogWarning(ex, "[BookService] Error obteniendo recomendaciones.");
         }
         return _recommendationsCache ?? new List<Book>();
     }
@@ -837,7 +928,15 @@ public class BookService : IBookService
 
         if (_networkState.IsOffline) return;
 
-        var response = await _httpClient.PostAsJsonAsync($"api/Books/{bookId}/epub-locations", locationsJson);
-        response.EnsureSuccessStatusCode();
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync($"api/Books/{bookId}/epub-locations", locationsJson);
+            response.EnsureSuccessStatusCode();
+        }
+        catch (Exception ex)
+        {
+            // Solo ahorra calcular las páginas la próxima vez: no es motivo para un error en el lector
+            _logger.LogWarning(ex, "[BookService] No se pudieron guardar las páginas calculadas del libro {BookId}", bookId);
+        }
     }
 }

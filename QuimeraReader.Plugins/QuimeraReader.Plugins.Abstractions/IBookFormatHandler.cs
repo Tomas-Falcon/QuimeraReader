@@ -109,6 +109,20 @@ public enum PageFlow
     Continuous,
 }
 
+/// <summary>
+/// Qué cuenta el número de un libro dentro de su serie (contrato 1.4). Las apps lo escriben ("Tomo 3", "Cap. 120") y
+/// ordenan los capítulos sueltos detrás de los tomos: el tomo 3 y el capítulo 3 no son lo mismo.
+/// </summary>
+public enum SeriesNumberUnit
+{
+    /// <summary>No se sabe: las apps enseñan solo el número ("#3").</summary>
+    Unspecified,
+    Volume,
+    /// <summary>Un número suelto de una serie periódica ("#3").</summary>
+    Issue,
+    Chapter,
+}
+
 /// <summary>Metadatos incrustados en el archivo. Todo es opcional: lo que falte lo completan los proveedores.</summary>
 public sealed record BookFileMetadata
 {
@@ -123,6 +137,8 @@ public sealed record BookFileMetadata
     public double? SeriesVolume { get; init; }
     /// <summary>Último número si el archivo reúne varios ("#14-19": <see cref="SeriesVolume"/> 14 y este 19). Contrato 1.1.</summary>
     public double? SeriesVolumeEnd { get; init; }
+    /// <summary>Si <see cref="SeriesVolume"/> es un tomo, un número suelto o un capítulo. Contrato 1.4.</summary>
+    public SeriesNumberUnit SeriesNumberUnit { get; init; }
     /// <summary>
     /// Universo de la serie ("DC", "Marvel", "Image"): agrupa series. El núcleo se lo pone a la saga si aún no tiene
     /// uno, o al libro si no tiene saga. Contrato 1.1.

@@ -6,6 +6,9 @@
 
     function invoke(method) {
         var args = Array.prototype.slice.call(arguments, 1);
+        // Mientras se ve la pantalla de carga .NET puede no estar conectado a la página: una llamada en ese hueco lanza
+        // una excepción allí, se pierde el primer dibujado y la app se quedaba en el logo hasta cerrarla
+        if (document.querySelector('.qr-boot')) return Promise.reject(new Error('not ready'));
         try {
             if (!window.DotNet || !window.DotNet.invokeMethodAsync) return Promise.reject(new Error('not ready'));
             return window.DotNet.invokeMethodAsync.apply(window.DotNet, [ASSEMBLY, method].concat(args));

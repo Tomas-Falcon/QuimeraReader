@@ -1,37 +1,31 @@
-using System;
-using System.Threading.Tasks;
 using Microsoft.Maui.Networking;
-using QuimeraReader.Shared.Interfaces;
 using Microsoft.Maui.Storage;
+using QuimeraReader.Shared.Services;
 
-namespace QuimeraReader.Mobile.Services
+namespace QuimeraReader.Mobile.Services;
+
+/// <summary>
+/// Android y Windows. Lo que dice el sistema no basta: con una VPN (Tailscale) sigue viendo red aunque no haya wifi,
+/// así que quien decide es <see cref="ServerReachability"/>.
+/// </summary>
+public class MauiNetworkStateService : ReachabilityNetworkState
 {
-    public class MauiNetworkStateService : INetworkStateService
+    private const string ForceOfflineKey = "ForceOffline";
+
+    public MauiNetworkStateService(ServerReachability reachability) : base(reachability)
     {
-        public bool IsOffline => IsForceOffline || 
-            (Connectivity.Current.NetworkAccess != NetworkAccess.Internet && 
-             Connectivity.Current.NetworkAccess != NetworkAccess.Local && 
-             Connectivity.Current.NetworkAccess != NetworkAccess.ConstrainedInternet);
-        public bool IsForceOffline { get; private set; }
-
-        public event Action? OnNetworkStateChanged;
-
-        public MauiNetworkStateService()
-        {
-            Connectivity.Current.ConnectivityChanged += (s, e) => OnNetworkStateChanged?.Invoke();
-        }
-
-        public Task InitializeAsync()
-        {
-            IsForceOffline = Preferences.Default.Get("ForceOffline", false);
-            return Task.CompletedTask;
-        }
-
-        public void SetForceOffline(bool forceOffline)
-        {
-            IsForceOffline = forceOffline;
-            Preferences.Default.Set("ForceOffline", forceOffline);
-            OnNetworkStateChanged?.Invoke();
-        }
+        Connectivity.Current.ConnectivityChanged += (_, e) => DeviceNetworkChanged(HasNetwork(e.NetworkAccess));
+        if (!HasNetwork(Connectivity.Current.NetworkAccess)) reachability.MarkDown();
     }
+
+    private static bool HasNetwork(NetworkAccess access) =>
+        access is NetworkAccess.Internet or NetworkAccess.Local or NetworkAccess.ConstrainedInternet;
+
+    public override Task InitializeAsync()
+    {
+        IsForceOffline = Preferences.Default.Get(ForceOfflineKey, false);
+        return Task.CompletedTask;
+    }
+
+    protected override void SaveForceOffline(bool forceOffline) => Preferences.Default.Set(ForceOfflineKey, forceOffline);
 }

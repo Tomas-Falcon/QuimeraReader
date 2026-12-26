@@ -58,6 +58,9 @@ public sealed record MetadataQuery
     /// <summary>Número dentro de la saga (tomo, número del cómic…).</summary>
     public double? SeriesNumber { get; init; }
 
+    /// <summary>Si <see cref="SeriesNumber"/> es un tomo, un número suelto o un capítulo, si se sabe. Contrato 1.4.</summary>
+    public SeriesNumberUnit SeriesNumberUnit { get; init; }
+
     public IReadOnlyList<string> Authors { get; init; } = [];
     public IReadOnlyList<string> Isbns { get; init; } = [];
 

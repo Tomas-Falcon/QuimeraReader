@@ -38,13 +38,24 @@ public class Program
             var defaultUrl = "http://localhost:5000/";
             var url = config.ServerUrl ?? defaultUrl;
             // La sesión va como Bearer (token protegido con DPAPI); el handler la lee en cada petición
-            return new HttpClient(new AuthHeaderHandler(() => config.AuthToken, new HttpClientHandler()))
+            var network = sp.GetRequiredService<INetworkStateService>();
+            return new HttpClient(new AuthHeaderHandler(() => config.AuthToken, new HttpClientHandler(),
+                sp.GetRequiredService<ServerReachability>(), () => network.IsOffline))
             {
                 BaseAddress = new Uri(url),
                 Timeout = TimeSpan.FromSeconds(60)
             };
         });
         appBuilder.Services.AddScoped<AuthStateService>();
+
+        // Lo último que mandó el servidor (listas, portadas) y lo leído sin enviar: para usar la app sin conexión
+        appBuilder.Services.AddSingleton(new ServerReachability(ServerProbe.Create(() => DesktopServerConfigService.CurrentServerUrl)));
+        appBuilder.Services.AddSingleton(new CoverDiskCache(Path.Combine(DesktopStorage.AppDataDirectory, "covers")));
+        appBuilder.Services.AddSingleton<IResponseCache>(new FileResponseCache(Path.Combine(DesktopStorage.AppDataDirectory, "responses")));
+        appBuilder.Services.AddSingleton(new PendingReading(Path.Combine(DesktopStorage.AppDataDirectory, "pending-reading.json")));
+        appBuilder.Services.AddScoped<CachedReads>();
+        appBuilder.Services.AddScoped<PendingReadingSender>();
+        appBuilder.Services.AddScoped<OfflineWarmup>();
 
         // Core Shared Services
         appBuilder.Services.AddScoped<IBookService, BookService>();
@@ -60,7 +71,8 @@ public class Program
         appBuilder.Services.AddDbContext<DesktopLocalAppDbContext>();
         appBuilder.Services.AddScoped<ILocalBookRepository, DesktopLocalBookRepository>();
         appBuilder.Services.AddSingleton<IOfflineSyncWorker, DesktopOfflineSyncWorker>();
-        appBuilder.Services.AddSingleton<ILocalMediaServer, DesktopLocalMediaServer>();
+        appBuilder.Services.AddSingleton<ILocalMediaServer>(sp => new DesktopLocalMediaServer(
+            sp.GetRequiredService<ServerReachability>(), sp.GetRequiredService<CoverDiskCache>(), sp.GetRequiredService<INetworkStateService>()));
         appBuilder.Services.AddSingleton<QuimeraReader.Shared.Services.IOfflinePageStore>(sp => new QuimeraReader.Shared.Services.FileOfflinePageStore(
             DesktopStorage.AppDataDirectory, sp.GetService<ILocalMediaServer>()));
 
@@ -68,6 +80,9 @@ public class Program
         appBuilder.RootComponents.Add<Routes>("#app");
 
         var app = appBuilder.Build();
+        // Ya, mientras se carga la ventana: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
+        _ = app.Services.GetRequiredService<ServerReachability>().CheckAsync();
+        QuimeraReader.Desktop.Data.DesktopLocalBookRepository.WarmUp();
 
         // Start background sync loop
         StartBackgroundSync(app.Services);

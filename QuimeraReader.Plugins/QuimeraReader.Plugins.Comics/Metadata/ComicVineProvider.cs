@@ -18,6 +18,9 @@ namespace QuimeraReader.Plugins.Comics.Metadata;
 /// ("Collects Invincible #9-13"). Las ediciones recopilatorias se numeran por tomo, así que su número 9 no es "#9".</item>
 /// <item>Si no, el número de la colección que no es recopilatoria (la original). Si el archivo trae más título
 /// ("Spider-Man Conoce a Invencible") y hay varias colecciones con ese número, gana la que más palabras comparte.</item>
+/// <item>Si se sabe qué cuenta el número: un tomo ("Akira v03") solo se busca entre los recopilatorios y los números que
+/// se llaman "Volume 3", nunca en el número 3 de la revista; y un capítulo de manga no se busca, porque Comic Vine no los
+/// tiene y el "21" sería el tomo 21.</item>
 /// </list>
 /// Las listas de números se piden una vez por colección y se guardan: importar 40 tomos de una serie cuesta unas pocas
 /// peticiones más una por tomo.
@@ -63,6 +66,8 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
         var (series, number) = Target(query);
         var file = ComicFileName.Parse(query.FileName) ?? ComicFileName.Parse(query.Text);
         var end = file?.Number == number ? file?.NumberEnd : null;
+        var unit = Unit(query);
+        if (unit == SeriesNumberUnit.Chapter && !query.Interactive) return [];
 
         // 1) Las colecciones con ese nombre; la de más números primero entre las igual de parecidas
         using var search = await GetJsonAsync(
@@ -81,7 +86,7 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
         if (found.Count == 0) return [];
 
         var results = new List<MetadataResult>();
-        if (number is double n && await ChooseIssueAsync(key, found, n, end, ExtraWords(query, series), cancellationToken) is { } chosen
+        if (number is double n && unit != SeriesNumberUnit.Chapter && await ChooseIssueAsync(key, found, n, end, unit, ExtraWords(query, series), cancellationToken) is { } chosen
             && await IssueResultAsync(key, chosen, n, end, cancellationToken) is { } issue)
         {
             results.Add(issue);
@@ -96,7 +101,7 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
     }
 
     private async Task<IssueRef?> ChooseIssueAsync(string key, List<Volume> found, double number, double? end,
-        IReadOnlyList<string> extraWords, CancellationToken cancellationToken)
+        SeriesNumberUnit unit, IReadOnlyList<string> extraWords, CancellationToken cancellationToken)
     {
         // Las candidatas y, detrás de cada traducción, su original (que la búsqueda no encuentra si el nombre cambia:
         // "Invencible" no devuelve "Invincible")
@@ -119,7 +124,7 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
         }
 
         // 2) Un tomo con rango: el número que recopila exactamente ese rango
-        if (end is double last)
+        if (end is double last && unit != SeriesNumberUnit.Volume)
         {
             var exact = lists.SelectMany(l => l.Issues)
                 .FirstOrDefault(i => i.Collects is var (s, e) && s == number && e == last);
@@ -133,9 +138,10 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
             }
         }
 
-        // 3) El número en una colección que no sea recopilatoria
-        var matches = lists.Where(l => !l.Collected)
-            .SelectMany(l => l.Issues.Where(i => SameNumber(i.Number, number)))
+        // 3) El número en una colección que no sea recopilatoria; o al revés si se busca un tomo
+        var matches = lists
+            .SelectMany(l => l.Issues.Where(i => SameNumber(i.Number, number)
+                && (unit == SeriesNumberUnit.Volume ? l.Collected || VolumeName().IsMatch(i.Name ?? "") : !l.Collected)))
             .ToList();
         if (matches.Count <= 1 || extraWords.Count == 0) return matches.FirstOrDefault();
 
@@ -347,6 +353,10 @@ public sealed partial class ComicVineProvider : ComicMetadataProvider
     [GeneratedRegex(@"\b(?:collects|collecting|collected|reprints|translates|translated|recopila|re[uú]ne|contiene|incluye|traduce)\b[^#\n]{0,60}#\s*(\d+(?:\.\d+)?)(?:\s*(?:-|–|&|and|y|a|al)\s*#?\s*(\d+(?:\.\d+)?))?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CollectsPattern();
+
+    // Los tomos de manga se llaman "Volume 3", "Vol. 3", "Tomo 3" en su propia colección
+    [GeneratedRegex(@"\b(?:volume|vol\.?|tomo|book|tpb|band)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VolumeName();
 
     [GeneratedRegex(@"\b(?:translat\w*|collected editions?|edition of|edición|traducci\w*|spanish|french|italian|german|portuguese|español|castellano)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -50,6 +50,8 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
             var dbContext = scope.ServiceProvider.GetRequiredService<DesktopLocalAppDbContext>();
             
             await localRepo.EnsureCreatedAsync();
+            // Lo leído sin conexión, antes de pedir nada: así lo que se baje ya lo tiene en cuenta
+            await scope.ServiceProvider.GetRequiredService<PendingReadingSender>().FlushAsync();
 
             // 0. SYNC LOGS: Push local logs to Server
             try
@@ -233,6 +235,7 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
                 } catch { }
             }
             
+            await scope.ServiceProvider.GetRequiredService<OfflineWarmup>().RunAsync();
             _logger.LogInformation("Sincronización offline completada.");
         }
         catch (Exception ex)

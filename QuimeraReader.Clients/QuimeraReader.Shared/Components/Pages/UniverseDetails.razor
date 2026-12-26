@@ -136,6 +136,7 @@
     private CancellationTokenSource? _bookDebounce;
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
+    protected override Task OnConnectionChangedAsync() => _universe == null || !IsOffline ? ReloadAsync() : Task.CompletedTask;
 
     private LoadState _state = LoadState.Loading;
     private int _loadedId;

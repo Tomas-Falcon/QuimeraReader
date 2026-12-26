@@ -11,8 +11,19 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // Apuntar SIEMPRE a la API (puerto 5166) en vez de al servidor de desarrollo de Blazor
 var apiBaseUrl = builder.HostEnvironment.IsDevelopment() ? "http://localhost:5166/" : builder.HostEnvironment.BaseAddress;
 // El handler no añade token (la sesión va en la cookie HttpOnly) pero avisa de los 401 para volver al login
-builder.Services.AddScoped(sp => new HttpClient(new AuthHeaderHandler(() => null, new HttpClientHandler())) { BaseAddress = new Uri(apiBaseUrl), Timeout = TimeSpan.FromSeconds(25) });
+builder.Services.AddScoped(sp =>
+{
+    var network = sp.GetRequiredService<QuimeraReader.Shared.Interfaces.INetworkStateService>();
+    return new HttpClient(new AuthHeaderHandler(() => null, new HttpClientHandler(), sp.GetRequiredService<ServerReachability>(), () => network.IsOffline))
+    { BaseAddress = new Uri(apiBaseUrl), Timeout = TimeSpan.FromSeconds(25) };
+});
 builder.Services.AddScoped<AuthStateService>();
+// Lo último que mandó el servidor y lo leído sin enviar: en la web dura lo que la pestaña
+builder.Services.AddScoped(sp => new ServerReachability(ServerProbe.Create(() => apiBaseUrl)));
+builder.Services.AddScoped<IResponseCache, MemoryResponseCache>();
+builder.Services.AddScoped(sp => new PendingReading(null));
+builder.Services.AddScoped<CachedReads>();
+builder.Services.AddScoped<PendingReadingSender>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.IScanService, QuimeraReader.Shared.Services.ScanService>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.ISettingsService, QuimeraReader.Shared.Services.SettingsService>();

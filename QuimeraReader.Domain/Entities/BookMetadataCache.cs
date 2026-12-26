@@ -20,6 +20,7 @@ public class BookMetadataCache
     public string? Categories { get; set; }
     public string? SeriesName { get; set; }
     public double? SeriesVolume { get; set; }
+    public string? SeriesNumberUnit { get; set; }
     /// <summary>Portada local que tenía el libro (en la biblioteca), si sigue existiendo se reutiliza.</summary>
     public string? CoverImagePath { get; set; }
     public bool IsMetadataComplete { get; set; }

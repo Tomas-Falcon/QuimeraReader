@@ -84,7 +84,7 @@ mode can be added to the contract without the apps guessing from the format.
 > **Warning:** a plugin runs inside the server with the server's permissions: it can read your library, your
 > database and your users. Install only plugins you trust.
 
-## Extension points (contract 1.3)
+## Extension points (contract 1.4)
 
 | Contract | What it gives you |
 |---|---|
@@ -93,6 +93,7 @@ mode can be added to the contract without the apps guessing from the format.
 | `IPageSource` | The pages of a book made of images, in reading order. |
 | `IBookMetadataProvider` (1.1) | Metadata and cover search for the plugin's formats, with its own settings (an API key…). See [5. A metadata provider](#5-a-metadata-provider-contract-11). |
 | `IBookFormatHandler.Offline`, `IPageSource.OpenOfflinePage` (1.3) | Whether and how the format's books are read offline. See [Offline reading](#offline-reading). |
+| `BookFileMetadata.SeriesNumberUnit`, `MetadataQuery.SeriesNumberUnit` (1.4) | Whether the number in the series is a volume, an issue or a chapter. The server stores it, the apps write "Vol. 3" or "Ch. 120" and sort loose chapters after the volumes, and metadata providers get it back. |
 | `MetadataResult.SourceUrl` (1.2) | The result's page on the service. The book's page credits the service with a link to it (some services, like Comic Vine, require it). |
 
 Plugins can't change the apps' compiled interface. A format declares how it is read (`ReaderKind`) and the apps use
@@ -163,7 +164,7 @@ public sealed class MyFormatHandler : IBookFormatHandler
         {
             Title = "…",
             Authors = ["…"],
-            SeriesName = "…", SeriesVolume = 1,
+            SeriesName = "…", SeriesVolume = 1, SeriesNumberUnit = SeriesNumberUnit.Volume,
             PageCount = 24,
             Direction = ReadingDirection.LeftToRight,
             CoverImage = File.ReadAllBytes("…"),               // usually the first page

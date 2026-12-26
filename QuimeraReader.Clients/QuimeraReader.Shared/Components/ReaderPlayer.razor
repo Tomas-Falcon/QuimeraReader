@@ -448,6 +448,10 @@
 </div>
 
 @code {
+    /// <summary>El libro que ya pidió la página, para no pedirlo dos veces al abrir.</summary>
+    [Parameter]
+    public QuimeraReader.Shared.Services.OpenedBook? Opened { get; set; }
+
     [Parameter]
     public int BookId { get; set; }
 
@@ -1071,6 +1075,7 @@
         StateHasChanged();
         // Velocidad de lectura del usuario (para "quedan X min del capítulo"); sin conexión se usa la última conocida
         _ = LoadReadingStatsAsync();
+        if (_checkRemoteWhenPossible) _ = CheckRemotePositionAsync();
         // El índice se carga ya: el pie y la franja inmersiva muestran el capítulo actual
         await LoadTocAsync();
     }
@@ -1132,6 +1137,12 @@
     // del servidor posterior y distinta es de otro dispositivo (leíste en la web y vuelves al teléfono).
     private DateTime _positionBaselineUtc = DateTime.UtcNow;
     private bool _checkingRemotePosition;
+    private bool _checkRemoteWhenPossible;
+
+    private void OnConnectionChanged()
+    {
+        if (_checkRemoteWhenPossible && _epubDisplayed && !NetworkStateService.IsOffline) _ = InvokeAsync(CheckRemotePositionAsync);
+    }
 
     [JSInvokable]
     public async Task OnPageVisible()
@@ -1151,6 +1162,7 @@
         try
         {
             var remote = await BookService.GetBookAsync(BookId);
+            if (!NetworkStateService.IsOffline) _checkRemoteWhenPossible = false;
             if (remote?.LastReadAt is not { } remoteReadAt || string.IsNullOrEmpty(remote.CurrentEpubCfi)) return;
             var remoteUtc = remoteReadAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(remoteReadAt, DateTimeKind.Utc) : remoteReadAt.ToUniversalTime();
             if (!QuimeraReader.Shared.Services.ReadingContinuity.IsRemoteProgressNewer(remote.CurrentEpubCfi, remoteUtc, Book.CurrentEpubCfi, _positionBaselineUtc)) return;
@@ -1624,8 +1636,16 @@
         // La descarga del EPUB (lo más lento al abrir en frío) arranca ya, en paralelo a los datos del libro
         var prefetchTask = StartEpubPrefetchAsync(cachedBook);
 
-        Book = await BookService.GetBookAsync(BookId);
+        var opened = Opened?.Book?.Id == BookId ? Opened : await BookService.GetBookForReadingAsync(BookId);
+        Book = opened.Book;
         await prefetchTask;
+        if (opened.FromDevice && Book != null)
+        {
+            // Se abrió la copia descargada sin esperar al servidor: si allí hay algo leído después, se ofrecerá ir
+            _positionBaselineUtc = Book.LastReadAt is { } readAt ? QuimeraReader.Shared.Services.ReadingContinuity.AsUtc(readAt) : DateTime.MinValue;
+            _checkRemoteWhenPossible = true;
+            NetworkStateService.OnNetworkStateChanged += OnConnectionChanged;
+        }
 
         if (Book != null)
         {
@@ -1654,7 +1674,8 @@
         {
             try
             {
-                var syncMapJson = !string.IsNullOrEmpty(Book.SyncMapJson) ? Book.SyncMapJson : await BookService.GetSyncMapAsync(BookId);
+                // Sin audio no hay mapa que pedir: era una espera más antes de enseñar la primera página
+                var syncMapJson = !string.IsNullOrEmpty(Book.SyncMapJson) ? Book.SyncMapJson : Book.HasAudio ? await BookService.GetSyncMapAsync(BookId) : null;
                 if (!string.IsNullOrEmpty(syncMapJson))
                 {
                     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -2561,6 +2582,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        NetworkStateService.OnNetworkStateChanged -= OnConnectionChanged;
         _immersiveControlsHideCts?.Cancel();
         // La última página pasada aún no se había guardado (guardado con retardo)
         try { await FlushPendingPageSaveAsync(); } catch { }
