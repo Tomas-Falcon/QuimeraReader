@@ -470,9 +470,9 @@ else
 
         _isTestingConfig = true;
         StateHasChanged();
-        var responds = await ServerAddress.RespondsAsync(url);
+        var found = await ServerAddress.FindAsync(url);
         _isTestingConfig = false;
-        if (!responds)
+        if (found == null)
         {
             _unreachableUrl = url;
             return;
@@ -482,7 +482,7 @@ else
         ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
         StateHasChanged();
         await Task.Delay(1200);
-        UseServer(url);
+        UseServer(found);
     }
 
     private void UseServer(string url)
@@ -490,8 +490,15 @@ else
         // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
         if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(url);
+        _reloading = true;
         NavManager.NavigateTo("", forceLoad: true);
     }
+
+    // Al recargar, la pantalla vieja no debe pintar nada más: en Linux (WebKitGTK) esos cambios llegaban a la página
+    // nueva, Blazor los daba por un error fatal y la app se quedaba en "Cargando tu biblioteca…"
+    private bool _reloading;
+
+    protected override bool ShouldRender() => !_reloading;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

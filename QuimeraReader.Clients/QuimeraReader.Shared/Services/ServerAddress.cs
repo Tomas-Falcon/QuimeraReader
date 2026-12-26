@@ -14,20 +14,37 @@ public static class ServerAddress
         return Uri.TryCreate(url, UriKind.Absolute, out _) ? url : null;
     }
 
-    /// <summary>Si en esa dirección contesta un servidor (api/health es público: no necesita sesión).</summary>
-    public static async Task<bool> RespondsAsync(string url, HttpMessageHandler? handler = null)
+    /// <summary>
+    /// La dirección en la que contesta el servidor (api/health es público: no necesita sesión), o null si no contesta.
+    /// Vale la que se copia del navegador con una página detrás (…/library), y si el servidor redirige de http a https
+    /// devuelve la final: al seguir una redirección, el POST de entrar se convertiría en GET.
+    /// </summary>
+    public static async Task<string?> FindAsync(string url, HttpMessageHandler? handler = null)
     {
-        try
+        using var http = new HttpClient(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(8) };
+        var typed = new Uri(url);
+        var root = new Uri(typed.GetLeftPart(UriPartial.Authority) + "/");
+        var plain = new Uri(typed.GetLeftPart(UriPartial.Path));
+        if (!plain.AbsoluteUri.EndsWith('/')) plain = new Uri(plain.AbsoluteUri + "/");
+
+        foreach (var address in new[] { plain, root }.Distinct())
         {
-            using var http = new HttpClient(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(8) };
-            using var response = await http.GetAsync(new Uri(new Uri(url), "api/health"));
-            return response.IsSuccessStatusCode && ServerProbe.IsAlive(response);
+            try
+            {
+                using var response = await http.GetAsync(new Uri(address, HealthPath));
+                if (!response.IsSuccessStatusCode || !ServerProbe.IsAlive(response)) continue;
+                var final = response.RequestMessage?.RequestUri?.GetLeftPart(UriPartial.Path);
+                return final != null && final.EndsWith("/" + HealthPath, StringComparison.Ordinal) ? final[..^HealthPath.Length] : address.AbsoluteUri;
+            }
+            catch (Exception ex) when (ServerReachability.IsConnectionFailure(ex))
+            {
+                return null;
+            }
         }
-        catch (Exception ex) when (ServerReachability.IsConnectionFailure(ex))
-        {
-            return false;
-        }
+        return null;
     }
+
+    private const string HealthPath = "api/health";
 
     public static bool Same(string? a, string? b) => string.Equals(a?.TrimEnd('/'), b?.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 }

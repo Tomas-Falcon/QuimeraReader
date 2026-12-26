@@ -258,21 +258,27 @@ public partial class SettingsPanel : ComponentBase
 
         _isTestingClientConnection = true;
         StateHasChanged();
-        var responds = await ServerAddress.RespondsAsync(url);
+        var found = await ServerAddress.FindAsync(url);
         _isTestingClientConnection = false;
-        if (!responds)
+        if (found == null)
         {
             ToastService.ShowError(TranslationService["Settings_ConnectionFailed"]);
             return;
         }
 
         // El token es de la sesión en el servidor anterior: con otro servidor hay que volver a entrar
-        if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
-        ServerConfig.SaveServerUrl(url);
+        if (!ServerAddress.Same(ServerConfig.ServerUrl, found)) ServerConfig.SaveAuthToken(null);
+        ServerConfig.SaveServerUrl(found);
         ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
         await Task.Delay(1500);
+        _reloading = true;
         NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
     }
+
+    // Igual que en MainLayout: lo que se pinte durante la recarga puede romper la página nueva
+    private bool _reloading;
+
+    protected override bool ShouldRender() => !_reloading;
 
     private async Task DownloadWhisperModelAsync()
     {
