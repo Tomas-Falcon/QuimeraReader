@@ -525,6 +525,9 @@ else
         }
     }
 
+    private bool IsLibraryShown => !_reloading && !_changingServer && !ServerConfig.NeedsConfiguration
+        && Auth.Status is not (AuthStatus.SetupRequired or AuthStatus.LoggedOut or AuthStatus.MustChangePassword);
+
     /// <summary>
     /// Apps: al abrir (como mucho cada 6 h) mira si hay una versión nueva y avisa, una vez al día por versión,
     /// con un botón que la descarga e instala. El detalle y la opción de desactivarlo están en "Mi cuenta".
@@ -538,6 +541,12 @@ else
             await Task.Delay(TimeSpan.FromSeconds(5), _cts.Token); // que primero cargue la biblioteca
             var available = await updates.CheckIfDueAsync();
             if (available is null || updates.WasNotified(available)) return;
+            // Con la biblioteca en pantalla: al elegir servidor la interfaz se recarga y el aviso se perdería, y leyendo molesta
+            while (!IsLibraryShown || IsReadingMode)
+            {
+                if (_reloading) return; // avisa la interfaz nueva
+                await Task.Delay(TimeSpan.FromSeconds(1), _cts.Token);
+            }
             updates.MarkNotified(available);
             await InvokeAsync(() => ToastService.ShowWithAction(
                 string.Format(TranslationService["Update_AvailableToast"], available.Version),
