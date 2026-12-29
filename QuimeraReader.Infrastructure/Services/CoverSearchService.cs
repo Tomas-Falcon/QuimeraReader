@@ -20,7 +20,6 @@ namespace QuimeraReader.Infrastructure.Services;
 public class CoverSearchService
 {
     public const string EpubProvider = "EPUB";
-    private const int MaxImageBytes = 15 * 1024 * 1024;
     // Lo que se lee de cada imagen para medirla: la cabecera está al principio
     private const int HeaderBytes = 64 * 1024;
     // Las miniaturas no sirven como portada
@@ -133,7 +132,7 @@ public class CoverSearchService
             .Take(60)
             .ToList();
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(RemoteImages.ClientName);
         client.Timeout = TimeSpan.FromSeconds(10);
         using var throttle = new SemaphoreSlim(8);
         var measured = await Task.WhenAll(candidates.Select(async c =>
@@ -271,12 +270,9 @@ public class CoverSearchService
     {
         try
         {
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(RemoteImages.ClientName);
             client.Timeout = TimeSpan.FromSeconds(20);
-            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxImageBytes) return null;
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return bytes.Length > MaxImageBytes ? null : bytes;
+            return await RemoteImages.DownloadAsync(client, uri.AbsoluteUri, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

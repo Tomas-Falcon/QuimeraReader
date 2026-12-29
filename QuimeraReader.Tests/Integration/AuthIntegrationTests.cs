@@ -233,6 +233,24 @@ public class AuthIntegrationTests : IClassFixture<QuimeraApiFactory>
     }
 
     [Fact]
+    public async Task PublicTunnel_FailedAdminLogins_DoNotLockTheAdmin_AndLookLikeAnUnknownUser()
+    {
+        await _factory.AdminClientAsync();
+        var tunnel = _factory.NewClient();
+        tunnel.DefaultRequestHeaders.Add(PublicTunnel.PublicHeader, "1");
+
+        var unknown = await QuimeraApiFactory.LoginAsync(tunnel, "nobody", "wrong-password", expectSuccess: false);
+        for (var i = 0; i < 6; i++)
+        {
+            var wrong = await QuimeraApiFactory.LoginAsync(tunnel, QuimeraApiFactory.AdminUser, "wrong-password", expectSuccess: false);
+            wrong.StatusCode.Should().Be(unknown.StatusCode);
+            (await wrong.Content.ReadAsStringAsync()).Should().Be(await unknown.Content.ReadAsStringAsync());
+        }
+
+        await QuimeraApiFactory.LoginAsync(_factory.NewClient(), QuimeraApiFactory.AdminUser, QuimeraApiFactory.AdminPassword);
+    }
+
+    [Fact]
     public async Task CookieRequestFromAnotherOrigin_IsRejected()
     {
         var admin = await _factory.AdminClientAsync();
