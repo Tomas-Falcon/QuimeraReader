@@ -428,7 +428,7 @@ else
         }
         catch (Exception ex)
         {
-            ToastService.ShowError($"Error: {ex.Message}");
+            ToastService.ShowError(Translation.Format("BookDetails_OfflineError", ex.Message));
             if (_book != null) _book.IsAvailableOffline = !value;
         }
     }

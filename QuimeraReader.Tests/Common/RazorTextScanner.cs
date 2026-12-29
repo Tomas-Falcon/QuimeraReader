@@ -24,15 +24,15 @@ internal sealed class RazorTextScanner
         @"^(title|placeholder|alt|aria-label|aria-description|aria-valuetext|aria-roledescription|\w*(Title|Subtitle|Message|Text|Label|Placeholder|Description|Hint))$");
 
     private static readonly Regex VisibleTarget = new(
-        @"(error|message|status|title|label|hint|tooltip|text)\w*\s*(=|\?\?=|=>)(?!=)[^=]*$", RegexOptions.IgnoreCase);
+        @"(error|message|(?<!Reading)status|title|label|hint|tooltip|text)\w*\s*(=|\?\?=|=>)(?!=)[^=]*$", RegexOptions.IgnoreCase);
 
     private static readonly HashSet<string> NonDisplayCalls =
         ["ToString", "Format", "Count", "PluralKey", "Contains", "Equals", "StartsWith", "EndsWith", "Split", "Replace", "TrimStart", "TrimEnd", "nameof"];
 
     private static readonly Regex KeyShape = new(@"^[A-Z][A-Za-z0-9]*(_[A-Za-z0-9\0]+)+$");
-    private static readonly Regex Letters = new(@"\p{L}{2,}");
+    private static readonly Regex TwoLetters = new(@"\p{L}{2,}");
+    private static readonly Regex Skipped = new(@"https?://\S*|&#?\w+;|^\[\w+\].*");
     private static readonly Regex Prose = new(@"[áéíóúñÁÉÍÓÚÑ¿¡]|^\W*\p{Lu}[\p{L}\0]*[,:]?\s+[\p{L}\0]");
-    private static readonly Regex Entity = new(@"&#?\w+;");
 
     private readonly string _s;
     private readonly List<Finding> _findings = [];
@@ -57,6 +57,9 @@ internal sealed class RazorTextScanner
     private static string Blank(string source, string pattern) =>
         Regex.Replace(source, pattern, m => Regex.Replace(m.Value, @"[^\n]", " "), RegexOptions.Singleline);
 
+    /// <summary>Tiene palabras, sin contar direcciones web de ejemplo, entidades HTML ni líneas de registro "[Origen] …".</summary>
+    private static bool HasWords(string text) => TwoLetters.IsMatch(Skipped.Replace(text, " "));
+
     private void Report(int position, string text) =>
         _findings.Add(new Finding(_s.AsSpan(0, position).Count('\n') + 1, text.Replace(Hole, '…').Trim()));
 
@@ -68,8 +71,8 @@ internal sealed class RazorTextScanner
         var start = _i;
         void Flush()
         {
-            var value = Entity.Replace(text.ToString(), " ");
-            if (Letters.IsMatch(value)) Report(start + text.ToString().TakeWhile(char.IsWhiteSpace).Count(), Regex.Replace(value.Trim(), @"\s+", " "));
+            var value = text.ToString();
+            if (HasWords(value)) Report(start + text.ToString().TakeWhile(char.IsWhiteSpace).Count(), Regex.Replace(value.Trim(), @"\s+", " "));
             text.Clear();
         }
 
@@ -89,7 +92,7 @@ internal sealed class RazorTextScanner
                 Element();
                 start = _i;
             }
-            else if (c == '@' && Peek(1) != '@' && !(_i > 0 && char.IsLetterOrDigit(_s[_i - 1])))
+            else if (c == '@' && Peek(1) != '@' && (Peek(1) == '(' || _i == start || !char.IsLetterOrDigit(_s[_i - 1])))
             {
                 Flush();
                 Transition();
@@ -116,9 +119,7 @@ internal sealed class RazorTextScanner
         {
             case "code" or "functions":
                 _i = _s.IndexOf('{', _i);
-                var end = Balanced(_s, _i);
-                CheckCode(_i, end);
-                _i = end;
+                CodeBlock();
                 return;
             case "page" or "inject" or "inherits" or "implements" or "layout" or "attribute" or "namespace" or "typeparam" or "rendermode" or "preservewhitespace":
             case "using" when !Regex.IsMatch(Rest(20), @"^using\s*\("):
@@ -141,7 +142,7 @@ internal sealed class RazorTextScanner
         {
             while (_i < _s.Length && _s[_i] != '{') _i = _s[_i] == '(' ? Balanced(_s, _i) : _i + 1;
             CodeBlock();
-            var next = Regex.Match(Rest(40), @"^\s*(else|catch|finally|while)\b");
+            var next = Regex.Match(Rest(400), @"^\s*(else|catch|finally|while)\b");
             if (!next.Success) return;
             _i += next.Length;
         }
@@ -159,6 +160,13 @@ internal sealed class RazorTextScanner
             if (c == '<' && statementStart && char.IsLetter(Peek(1)))
             {
                 CheckCode(from, _i);
+                Element();
+                from = _i;
+                continue;
+            }
+            if (c == '@' && Peek(1) == '<' && char.IsLetter(Peek(2)))
+            {
+                CheckCode(from, _i++);
                 Element();
                 from = _i;
                 continue;
@@ -226,7 +234,7 @@ internal sealed class RazorTextScanner
             else text.Append(_s[_i++]);
         }
         _i++;
-        if (visible && Letters.IsMatch(Entity.Replace(text.ToString(), " ")) && !IsParameterExpression(name, text.ToString()))
+        if (visible && HasWords(text.ToString()) && !IsParameterExpression(name, text.ToString()))
             Report(start, $"{name}=\"{text}\"");
     }
 
@@ -241,7 +249,7 @@ internal sealed class RazorTextScanner
     {
         foreach (var literal in Literals(_s, from, to))
         {
-            if (!Letters.IsMatch(literal.Text) || KeyShape.IsMatch(literal.Text)) continue;
+            if (!HasWords(literal.Text) || KeyShape.IsMatch(literal.Text)) continue;
             if (literal.Enclosing.Count > 0 && (literal.Enclosing[^1] == "[" || NonDisplayCalls.Contains(literal.Enclosing[^1]))) continue;
             if (IsCompared(literal, from, to)) continue;
             Report(literal.Start, literal.Text);
@@ -253,12 +261,13 @@ internal sealed class RazorTextScanner
     {
         foreach (var literal in Literals(_s, from, to))
         {
-            if (!Letters.IsMatch(literal.Text) || KeyShape.IsMatch(literal.Text)) continue;
+            if (!HasWords(literal.Text) || KeyShape.IsMatch(literal.Text)) continue;
             if (literal.Enclosing.Count > 0 && (literal.Enclosing[^1] == "[" || NonDisplayCalls.Contains(literal.Enclosing[^1]))) continue;
             if (literal.Enclosing.Any(e => e.StartsWith("Log") || e.StartsWith("Write") || e.EndsWith("Exception"))) continue;
             if (IsCompared(literal, from, to)) continue;
 
-            var toast = literal.Enclosing.Any(e => Regex.IsMatch(e, "^Show(Error|Success|Info|Warning|WithAction)$"));
+            // Dentro de una lambda del aviso ya no es texto del aviso
+            var toast = Enumerable.Reverse(literal.Enclosing).TakeWhile(e => e != "{").Any(e => Regex.IsMatch(e, "^Show(Error|Success|Info|Warning|WithAction)$"));
             var statement = _s.LastIndexOfAny([';', '{', '}'], Math.Max(literal.Start - 1, 0));
             var assigned = char.IsUpper(literal.Text.FirstOrDefault(char.IsLetter))
                 && VisibleTarget.IsMatch(_s[(statement + 1)..literal.Start]);

@@ -11,6 +11,10 @@ public class InterfaceTextTests
     // Textos que no se traducen. Añadir aquí solo nombres propios, siglas y ejemplos técnicos.
     private static readonly HashSet<string> Allowed =
     [
+        "QuimeraReader", "EPUB", "ISBN:",
+        "title=\" (Esc)\"", // nombre de tecla
+        "Google Books", "Open Library", "Hardcover", "Goodreads", "StoryGraph",
+        "contraseña", // PasswordStrength: lista de contraseñas comunes, no se muestra
     ];
 
     private static readonly string ClientsDir = Path.Combine(FindRepoRoot(), "QuimeraReader.Clients");
@@ -59,7 +63,7 @@ public class InterfaceTextTests
     private static IEnumerable<string> MissingKeys(string source, HashSet<string> keys)
     {
         // T["Clave"], T[condición ? "A" : "B"], T[$"Prefijo_{x}"], T.Format("Clave", …), T.Count(n, "Clave")
-        foreach (Match use in Regex.Matches(source, @"\b(T|[Tt]ranslation|_?[Tt]ranslationService|_translations?)\s*(\[|\.Format\(|\.Count\()"))
+        foreach (Match use in Regex.Matches(source, @"\b(T|[Tt]ranslation|_?[Tt]ranslationService|LocalizationSource|t)\s*(\[|\.Format\(|\.Count\()"))
         {
             var open = use.Index + use.Length - 1;
             var literals = RazorTextScanner.Literals(source, open, RazorTextScanner.Balanced(source, open))
@@ -99,6 +103,8 @@ public class InterfaceTextTests
     [InlineData("<EmptyState Message=\"Sin libros\" />", "Message=\"Sin libros\"")]
     [InlineData("@code { void F() { ToastService.ShowError($\"Error: {ex.Message}\"); } }", "Error: …")]
     [InlineData("@code { string _error = \"\"; void F() { _error = \"Falló\"; } }", "Falló")]
+    [InlineData("@code { RenderFragment R => __builder => { <p title=\"@T[\"A_B\"]\">Dentro</p> }; }", "Dentro")]
+    [InlineData("<p>@b.Series@(b.Volume > 0 ? \" Tomo\" : \"\")</p>", "Tomo")]
     [InlineData("@foreach (var b in l)\n{\n    @if (b.X)\n    {\n        @:Leído\n    }\n}", "Leído")]
     public void Scanner_FindsFixedText(string source, string expected) =>
         RazorTextScanner.ScanRazor(source).Select(f => f.Text).Should().Equal(expected);
