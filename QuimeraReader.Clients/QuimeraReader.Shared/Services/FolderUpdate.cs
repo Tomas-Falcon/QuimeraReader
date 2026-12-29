@@ -140,6 +140,6 @@ public static class FolderUpdate
 
     private static void TryDo(Action action)
     {
-        try { action(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try { action(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Limpiar tras la actualización"); }
     }
 }

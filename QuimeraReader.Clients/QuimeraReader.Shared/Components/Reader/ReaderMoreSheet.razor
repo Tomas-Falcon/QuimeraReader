@@ -13,7 +13,7 @@
         <button type="button" class="rd-more-item" @onclick="() => RunAsync(OnSyncAudio)"><i class="bi bi-soundwave" aria-hidden="true"></i> @T["Audio_SyncToPage"]</button>
     }
     <button type="button" class="rd-more-item" aria-pressed="@(NavigationLocked ? "true" : "false")" @onclick="() => RunAsync(OnToggleLock)">
-        <i class="bi @(NavigationLocked ? "bi-lock-fill" : "bi-unlock")" aria-hidden="true"></i> @T[NavigationLocked ? "Reader_UnlockTouch" : "Reader_LockTouch"]
+        <i class="bi @(NavigationLocked ? "bi-lock-fill" : "bi-unlock")" aria-hidden="true"></i> @T[NavigationLocked ? "Reader_UnlockTouch" : "Reader_LockNavigation"]
     </button>
     <button type="button" class="rd-more-item" @onclick="() => RunAsync(OnImmersive)"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> @T["Reader_ImmersiveEnter"]</button>
     <button type="button" class="rd-more-item is-close" @onclick="OnClose"><i class="bi bi-x-lg" aria-hidden="true"></i> @T["Reader_Close"]</button>

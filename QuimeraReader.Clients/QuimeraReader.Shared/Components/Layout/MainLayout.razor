@@ -240,7 +240,7 @@ else
         {
             await JSRuntime.InvokeVoidAsync("eval", $"document.getElementById('{UploadService.InputId}')?.click()");
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Abrir el selector de archivos"); }
     }
 
     private void ToggleOfflineMode()
@@ -309,7 +309,7 @@ else
             {
                 await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", _cts.Token, QuimeraReader.Shared.Helpers.AssetVersion.SharedModule(file));
             }
-            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException) { ClientLog.Swallowed(ex, "Precargar un módulo JS"); }
         }
     }
 
@@ -322,7 +322,7 @@ else
             await Task.Delay(12000, _cts.Token);
             await worker.SyncNowAsync();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Primera sincronización"); }
     }
 
     private bool _wasReadingMode;
@@ -389,7 +389,7 @@ else
                 }
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el estado del escaneo"); }
     }
     
     private async Task<bool> IsDocumentVisibleAsync()
@@ -427,7 +427,7 @@ else
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error scanning metadata: {ex.Message}");
+            ClientLog.Swallowed(ex, "Escanear metadatos");
         }
         finally
         {
@@ -564,10 +564,10 @@ else
                         ToastService.ShowError(TranslationService["Update_Failed"]);
                 }));
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Buscar una versión nueva"); }
         catch (Exception ex)
         {
-            Console.WriteLine($"[AppUpdate] {ex.Message}");
+            ClientLog.Swallowed(ex, "Buscar una versión nueva");
         }
     }
 
