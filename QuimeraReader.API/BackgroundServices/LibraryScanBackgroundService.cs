@@ -25,8 +25,8 @@ public class LibraryScanBackgroundService : BackgroundService
     private readonly HashSet<string> _cancelledFiles = new();
     /// <summary>Un archivo tocado hace menos de esto puede estar copiándose todavía.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(30);
-    /// <summary>Tamaño y fecha con que se vio en la pasada anterior cada archivo que aún se estaba copiando.</summary>
-    private Dictionary<string, (long Size, DateTime Written)> _unsettledFiles = new();
+    /// <summary>Tamaño con que se vio en la pasada anterior cada archivo que aún se estaba copiando.</summary>
+    private Dictionary<string, long> _unsettledFiles = new();
 
     public LibraryScanBackgroundService(IServiceProvider serviceProvider, ILogger<LibraryScanBackgroundService> logger, LibraryScanState scanState)
     {
@@ -180,21 +180,20 @@ public class LibraryScanBackgroundService : BackgroundService
     }
 
     /// <summary>
-    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que cambiaron desde la pasada anterior) y los
+    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que cambiaron de tamaño desde la pasada anterior) y los
     /// que se llaman igual que uno de ellos: importar el EPUB se llevaría su audio incompleto. Se miran en la próxima pasada.
     /// </summary>
     private string[] WithoutUnsettled(string[] files)
     {
         var now = DateTime.UtcNow;
-        var unsettled = new Dictionary<string, (long Size, DateTime Written)>();
+        var unsettled = new Dictionary<string, long>();
         foreach (var file in files)
         {
             var info = new FileInfo(file);
             if (!info.Exists) continue;
             if (info.LinkTarget != null && info.ResolveLinkTarget(returnFinalTarget: true) is FileInfo { Exists: true } target) info = target;
-            var seen = (info.Length, info.LastWriteTimeUtc);
             bool recent = (now - info.LastWriteTimeUtc).Duration() < SettleTime;
-            if (recent || (_unsettledFiles.TryGetValue(file, out var before) && before != seen)) unsettled[file] = seen;
+            if (recent || (_unsettledFiles.TryGetValue(file, out var before) && before != info.Length)) unsettled[file] = info.Length;
         }
         _unsettledFiles = unsettled;
         if (unsettled.Count == 0) return files;

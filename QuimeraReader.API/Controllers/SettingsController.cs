@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuimeraReader.Infrastructure;
 using QuimeraReader.Infrastructure.Services;
+using QuimeraReader.Infrastructure.Services.Transcription;
 using QuimeraReader.Domain.Entities;
 using System.Threading.Tasks;
 
@@ -42,7 +43,8 @@ public class SettingsController : ControllerBase
             if (settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value)) settings[key] = SecretMask;
         }
         // Los ajustes de los plugins tienen su propio endpoint (y sus claves no salen nunca)
-        foreach (var key in settings.Keys.Where(k => k.StartsWith(PluginSettingPrefix, StringComparison.Ordinal)).ToList())
+        foreach (var key in settings.Keys.Where(k => k.StartsWith(PluginSettingPrefix, StringComparison.Ordinal)
+                     || k.StartsWith(AlignmentErrorStore.KeyPrefix, StringComparison.Ordinal)).ToList())
             settings.Remove(key);
         return Ok(settings);
     }
@@ -57,6 +59,9 @@ public class SettingsController : ControllerBase
 
         if (setting.Key.StartsWith(PluginSettingPrefix, StringComparison.Ordinal))
             return BadRequest(new { Error = "Usa PUT api/settings/plugins/settings." });
+
+        if (setting.Key.StartsWith(AlignmentErrorStore.KeyPrefix, StringComparison.Ordinal))
+            return BadRequest(new { Error = "Los errores de alineación no se editan." });
 
         // Solo se cambia desde su propio endpoint, que comprueba QUIMERA_PLUGINS_DEV
         if (setting.Key == PluginOptions.AllowUnsignedSettingKey || setting.Key == PluginStore.DisabledSettingKey || setting.Key == PluginFormatOwners.SettingKey)
@@ -414,6 +419,42 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
 
         return Ok(new { Message = "Modelo descargado con éxito y trabajos reanudados." });
+    }
+
+    /// <summary>Estado de alineación de un libro. <paramref name="Code"/> (ver TranscriptionErrors) y <paramref name="Message"/>: por qué falló.</summary>
+    public sealed record AlignmentStatusDto(int BookId, string Title, string Status, string? Code, string? Message);
+
+    /// <summary>Libros cuya alineación está en cola, en marcha o falló.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("whisper/books")]
+    public async Task<ActionResult<IReadOnlyList<AlignmentStatusDto>>> GetAlignmentStatus([FromQuery] int? bookId)
+    {
+        var books = await _dbContext.Books.AsNoTracking()
+            .Where(b => b.ProcessingStatus == "ERROR" || b.ProcessingStatus == "PROCESSING" || b.ProcessingStatus == "PENDING_SYNC")
+            .Where(b => bookId == null || b.Id == bookId)
+            .OrderBy(b => b.Title)
+            .Select(b => new { b.Id, b.Title, b.ProcessingStatus })
+            .ToListAsync();
+        var errors = await _dbContext.SystemSettings.AsNoTracking()
+            .Where(s => s.Key.StartsWith(AlignmentErrorStore.KeyPrefix))
+            .ToDictionaryAsync(s => s.Key, s => s.Value);
+        return Ok(books.Select(b =>
+        {
+            var error = b.ProcessingStatus == "ERROR" ? AlignmentErrorStore.Parse(errors.GetValueOrDefault(AlignmentErrorStore.KeyOf(b.Id))) : null;
+            return new AlignmentStatusDto(b.Id, b.Title, b.ProcessingStatus!, error?.Code, error?.Message);
+        }).ToList());
+    }
+
+    /// <summary>Vuelve a encolar los libros cuya alineación falló: uno o, sin bookId, todos.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("whisper/retry")]
+    public async Task<IActionResult> RetryAlignment([FromQuery] int? bookId, [FromServices] AudioAlignmentQueue queue)
+    {
+        var failed = await _dbContext.Books.Where(b => b.ProcessingStatus == "ERROR" && (bookId == null || b.Id == bookId)).ToListAsync();
+        foreach (var book in failed) book.ProcessingStatus = "PENDING_SYNC";
+        await _dbContext.SaveChangesAsync();
+        foreach (var book in failed) await queue.EnqueueAsync(book.Id);
+        return Ok(new { Queued = failed.Count });
     }
 
     [Authorize(Policy = Policies.Admin)]

@@ -87,6 +87,10 @@ builder.Services.AddSingleton<CoverRepairQueue>();
 builder.Services.AddScoped<RatingRefreshService>();
 builder.Services.AddScoped<LibraryResetService>();
 builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IEpubScannerService>(sp => sp.GetRequiredService<EpubScannerService>());
+// Transcripción (Whisper local o API externa). Un trozo de 10 minutos puede tardar mucho en un servidor sin GPU
+builder.Services.AddHttpClient(QuimeraReader.Infrastructure.Services.Transcription.TranscriptionProviderFactory.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(30));
+builder.Services.AddScoped<QuimeraReader.Infrastructure.Services.Transcription.TranscriptionProviderFactory>();
+builder.Services.AddSingleton<QuimeraReader.Infrastructure.Services.Transcription.AudioConverter>();
 builder.Services.AddScoped<AudioAlignmentService>();
 builder.Services.AddScoped<AudioMatchingService>();
 builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IAudioMatchingService>(sp => sp.GetRequiredService<AudioMatchingService>());

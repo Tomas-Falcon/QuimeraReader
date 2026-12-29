@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using QuimeraReader.Infrastructure;
 using QuimeraReader.Infrastructure.Services;
+using QuimeraReader.Infrastructure.Services.Transcription;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -123,6 +124,7 @@ public class AudioAlignmentBackgroundService : BackgroundService
             orderedTracks.Count, bookToSync.Title, bookToSync.Id);
 
         bookToSync.ProcessingStatus = "PROCESSING";
+        await AlignmentErrorStore.SetAsync(dbContext, bookId, null, stoppingToken);
         await dbContext.SaveChangesAsync(stoppingToken);
 
         var (fullTextContent, spineChapters) = ExtractChaptersFromEpub(bookToSync.EpubFilePath);
@@ -131,6 +133,7 @@ public class AudioAlignmentBackgroundService : BackgroundService
         {
             _logger.LogWarning("No se pudo extraer texto del EPUB para el libro {Id}. Cancelando sync.", bookToSync.Id);
             bookToSync.ProcessingStatus = "ERROR";
+            await AlignmentErrorStore.SetAsync(dbContext, bookId, new AlignmentError(TranscriptionErrors.Other, "No se pudo extraer texto del EPUB."), stoppingToken);
             await dbContext.SaveChangesAsync(stoppingToken);
             return;
         }
@@ -140,8 +143,11 @@ public class AudioAlignmentBackgroundService : BackgroundService
 
         if (!alignmentResult.Success)
         {
-            _logger.LogError("Error en Whisper: {Error}", alignmentResult.ErrorMessage);
+            // Al apagar el servidor se queda en PROCESSING: el próximo arranque lo vuelve a encolar
+            stoppingToken.ThrowIfCancellationRequested();
+            _logger.LogError("Error en Whisper con el libro {Id} ({Code}): {Error}", bookId, alignmentResult.ErrorCode, alignmentResult.ErrorMessage);
             bookToSync.ProcessingStatus = "ERROR";
+            await AlignmentErrorStore.SetAsync(dbContext, bookId, new AlignmentError(alignmentResult.ErrorCode, alignmentResult.ErrorMessage ?? ""), stoppingToken);
             await dbContext.SaveChangesAsync(stoppingToken);
             return;
         }

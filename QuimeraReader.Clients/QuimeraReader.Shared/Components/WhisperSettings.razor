@@ -1,0 +1,132 @@
+@* Transcripción: Whisper en el servidor o una API externa, y los libros cuya alineación falló *@
+@namespace QuimeraReader.Shared.Components
+@inherits LocalizedComponentBase
+@inject QuimeraReader.Shared.Interfaces.ITranslationService Translation
+@inject ISettingsService SettingsService
+@inject ToastService ToastService
+
+<div class="mb-4">
+    <RadzenLabel Text="@Translation["Settings_WhisperExecutionMode"]" Component="whisperMode" class="fw-bold mb-2 d-block" />
+    <RadzenDropDown Name="whisperMode" @bind-Value="Values.Mode" Data="@Modes" TextProperty="Text" ValueProperty="Value" class="w-100 mb-3" />
+
+    @if (Values.Mode == WhisperSettingsValues.External)
+    {
+        <div class="p-3 qr-surface-2 rounded mt-2">
+            <h6 class="fw-bold"><RadzenIcon Icon="cloud" /> @Translation["Settings_ExternalAPIConfig"]</h6>
+            <p class="text-muted small">@Translation["Settings_ExternalAPIConfigDesc"] @Translation["Settings_TranscriptionPrivacy"]</p>
+            <div class="mb-3">
+                <RadzenLabel Text="@Translation["Settings_EndpointURL"]" Component="whisperEndpoint" class="small d-block mb-1" />
+                <RadzenTextBox Name="whisperEndpoint" @bind-Value="Values.Endpoint" class="w-100" />
+            </div>
+            <div class="mb-3">
+                <RadzenLabel Text="@Translation["Settings_APIKey"]" Component="whisperKey" class="small d-block mb-1" />
+                <RadzenPassword Name="whisperKey" @bind-Value="Values.ApiKey" class="w-100" AutoCompleteType="Radzen.AutoCompleteType.NewPassword" />
+                <div class="form-text text-muted mt-1">@Translation["Settings_TranscriptionKeyDesc"]</div>
+            </div>
+            <div class="mb-3">
+                <RadzenLabel Text="@Translation["Settings_TranscriptionModel"]" Component="whisperRemoteModel" class="small d-block mb-1" />
+                <RadzenTextBox Name="whisperRemoteModel" @bind-Value="Values.Model" class="w-100" />
+                <div class="form-text text-muted mt-1">@Translation["Settings_TranscriptionModelDesc"]</div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="p-3 qr-surface-2 rounded mt-2">
+            <h6 class="fw-bold"><RadzenIcon Icon="dns" /> @Translation["Settings_LocalConfigWhisper"]</h6>
+            <p class="text-muted small">@Translation["Settings_LocalConfigWhisperDesc"]</p>
+            <div class="mb-3">
+                <RadzenLabel Text="@Translation["Settings_BaseModelPath"]" Component="whisperModelPath" class="small d-block mb-1" />
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <RadzenTextBox Name="whisperModelPath" @bind-Value="Values.LocalModelPath" class="flex-grow-1" />
+                    @if (_modelReady)
+                    {
+                        <RadzenBadge BadgeStyle="Radzen.BadgeStyle.Success" Text="@Translation["Settings_ModelReady"]" class="py-2 px-3 align-self-start align-self-sm-center" />
+                    }
+                    else
+                    {
+                        <RadzenButton Text="@Translation["Settings_DownloadNow"]" Click="DownloadModelAsync" IsBusy="@_downloading" ButtonStyle="Radzen.ButtonStyle.Primary" Variant="Radzen.Variant.Outlined" />
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_failed.Count > 0)
+    {
+        <div class="p-3 qr-surface-2 rounded mt-3">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <h6 class="fw-bold mb-0"><RadzenIcon Icon="error" /> @Translation["Whisper_FailedBooks"] (@_failed.Count)</h6>
+                <RadzenButton Text="@Translation["Whisper_RetryAll"]" Click="RetryAllAsync" IsBusy="@_retrying" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Primary" Variant="Radzen.Variant.Outlined" />
+            </div>
+            <ul class="list-unstyled small mb-0" style="max-height: 240px; overflow-y: auto;">
+                @foreach (var book in _failed)
+                {
+                    <li class="mb-2">
+                        <a href="@($"book/{book.BookId}")">@book.Title</a>
+                        <div class="text-muted">@BookAlignmentStatus.Reason(Translation, book)</div>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WhisperSettingsValues Values { get; set; } = default!;
+
+    private sealed record Option(string Text, string Value);
+
+    private List<Option> Modes =>
+    [
+        new(Translation["Settings_WhisperModeLocal"], WhisperSettingsValues.Local),
+        new(Translation["Settings_WhisperModeExternal"], WhisperSettingsValues.External)
+    ];
+
+    private bool _modelReady;
+    private bool _downloading;
+    private bool _retrying;
+    private List<AlignmentStatus> _failed = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _modelReady = await SettingsService.CheckWhisperModelStatusAsync();
+        await LoadFailedAsync();
+    }
+
+    private async Task LoadFailedAsync() =>
+        _failed = (await SettingsService.GetAlignmentStatusAsync())?.Where(b => b.Status == "ERROR").ToList() ?? _failed;
+
+    private async Task DownloadModelAsync()
+    {
+        _downloading = true;
+        try
+        {
+            await SettingsService.DownloadWhisperModelAsync();
+            _modelReady = true;
+            ToastService.ShowSuccess(Translation["Settings_ModelDownloaded"]);
+            await LoadFailedAsync();
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(Translation.Format("Settings_DownloadError", Translation.ReportError(ex)));
+        }
+        finally { _downloading = false; }
+    }
+
+    private async Task RetryAllAsync()
+    {
+        _retrying = true;
+        try
+        {
+            await SettingsService.RetryAlignmentAsync();
+            ToastService.ShowSuccess(Translation["Whisper_RetryQueued"]);
+            await LoadFailedAsync();
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(Translation.Format("Common_Error", Translation.ReportError(ex)));
+        }
+        finally { _retrying = false; }
+    }
+}

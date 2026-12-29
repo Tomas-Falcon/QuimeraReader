@@ -34,15 +34,10 @@ public partial class SettingsPanel : ComponentBase
     private string _outgoingLibraryPath = "/library";
     private bool _serverSettingsLoaded;
     private string _ingestionMode = "Move";
-    private string _openAiKey = string.Empty;
+    private readonly WhisperSettingsValues _whisper = new();
     private string _googleBooksKey = string.Empty;
     private string _hardcoverKey = string.Empty;
     private bool _hardcoverSyncEnabled = false;
-    private string _whisperModelPath = "ggml-base.bin";
-    private string _whisperMode = "LocalServer";
-    private string _openAiEndpoint = "https://api.openai.com/v1/";
-    private bool _isDownloadingWhisper = false;
-    private bool _isWhisperDownloaded = false;
 
     private bool IsMobileClient => ServerConfig?.GetType().Name.Contains("Mobile", StringComparison.OrdinalIgnoreCase) == true;
     // La página ya es solo para administradores (AdminOnly): el admin gestiona el servidor (plugins incluidos) desde
@@ -67,12 +62,6 @@ public partial class SettingsPanel : ComponentBase
     };
 
     private void HandleLanguageChanged() => _ = InvokeAsync(StateHasChanged);
-
-    private List<OptionItem> _whisperModes => new()
-    {
-        new OptionItem { Text = TranslationService["Settings_WhisperModeLocal"], Value = "LocalServer" },
-        new OptionItem { Text = TranslationService["Settings_WhisperModeExternal"], Value = "ExternalApi" }
-    };
 
     private void OnForceOfflineChanged(bool value)
     {
@@ -113,19 +102,11 @@ public partial class SettingsPanel : ComponentBase
             if (settings.TryGetValue("IncomingScanFolder", out var incoming)) _libraryRootPath = incoming;
             if (settings.TryGetValue("LibraryRootPath", out var outgoing)) _outgoingLibraryPath = outgoing;
             if (settings.TryGetValue("IngestionMode", out var mode)) _ingestionMode = mode;
-            if (settings.TryGetValue("OpenAIApiKey", out var openai)) _openAiKey = openai;
+            _whisper.Load(settings);
             if (settings.TryGetValue("GoogleBooksApiKey", out var gbooks)) _googleBooksKey = gbooks;
             if (settings.TryGetValue("HardcoverApiKey", out var hardcover)) _hardcoverKey = hardcover;
             if (settings.TryGetValue("HardcoverSyncEnabled", out var hSync)) _hardcoverSyncEnabled = bool.TryParse(hSync, out var b) && b;
-            if (settings.TryGetValue("WhisperModelPath", out var whisper)) _whisperModelPath = whisper;
-            if (settings.TryGetValue("WhisperMode", out var wMode)) _whisperMode = wMode;
-            if (settings.TryGetValue("OpenAIEndpoint", out var wEndpoint)) _openAiEndpoint = wEndpoint;
             _serverSettingsLoaded = true;
-
-            if (ShowServerAdminTabs)
-            {
-                _isWhisperDownloaded = await SettingsService.CheckWhisperModelStatusAsync();
-            }
         }
         catch (Exception ex)
         {
@@ -225,13 +206,10 @@ public partial class SettingsPanel : ComponentBase
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "IncomingScanFolder", Value = _libraryRootPath });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "LibraryRootPath", Value = _outgoingLibraryPath });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "IngestionMode", Value = _ingestionMode });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "OpenAIApiKey", Value = _openAiKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "GoogleBooksApiKey", Value = _googleBooksKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "HardcoverApiKey", Value = _hardcoverKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "HardcoverSyncEnabled", Value = _hardcoverSyncEnabled.ToString() });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "WhisperModelPath", Value = _whisperModelPath });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "WhisperMode", Value = _whisperMode });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "OpenAIEndpoint", Value = _openAiEndpoint });
+            foreach (var setting in _whisper.ToSettings()) await SettingsService.SaveSettingAsync(setting);
             
             ShowMessage(TranslationService["Settings_Saved"], true);
         }
@@ -279,29 +257,6 @@ public partial class SettingsPanel : ComponentBase
     private bool _reloading;
 
     protected override bool ShouldRender() => !_reloading;
-
-    private async Task DownloadWhisperModelAsync()
-    {
-        _isDownloadingWhisper = true;
-        _message = string.Empty;
-        StateHasChanged();
-        
-        try
-        {
-            await SettingsService.DownloadWhisperModelAsync();
-            _isWhisperDownloaded = true;
-            ShowMessage(TranslationService["Settings_ModelDownloaded"], true);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage(TranslationService.Format("Settings_DownloadError", TranslationService.ReportError(ex)), false);
-        }
-        finally
-        {
-            _isDownloadingWhisper = false;
-            StateHasChanged();
-        }
-    }
 
     private async Task TriggerScanAsync()
     {
