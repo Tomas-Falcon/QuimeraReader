@@ -82,6 +82,10 @@
         {
             <ContinueReadingCard Book="continueBook" />
         }
+        else if (_sectionsPending)
+        {
+            <div class="qr-continue-placeholder" aria-hidden="true"></div>
+        }
         @if (_readingBooks != null && _readingBooks.Any(b => b.Id != ContinueBook?.Id))
         {
             <h2 class="qr-section-title">@TranslationService["Status_Reading"]</h2>
@@ -147,6 +151,11 @@
         }
     }
 
+    @if (HoldAllBooks)
+    {
+        <LoadingState />
+        return;
+    }
     <div class="qr-section-header justify-content-start">
         <h2 class="qr-section-title">@ListHeading</h2>
         @if (_totalAll.HasValue && (IsSearching || IsFilteredCatalog))
@@ -466,6 +475,20 @@
     private IEnumerable<int> _selectedCategories = new List<int>();
     private bool _isInitialized = false;
 
+    // La primera vez, las filas de arriba (Seguir leyendo…) llegan después de la lista y la empujaban bajo el dedo:
+    // se guarda su sitio y la lista espera un momento a que estén
+    private bool _sectionsPending;
+    private bool _sectionsTimedOut;
+    private bool HoldAllBooks => _sectionsPending && !_sectionsTimedOut && string.IsNullOrWhiteSpace(_searchQuery) && !IsCatalogPage;
+
+    private async Task StopHoldingAsync()
+    {
+        await Task.Delay(2500);
+        if (!_sectionsPending) return;
+        _sectionsTimedOut = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
     protected override async Task OnInitializedAsync()
     {
         if (_isInitialized) return;
@@ -527,6 +550,8 @@
         }
         else
         {
+            _sectionsPending = cachedReading == null;
+            if (_sectionsPending) _ = StopHoldingAsync();
             _ = LoadSecondarySectionsAsync();
         }
         await Task.CompletedTask;
@@ -576,9 +601,14 @@
             if (_nextToReadPage == 1) { _nextToReadBooks = newNext; _hasMoreNextToRead = newNext.Count >= 20; }
             if (_readPage == 1) { _readBooks = newRead; _hasMoreRead = newRead.Count >= 20; }
 
-            if (changed) await InvokeAsync(StateHasChanged);
+            if (changed && !_sectionsPending) await InvokeAsync(StateHasChanged);
         }
         catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar las secciones de la biblioteca"); }
+        if (_sectionsPending)
+        {
+            _sectionsPending = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private static bool SameIds(IEnumerable<Book>? a, IEnumerable<Book>? b)

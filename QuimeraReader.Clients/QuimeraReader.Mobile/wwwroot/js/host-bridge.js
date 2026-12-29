@@ -29,6 +29,12 @@
     }
 
     function back() {
+        // Menú lateral abierto: Atrás lo cierra, igual que tocar fuera
+        var menuBackdrop = document.querySelector('.qr-sidebar-backdrop');
+        if (menuBackdrop) {
+            menuBackdrop.click();
+            return 'closed';
+        }
         // Lista de pistas del audiolibro abierta: se cierra con su propio fondo (no responde a Esc)
         var playlist = document.querySelector('.playlist-drawer');
         var playlistBackdrop = playlist && playlist.previousElementSibling;

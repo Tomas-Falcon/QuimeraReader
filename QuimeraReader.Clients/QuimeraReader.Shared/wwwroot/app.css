@@ -848,12 +848,32 @@ body .rz-sidebar.qr-sidebar {
         min-width: 0;
     }
 
+    /* Menú lateral por encima de la página: al lado, la dejaba en una franja estrecha */
     .qr-layout-docscroll > .rz-sidebar {
-        position: sticky;
-        top: 56px;
-        align-self: start;
-        height: calc(100dvh - 56px);
+        position: fixed;
+        top: calc(56px + env(safe-area-inset-top));
+        bottom: 0;
+        left: 0;
+        height: auto;
         overflow-y: auto;
+        box-shadow: var(--qr-shadow-3);
+    }
+
+    .qr-layout-docscroll > .rz-sidebar:not(.rz-sidebar-collapsed) {
+        width: min(300px, 85vw) !important;
+    }
+
+    .qr-layout-docscroll > .rz-sidebar.rz-sidebar-collapsed {
+        visibility: hidden;
+        box-shadow: none;
+    }
+
+    .qr-sidebar-backdrop {
+        position: fixed;
+        inset: calc(56px + env(safe-area-inset-top)) 0 0;
+        z-index: calc(var(--qr-z-sidebar) - 1);
+        border: 0;
+        background: var(--qr-scrim);
     }
 
     /* iOS hace zoom al enfocar campos de menos de 16px */
@@ -1459,6 +1479,15 @@ body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-d
 
 .qr-link-card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px); }
 
+/* Sitio de "Seguir leyendo" mientras carga: el mismo alto que la tarjeta (ContinueReadingCard) */
+.qr-continue-placeholder {
+    height: 214px;
+    margin: 0.25rem 0 1.5rem;
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius-md);
+    background: var(--qr-surface);
+}
+
 /* Filas horizontales de portadas de la biblioteca */
 .netflix-row {
     width: 100%;
@@ -1556,8 +1585,10 @@ body .rz-textbox, body .rz-dropdown { min-height: 40px; }
 
 .qr-setting-title { margin: 0 0 var(--qr-space-1); font-size: var(--qr-fs-md); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
 .alert-primary { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-accent-soft); --bs-alert-border-color: var(--qr-accent); }
-/* Las pestañas de Radzen pasan a otra línea en vez de salirse de la pantalla */
-.rz-tabview-nav { flex-wrap: wrap !important; }
+/* Pestañas de Radzen: una sola fila que se desliza de lado, no varias líneas */
+.rz-tabview-nav { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; }
+.rz-tabview-nav > li { flex: 0 0 auto; white-space: nowrap; }
+.rz-tabview { min-width: 0; max-width: 100%; }
 
 /* ---------- Pestañas y filtros ---------- */
 .qr-tabs {
