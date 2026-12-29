@@ -686,21 +686,52 @@ public class BackupService
 
     /// <summary>
     /// Copia consistente de la base de datos con el servidor en marcha (VACUUM INTO) en la carpeta backups junto a ella.
-    /// Conserva las <paramref name="keep"/> más recientes.
+    /// Conserva las <paramref name="keep"/> más recientes de ese mismo motivo; las hechas por otros motivos no se tocan.
     /// </summary>
     public static async Task<string> SnapshotDatabaseAsync(AppDbContext db, string reason, int keep = 5, CancellationToken cancellationToken = default)
     {
         var dbPath = db.Database.GetDbConnection().DataSource;
         var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? ".", "backups");
         Directory.CreateDirectory(dir);
-        var target = Path.Combine(dir, $"quimerareader-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{LibraryPathUtils.SafeFileName(reason, "manual")}.db");
+        var suffix = $"-{LibraryPathUtils.SafeFileName(reason, "manual")}.db";
+        var target = Path.Combine(dir, $"quimerareader-{DateTime.UtcNow:yyyyMMdd-HHmmss}{suffix}");
 
         await db.Database.ExecuteSqlRawAsync($"VACUUM INTO '{target.Replace("'", "''")}'", cancellationToken);
 
-        foreach (var old in new DirectoryInfo(dir).GetFiles("quimerareader-*.db").OrderByDescending(f => f.Name).Skip(keep))
+        int nameLength = Path.GetFileName(target).Length;
+        foreach (var old in new DirectoryInfo(dir).GetFiles("quimerareader-*.db")
+                     .Where(f => f.Name.Length == nameLength && f.Name.EndsWith(suffix, StringComparison.Ordinal)).OrderByDescending(f => f.Name).Skip(keep))
         {
             try { old.Delete(); } catch { }
         }
         return target;
+    }
+
+    /// <summary>
+    /// Aplica las migraciones pendientes. Si la base de datos ya existía, antes hace una copia; si la copia falla no se
+    /// migra nada y se lanza un error que lo explica.
+    /// </summary>
+    public static async Task MigrateWithSnapshotAsync(AppDbContext db, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        var file = new FileInfo(db.Database.GetDbConnection().DataSource);
+        if (file is { Exists: true, Length: > 0 })
+        {
+            var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
+            if (pending.Count > 0)
+            {
+                try
+                {
+                    var snapshot = await SnapshotDatabaseAsync(db, "antes-de-migrar", cancellationToken: cancellationToken);
+                    logger.LogInformation("Copia de la base de datos antes de aplicar {Count} migraciones: {Path}", pending.Count, snapshot);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogCritical(ex, "No se pudo copiar la base de datos a {Dir} antes de actualizarla. No se ha cambiado nada: "
+                        + "revisa el espacio libre y los permisos de esa carpeta y vuelve a arrancar el servidor.", BackupsDir(db));
+                    throw new InvalidOperationException("No se pudo hacer la copia previa a las migraciones; la base de datos no se ha modificado.", ex);
+                }
+            }
+        }
+        await db.Database.MigrateAsync(cancellationToken);
     }
 }
