@@ -37,7 +37,7 @@ public sealed class SqliteFileLibrary : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        SqlitePools.Release(DbPath);
         try { Directory.Delete(Root, true); } catch { }
     }
 }
