@@ -25,9 +25,9 @@
 </div>
 
 @code {
-    [Parameter] public IReadOnlyList<ReaderPlayer.SyncSegment>? Segments { get; set; }
+    [Parameter] public IReadOnlyList<SyncSegment>? Segments { get; set; }
     [Parameter] public bool Visible { get; set; }
-    [Parameter] public EventCallback<ReaderPlayer.SyncSegment> OnSegmentClick { get; set; }
+    [Parameter] public EventCallback<SyncSegment> OnSegmentClick { get; set; }
 
     private ElementReference _container;
     private IJSObjectReference? _module;
@@ -36,7 +36,7 @@
     private int _activeIndex = -1;
 
     // Solo se repinta si cambia algo que se ve en el marcado
-    private IReadOnlyList<ReaderPlayer.SyncSegment>? _renderedSegments;
+    private IReadOnlyList<SyncSegment>? _renderedSegments;
     private bool _renderedVisible;
     private bool _renderedFollowing = true;
     private bool _forceRender = true;
