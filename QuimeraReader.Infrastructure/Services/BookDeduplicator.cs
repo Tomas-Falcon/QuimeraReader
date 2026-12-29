@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,11 +31,16 @@ public static class BookDeduplicator
         /// <summary>Sin archivo, sin copia y sin nada del usuario: se borran solo con deleteOrphans.</summary>
         public int MissingOrphans { get; set; }
         public int OrphansDeleted { get; set; }
+        /// <summary>Por qué no se borran los libros sin archivo aunque se pida (la biblioteca parece no estar montada).</summary>
+        public string? OrphanDeletionBlocked { get; set; }
         /// <summary>Sin archivo ni copia pero con progreso, notas, audio o sin conexión: se conservan.</summary>
         public List<string> MissingKeptWithUserData { get; set; } = new();
         public int TransferredUserData { get; set; }
         public int Deleted { get; set; }
     }
+
+    /// <summary>Con más libros que esto sin archivo, lo probable es un disco sin montar y no libros perdidos.</summary>
+    private const double MaxMissingShare = 0.2;
 
     private class Row
     {
@@ -51,7 +57,7 @@ public static class BookDeduplicator
         public bool Present { get; set; }
         public bool HasNotes { get; set; }
         public bool HasAudio { get; set; }
-        /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión) en este libro.</summary>
+        /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión, sesiones de lectura) en este libro.</summary>
         public bool HasUserState { get; set; }
 
         public bool HasUserData => HasUserState || IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
@@ -80,6 +86,7 @@ public static class BookDeduplicator
         var withNotes = (await db.BookAnnotations.AsNoTracking().Select(a => a.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withAudio = (await db.BookAudioTracks.AsNoTracking().Select(t => t.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withState = (await db.UserBookStates.AsNoTracking().Select(s => s.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        withState.UnionWith(await db.ReadingSessions.AsNoTracking().Select(s => s.BookId).Distinct().ToListAsync(cancellationToken));
 
         foreach (var row in rows)
         {
@@ -135,6 +142,12 @@ public static class BookDeduplicator
         var rowsById = rows.ToDictionary(r => r.Id);
         report.TransferredUserData = merges.Values.SelectMany(v => v).Count(id => rowsById[id].HasUserData);
 
+        int missing = rows.Count(r => !r.Present);
+        if (!string.IsNullOrWhiteSpace(libraryRoot) && !Directory.Exists(libraryRoot))
+            report.OrphanDeletionBlocked = $"La carpeta de la biblioteca \"{libraryRoot}\" no existe: no se borra ningún libro.";
+        else if (missing > rows.Count * MaxMissingShare)
+            report.OrphanDeletionBlocked = $"Faltan los archivos de {missing} de {rows.Count} libros: parece un disco sin montar, así que no se borra ninguno.";
+
         if (!apply) return report;
 
         foreach (var chunk in merges.Chunk(100))
@@ -149,7 +162,7 @@ public static class BookDeduplicator
             db.ChangeTracker.Clear();
         }
 
-        if (deleteOrphans)
+        if (deleteOrphans && report.OrphanDeletionBlocked == null)
         {
             foreach (var chunk in orphans.Chunk(500))
             {
@@ -214,6 +227,7 @@ public static class BookDeduplicator
 
             if (keeper.SyncMap == null && dup.SyncMap != null) dup.SyncMap.BookId = keeper.Id;
 
+            await db.ReadingSessions.Where(s => s.BookId == dup.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.BookId, keeper.Id), cancellationToken);
             await db.ScannedSourceFiles.Where(f => f.BookId == dup.Id).ExecuteUpdateAsync(s => s.SetProperty(f => f.BookId, keeper.Id), cancellationToken);
         }
 

@@ -428,7 +428,7 @@ public class BooksController : ControllerBase
 
                     await db.SaveChangesAsync();
 
-                    var orphanedUniverses = await db.Universes.Include(u => u.Series).Where(u => !u.Series.Any()).ToListAsync();
+                    var orphanedUniverses = await db.Universes.Include(u => u.Series).Where(u => !u.Series.Any() && !u.Books.Any()).ToListAsync();
                     if (orphanedUniverses.Any()) db.Universes.RemoveRange(orphanedUniverses);
 
                     await db.SaveChangesAsync();
