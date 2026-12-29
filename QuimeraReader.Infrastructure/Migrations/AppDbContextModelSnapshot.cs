@@ -168,12 +168,18 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EditionGroup")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EpubFilePath")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("EpubLocationsCache")
                         .HasColumnType("TEXT");
+
+                    b.Property<double?>("GroupedInVolume")
+                        .HasColumnType("REAL");
 
                     b.Property<bool>("IsAvailableOffline")
                         .HasColumnType("INTEGER");
@@ -208,6 +214,11 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.Property<string>("ReadingStatus")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("SeriesEditedByUser")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<int?>("SeriesId")
                         .HasColumnType("INTEGER");
 
@@ -233,6 +244,8 @@ namespace QuimeraReader.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ContentHash");
+
+                    b.HasIndex("EditionGroup");
 
                     b.HasIndex("SeriesId");
 
@@ -533,6 +546,12 @@ namespace QuimeraReader.Infrastructure.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Aliases")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CoverBookId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")

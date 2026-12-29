@@ -4,9 +4,9 @@
 @inherits LocalizedComponentBase
 
 <div class="collection-card position-relative" @onclick="@(() => NavManager.NavigateTo($"/book/{Book.Id}"))">
-    @if (ShowVolume && Book.SeriesVolume.HasValue)
+    @if (ShowVolume && (Book.SeriesVolume.HasValue || Book.GroupedInVolume.HasValue))
     {
-        <span class="volume-badge">@NumberLabel(LocalizationSource, Book.SeriesVolume.Value, Book.SeriesNumberUnit)</span>
+        <span class="volume-badge">@NumberLabel(LocalizationSource, Book)</span>
     }
     <div class="collection-cover">
         <CoverPlaceholder Seed="@Book.Id" Title="@Book.Title" Author="@Book.Authors.FirstOrDefault()" />
@@ -54,6 +54,13 @@
         "chapter" => string.Format(translation["Series_ChapterNumber"], FormatVolume(number)),
         _ => $"#{FormatVolume(number)}",
     };
+
+    /// <summary>El número del libro, con el tomo delante si el capítulo está agrupado en uno: "Tomo 2 · Cap. 10".</summary>
+    public static string NumberLabel(QuimeraReader.Shared.Interfaces.ITranslationService translation, SeriesBook book) => string.Join(" · ", new[]
+    {
+        book.GroupedInVolume is { } group ? NumberLabel(translation, group, "volume") : null,
+        book.SeriesVolume is { } number ? NumberLabel(translation, number, book.SeriesNumberUnit) : null
+    }.OfType<string>());
 
     // 1.0 -> "1", 1.5 -> "1.5"
     public static string FormatVolume(double volume) =>

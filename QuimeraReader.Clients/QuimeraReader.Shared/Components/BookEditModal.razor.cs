@@ -7,6 +7,7 @@ namespace QuimeraReader.Shared.Components;
 public partial class BookEditModal : ComponentBase
 {
     [Inject] public IBookService BookService { get; set; } = default!;
+    [Inject] public CollectionsService Collections { get; set; } = default!;
     [Inject] public Radzen.DialogService DialogService { get; set; } = default!;
     [Inject] public ToastService ToastService { get; set; } = default!;
     [Inject] public QuimeraReader.Shared.Interfaces.ITranslationService TranslationService { get; set; } = default!;
@@ -16,6 +17,13 @@ public partial class BookEditModal : ComponentBase
     private bool _isSearchingCovers = false;
     private bool _searched = false;
     private bool _isSaving = false;
+
+    private string _seriesName = string.Empty;
+    private double? _seriesVolume;
+    private string _seriesUnit = string.Empty;
+    private List<string> _seriesNames = new();
+    private List<StatusOption> _seriesUnits = new();
+
     private List<CoverSearchResult> _suggestedCovers = new();
     private CoverSearchResult? _selected;
     private bool _fillMissing = true;
@@ -122,6 +130,17 @@ public partial class BookEditModal : ComponentBase
             new() { Value = "StoryGraph", Label = "StoryGraph" }
         };
 
+        _seriesUnits = new List<StatusOption>
+        {
+            new() { Value = "", Label = TranslationService["EditBook_UnitUnknown"] },
+            new() { Value = "volume", Label = TranslationService["EditBook_UnitVolume"] },
+            new() { Value = "issue", Label = TranslationService["EditBook_UnitIssue"] },
+            new() { Value = "chapter", Label = TranslationService["EditBook_UnitChapter"] }
+        };
+        _seriesName = Book?.Series ?? string.Empty;
+        _seriesVolume = Book?.SeriesVolume;
+        _seriesUnit = Book?.SeriesNumberUnit ?? string.Empty;
+
         _availableCategories = await BookService.GetCategoriesAsync();
 
         if (Book != null)
@@ -132,13 +151,33 @@ public partial class BookEditModal : ComponentBase
             _searchTitle = Book.Title;
             _searchAuthor = Book.Authors.FirstOrDefault() ?? string.Empty;
         }
+
+        // Solo ayudan a escribir el nombre: si fallan, se escribe a mano
+        try { _seriesNames = (await Collections.GetSeriesAsync(limit: 500)).Select(s => s.Name).ToList(); }
+        catch { _seriesNames = new(); }
     }
+
+    private bool SeriesChanged =>
+        (_seriesName ?? "").Trim() != (Book.Series ?? "") || _seriesVolume != Book.SeriesVolume || _seriesUnit != (Book.SeriesNumberUnit ?? "");
 
     private async Task SaveAsync()
     {
         _isSaving = true;
         try
         {
+            // Solo si cambió: guardarla la marca como corregida a mano
+            if (SeriesChanged)
+            {
+                try
+                {
+                    await Collections.SetBookSeriesAsync(Book.Id, _seriesName, _seriesVolume, _seriesUnit);
+                }
+                catch (HttpRequestException)
+                {
+                    ToastService.ShowError(TranslationService["EditBook_SeriesError"]);
+                    return;
+                }
+            }
             await BookService.UpdateMetadataAsync(Book.Id, _request);
 
             UpdateCoverRequest? cover = null;
