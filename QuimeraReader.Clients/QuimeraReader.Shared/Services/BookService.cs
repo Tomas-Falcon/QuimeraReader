@@ -42,7 +42,7 @@ public interface IBookService
     Task UpdateAnnotationAsync(int bookId, int annotationId, string colorHex, string note);
     Task DeleteAnnotationAsync(int bookId, int annotationId);
     Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId);
-    /// <summary>Crea la marca "Seguir escuchando aquí" (sustituye a la anterior del libro). null si no hay conexión.</summary>
+    /// <summary>Crea la marca "Seguir escuchando aquí" (sustituye a la anterior del libro). Sin conexión queda pendiente de enviar.</summary>
     Task<AnnotationDto?> SetListenMarkerAsync(int bookId, string cfiRange, string selectedText, double audioPosition, int audioTrackNumber);
     Task<List<CoverSearchResult>> SearchCoversAsync(int bookId, string? title, string? author, string? provider);
     Task UpdateCoverAsync(int bookId, UpdateCoverRequest request);
@@ -62,7 +62,8 @@ public interface IBookService
 }
 
 /// <summary>Un libro para abrirlo en el lector. FromDevice: el servidor no contestó a tiempo y su posición aún puede ser más nueva.</summary>
-public sealed record OpenedBook(Book? Book, bool FromDevice);
+/// <param name="Conflict">Se leyó aquí y en otro dispositivo sin saber uno del otro: hay que preguntar por dónde seguir.</param>
+public sealed record OpenedBook(Book? Book, bool FromDevice, PositionConflict? Conflict = null);
 
 public class BookService : IBookService
 {
@@ -77,6 +78,8 @@ public class BookService : IBookService
     private static readonly ConcurrentDictionary<int, Book> _bookCache = new();
     private static readonly ConcurrentDictionary<string, (PaginatedResult<Book> Result, DateTime Timestamp)> _queryCache = new();
     private static readonly ConcurrentDictionary<string, List<Book>> _statusRowCache = new();
+    // Las marcas tal como las mandó el servidor: para editarlas sin conexión en libros que no están descargados
+    private static readonly ConcurrentDictionary<int, List<AnnotationDto>> _annotationsCache = new();
     private static List<Category>? _categoriesCache;
     private static DateTime _categoriesCacheTime = DateTime.MinValue;
     private static List<Author>? _authorsCache;
@@ -146,6 +149,7 @@ public class BookService : IBookService
     {
         InvalidateCache();
         _bookCache.Clear();
+        _annotationsCache.Clear();
         _categoriesCache = null;
         _authorsCache = null;
         _recommendationsCache = null;
@@ -302,28 +306,29 @@ public class BookService : IBookService
     }
 
     public async Task<Book?> GetBookAsync(int id) =>
-        (_networkState.IsOffline ? null : await FetchBookAsync(id)) ?? await GetDeviceBookAsync(id);
+        (_networkState.IsOffline ? null : (await FetchBookAsync(id)).Book) ?? await GetDeviceBookAsync(id);
 
     /// <summary>El libro según el servidor (con lo leído aquí que aún no sabe), o null si no contesta.</summary>
-    private async Task<Book?> FetchBookAsync(int id)
+    private async Task<(Book? Book, PositionConflict? Conflict)> FetchBookAsync(int id)
     {
         var sw = Stopwatch.StartNew();
         try
         {
             var (book, stored) = await _reads.GetAsync<Book>($"api/Books/{id}");
-            if (stored || book == null) return null;
+            if (stored || book == null) return default;
             if (sw.ElapsedMilliseconds > 1500)
             {
                 _logger.LogWarning("[BookService] Petición lenta ({ElapsedMs}ms): GET api/Books/{BookId}", sw.ElapsedMilliseconds, id);
             }
+            var conflict = _pending.Reconcile(book);
             book = _pending.WithPending(book);
             CacheBookItem(book);
-            return book;
+            return (book, conflict);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[BookService] Error tras {ElapsedMs}ms obteniendo libro ID: {BookId}. Usando versión en caché/local.", sw.ElapsedMilliseconds, id);
-            return null;
+            return default;
         }
     }
 
@@ -348,7 +353,7 @@ public class BookService : IBookService
         if (GetLocalRepo() is not { } repo) return null;
         try
         {
-            return await repo.GetBookByIdAsync(id);
+            return await repo.GetBookByIdAsync(id) is { } book ? _pending.WithPending(book) : null;
         }
         catch (Exception ex)
         {
@@ -373,14 +378,19 @@ public class BookService : IBookService
     public async Task<OpenedBook> GetBookForReadingAsync(int id)
     {
         var downloaded = await GetDownloadedBookAsync(id);
-        if (downloaded == null || !await HasReadableCopyAsync(downloaded)) return new OpenedBook(await GetBookAsync(id), false);
+        if (downloaded == null || !await HasReadableCopyAsync(downloaded))
+        {
+            var (fetched, asked) = _networkState.IsOffline ? default : await FetchBookAsync(id);
+            return new OpenedBook(fetched ?? await GetDeviceBookAsync(id), false, asked);
+        }
 
         Book? book = null;
+        PositionConflict? conflict = null;
         if (!_networkState.IsOffline)
         {
             var fetch = FetchBookAsync(id);
             await Task.WhenAny(fetch, Task.Delay(OpenPatience));
-            if (fetch.IsCompleted) book = await fetch;
+            if (fetch.IsCompleted) (book, conflict) = await fetch;
         }
         if (book == null)
         {
@@ -388,8 +398,8 @@ public class BookService : IBookService
             return new OpenedBook(downloaded, true);
         }
 
-        // Leído aquí después que en el servidor (sin conexión, aún sin sincronizar): se sigue por lo de aquí
-        if (downloaded.LastReadAt is { } here && (book.LastReadAt is not { } there || ReadingContinuity.AsUtc(here) > ReadingContinuity.AsUtc(there)))
+        // Lo leído aquí sin sincronizar ya lo puso FetchBookAsync; sin sesión no hay lista de pendientes y manda la copia local
+        if (_pending.UserId is null && downloaded.LastReadAt is { } here && (book.LastReadAt is not { } there || ReadingContinuity.AsUtc(here) > ReadingContinuity.AsUtc(there)))
         {
             book.CurrentEpubCfi = downloaded.CurrentEpubCfi;
             book.PercentageCompleted = downloaded.PercentageCompleted;
@@ -397,7 +407,7 @@ public class BookService : IBookService
             book.CurrentAudioTrackNumber = downloaded.CurrentAudioTrackNumber;
             book.LastReadAt = downloaded.LastReadAt;
         }
-        return new OpenedBook(book, false);
+        return new OpenedBook(book, false, conflict);
     }
 
     public async Task<IEnumerable<Category>> GetCategoriesAsync(bool forceRefresh = false)
@@ -579,8 +589,10 @@ public class BookService : IBookService
     {
         // Hora del cambio, no la de llegada: si un guardado anterior llega tarde, el servidor lo descarta en vez de pisar el nuevo
         var readAt = DateTime.UtcNow;
+        DateTime? knownServerReadAt = null;
         if (_bookCache.TryGetValue(bookId, out var cached))
         {
+            knownServerReadAt = cached.LastReadAt is { } last ? ReadingContinuity.AsUtc(last) : DateTime.MinValue;
             if (!string.IsNullOrEmpty(epubCfi)) cached.CurrentEpubCfi = epubCfi;
             if (audioPosition.HasValue) cached.CurrentAudioPosition = audioPosition.Value;
             if (percentage.HasValue) cached.PercentageCompleted = percentage.Value;
@@ -605,7 +617,7 @@ public class BookService : IBookService
             var request = new UpdatePositionRequest { CurrentEpubCfi = epubCfi, CurrentAudioPosition = audioPosition, PercentageCompleted = percentage, CurrentAudioTrackNumber = audioTrackNumber, ReadAt = readAt };
             // Primero a la lista de pendientes (en disco): si se va la conexión o se cierra la app no se pierde, también
             // en los libros que se leen sin haberlos descargado
-            await _pending.SavePositionAsync(bookId, request, sendNow: !_networkState.IsOffline);
+            await _pending.SavePositionAsync(bookId, request, sendNow: !_networkState.IsOffline, knownServerReadAt);
         }
         catch (Exception ex)
         { 
@@ -695,9 +707,23 @@ public class BookService : IBookService
 
     public async Task BulkUpdateStatusAsync(List<int> bookIds, string status)
     {
-        var request = new BulkStatusUpdateRequest { BookIds = bookIds, Status = status };
-        var response = await _httpClient.PutAsJsonAsync("api/Books/bulk/status", request);
-        response.EnsureSuccessStatusCode();
+        var owner = _pending.Owner;
+        var changedAt = DateTime.UtcNow;
+        try
+        {
+            if (_networkState.IsOffline) throw new ServerUnreachableException();
+            using var response = await _httpClient.PutAsJsonAsync("api/Books/bulk/status", new BulkStatusUpdateRequest { BookIds = bookIds, Status = status });
+            if ((int)response.StatusCode is 502 or 503 or 504) throw new ServerUnreachableException();
+            response.EnsureSuccessStatusCode();
+            if (owner is { } sent) _pending.Pending.ForgetStatus(sent, bookIds);
+        }
+        catch (Exception ex) when (owner != null && ServerReachability.IsConnectionFailure(ex))
+        {
+            _pending.Pending.SetStatus(owner.Value, bookIds, status, changedAt);
+            _pending.Pending.MarkWaiting();
+        }
+        foreach (var id in bookIds)
+            if (_bookCache.TryGetValue(id, out var cached)) cached.ReadingStatus = status;
         InvalidateCache();
     }
 
@@ -709,179 +735,95 @@ public class BookService : IBookService
         InvalidateCache();
     }
 
-    public async Task CreateAnnotationAsync(int bookId, string cfiRange, string selectedText, string colorHex, string note)
-    {
-        try
-        {
-            if (_networkState.IsOffline)
-            {
-                var localRepo = GetLocalRepo();
-                if (localRepo != null) 
-                {
-                    await localRepo.QueueAnnotationAsync(bookId, cfiRange, selectedText, colorHex, note);
-                    return;
-                }
-            }
+    public Task CreateAnnotationAsync(int bookId, string cfiRange, string selectedText, string colorHex, string note) =>
+        AddAnnotationAsync(bookId, new AnnotationDto { CfiRange = cfiRange, SelectedText = selectedText, ColorHex = colorHex, Note = note });
 
-            var payload = new { CfiRange = cfiRange, SelectedText = selectedText, ColorHex = colorHex, Note = note };
-            var response = await _httpClient.PostAsJsonAsync($"api/Books/{bookId}/annotations", payload);
-            response.EnsureSuccessStatusCode();
-        }
-        catch (Exception ex)
+    public Task<AnnotationDto?> SetListenMarkerAsync(int bookId, string cfiRange, string selectedText, double audioPosition, int audioTrackNumber) =>
+        AddAnnotationAsync(bookId, new AnnotationDto
         {
-            _logger.LogWarning(ex, "[BookService] Error creating annotation online. Queueing locally.");
-            var localRepo = GetLocalRepo();
-            if (localRepo != null) 
-            {
-                await localRepo.QueueAnnotationAsync(bookId, cfiRange, selectedText, colorHex, note);
-            }
-        }
-    }
+            CfiRange = cfiRange, SelectedText = selectedText, Kind = AnnotationDto.ListenKind, AudioPosition = audioPosition, AudioTrackNumber = audioTrackNumber
+        });
 
-    public async Task<AnnotationDto?> SetListenMarkerAsync(int bookId, string cfiRange, string selectedText, double audioPosition, int audioTrackNumber)
+    /// <summary>
+    /// Las marcas pasan siempre por la lista de pendientes (en disco) y salen de ahí en orden. Devuelve la marca con el
+    /// Id del servidor o, si aún no se pudo enviar, con uno provisional que sirve igual para editarla o borrarla.
+    /// </summary>
+    private async Task<AnnotationDto?> AddAnnotationAsync(int bookId, AnnotationDto annotation)
     {
-        // Sin conexión no se crea: la posición de audio ya se guardó en local con UpdatePositionAsync
-        if (_networkState.IsOffline) return null;
-        try
-        {
-            var payload = new
-            {
-                CfiRange = cfiRange,
-                SelectedText = selectedText,
-                Kind = AnnotationDto.ListenKind,
-                AudioPosition = audioPosition,
-                AudioTrackNumber = audioTrackNumber
-            };
-            var response = await _httpClient.PostAsJsonAsync($"api/Books/{bookId}/annotations", payload);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<AnnotationDto>();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[BookService] No se pudo crear la marca de audio del libro {BookId}", bookId);
-            return null;
-        }
+        if (_pending.Owner is not { } owner) return null;
+        annotation.CreatedAt = DateTime.UtcNow;
+        var added = _pending.Pending.AddAnnotation(owner, bookId, annotation);
+        await _pending.FlushAsync();
+        added.Id = _pending.Pending.ServerIdOf(added.Id);
+        return added;
     }
 
     public async Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId)
     {
-        try
+        var repo = GetLocalRepo();
+        var list = await GetSavedAnnotationsAsync(bookId, repo);
+        return _pending.Owner is { } owner ? _pending.Pending.WithPending(owner, bookId, list) : list;
+    }
+
+    private async Task<List<AnnotationDto>> GetSavedAnnotationsAsync(int bookId, ILocalBookRepository? repo)
+    {
+        if (!_networkState.IsOffline)
         {
-            if (_networkState.IsOffline)
+            try
             {
-                var localRepo = GetLocalRepo();
-                if (localRepo != null) 
+                var list = await _httpClient.GetFromJsonAsync<List<AnnotationDto>>($"api/Books/{bookId}/annotations") ?? new();
+                _annotationsCache[bookId] = list;
+                if (repo != null)
                 {
-                    return await localRepo.GetAnnotationsAsync(bookId);
+                    try { await repo.SyncAnnotationsAsync(bookId, list); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "[BookService] No se pudieron guardar en el dispositivo las marcas del libro {BookId}", bookId); }
                 }
+                return list;
             }
-            _logger.LogInformation("[BookService] Obteniendo anotaciones del libro ID: {BookId}", bookId);
-            var list = await _httpClient.GetFromJsonAsync<List<AnnotationDto>>($"api/Books/{bookId}/annotations") ?? new();
-            var repo = GetLocalRepo();
-            if (repo != null)
+            catch (Exception ex)
             {
-                try { await repo.SyncAnnotationsAsync(bookId, list); } catch { }
+                _logger.LogWarning(ex, "[BookService] Error obteniendo anotaciones del libro ID: {BookId}. Intentando recuperar versión local.", bookId);
             }
-            return list;
         }
+        if (_annotationsCache.TryGetValue(bookId, out var cached)) return cached;
+        try { return repo != null ? await repo.GetAnnotationsAsync(bookId) : new(); }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "[BookService] Error obteniendo anotaciones del libro ID: {BookId}. Intentando recuperar versión local.", bookId);
-            var localRepo = GetLocalRepo();
-            if (localRepo != null) 
-            {
-                try { return await localRepo.GetAnnotationsAsync(bookId); } catch { }
-            }
+            _logger.LogWarning(ex, "[BookService] No se pudieron leer las marcas guardadas del libro {BookId}", bookId);
             return new();
         }
     }
 
     public async Task UpdateAnnotationAsync(int bookId, int annotationId, string colorHex, string note)
     {
-        try
-        {
-            if (_networkState.IsOffline || annotationId <= 0)
-            {
-                var localRepo = GetLocalRepo();
-                if (localRepo != null)
-                {
-                    var anns = await localRepo.GetAnnotationsAsync(bookId);
-                    var target = anns.FirstOrDefault(a => a.Id == annotationId);
-                    if (target != null)
-                    {
-                        target.ColorHex = colorHex;
-                        target.Note = note;
-                        await localRepo.SyncAnnotationsAsync(bookId, anns);
-                        await localRepo.QueueAnnotationAsync(bookId, target.CfiRange, target.SelectedText, colorHex, note);
-                    }
-                }
-                return;
-            }
-
-            _logger.LogInformation("[BookService] Actualizando anotación {AnnotationId} del libro {BookId}", annotationId, bookId);
-            var payload = new { colorHex, note };
-            var response = await _httpClient.PutAsJsonAsync($"api/Books/{bookId}/annotations/{annotationId}", payload);
-            response.EnsureSuccessStatusCode();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[BookService] Error actualizando anotación online. Guardando localmente.");
-            var localRepo = GetLocalRepo();
-            if (localRepo != null)
-            {
-                var anns = await localRepo.GetAnnotationsAsync(bookId);
-                var target = anns.FirstOrDefault(a => a.Id == annotationId);
-                if (target != null)
-                {
-                    target.ColorHex = colorHex;
-                    target.Note = note;
-                    await localRepo.SyncAnnotationsAsync(bookId, anns);
-                }
-            }
-        }
+        if (_pending.Owner is not { } owner) return;
+        var edited = await FindAnnotationAsync(owner, bookId, annotationId);
+        (edited.ColorHex, edited.Note) = (colorHex, note);
+        _pending.Pending.EditAnnotation(owner, bookId, edited, DateTime.UtcNow);
+        await _pending.FlushAsync();
     }
 
     public async Task DeleteAnnotationAsync(int bookId, int annotationId)
     {
-        try
-        {
-            if (_networkState.IsOffline || annotationId <= 0)
-            {
-                var localRepo = GetLocalRepo();
-                if (localRepo != null)
-                {
-                    var anns = await localRepo.GetAnnotationsAsync(bookId);
-                    var target = anns.FirstOrDefault(a => a.Id == annotationId);
-                    if (target != null)
-                    {
-                        anns.Remove(target);
-                        await localRepo.SyncAnnotationsAsync(bookId, anns);
-                    }
-                    var queued = await localRepo.GetQueuedAnnotationsAsync();
-                    var qMatch = queued.FirstOrDefault(q => q.BookId == bookId && q.CfiRange == target?.CfiRange);
-                    if (qMatch != null)
-                    {
-                        await localRepo.RemoveQueuedAnnotationAsync(qMatch.Id);
-                    }
-                }
-                return;
-            }
+        if (_pending.Owner is not { } owner) return;
+        _pending.Pending.DeleteAnnotation(owner, bookId, await FindAnnotationAsync(owner, bookId, annotationId), DateTime.UtcNow);
+        await _pending.FlushAsync();
+    }
 
-            _logger.LogInformation("[BookService] Eliminando anotación {AnnotationId} del libro {BookId}", annotationId, bookId);
-            var response = await _httpClient.DeleteAsync($"api/Books/{bookId}/annotations/{annotationId}");
-            response.EnsureSuccessStatusCode();
-        }
-        catch (Exception ex)
+    // Con su sitio en el libro: el envío comprueba con él que es la misma marca
+    private async Task<AnnotationDto> FindAnnotationAsync(PendingOwner owner, int bookId, int annotationId)
+    {
+        var id = _pending.Pending.ServerIdOf(annotationId);
+        if (!_annotationsCache.TryGetValue(bookId, out var saved))
         {
-            _logger.LogWarning(ex, "[BookService] Error eliminando anotación online. Eliminando localmente.");
-            var localRepo = GetLocalRepo();
-            if (localRepo != null)
+            try { saved = GetLocalRepo() is { } repo ? await repo.GetAnnotationsAsync(bookId) : []; }
+            catch (Exception ex)
             {
-                var anns = await localRepo.GetAnnotationsAsync(bookId);
-                anns.RemoveAll(a => a.Id == annotationId);
-                await localRepo.SyncAnnotationsAsync(bookId, anns);
+                _logger.LogDebug(ex, "[BookService] Sin copia local de las marcas del libro {BookId}", bookId);
+                saved = [];
             }
         }
+        return _pending.Pending.WithPending(owner, bookId, saved).FirstOrDefault(a => a.Id == id) ?? new AnnotationDto { Id = id };
     }
 
     public async Task UpdateMetadataAsync(int bookId, UpdateMetadataRequest request)
