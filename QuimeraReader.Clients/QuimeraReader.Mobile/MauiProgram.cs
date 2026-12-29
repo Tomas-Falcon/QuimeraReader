@@ -126,7 +126,9 @@ public static class MauiProgram
         // Ya, mientras se carga la interfaz: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
         _ = QuimeraReader.Mobile.Services.MediaProxyInterceptor.Reachability.CheckAsync();
         QuimeraReader.Mobile.Data.LocalBookRepository.WarmUp();
-		return builder.Build();
+		var app = builder.Build();
+		QuimeraReader.Shared.ClientLog.Initialize(app.Services.GetRequiredService<ILoggerFactory>());
+		return app;
 	}
 }
 

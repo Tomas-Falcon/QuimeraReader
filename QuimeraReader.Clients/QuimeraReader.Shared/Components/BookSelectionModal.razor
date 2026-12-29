@@ -28,6 +28,12 @@
             </Items>
         </RadzenRadioButtonList>
     }
+    else if (_loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadBooksAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else
     {
         <p class="text-muted">@TranslationService["BookSelection_NotFound"]</p>
@@ -44,6 +50,7 @@
     private List<Book> _books = new();
     private int? _selectedBookId;
     private bool _isLoading = false;
+    private bool _loadFailed;
     private System.Timers.Timer _debounceTimer;
 
     protected override async Task OnInitializedAsync()
@@ -69,8 +76,14 @@
         {
             var res = await BookService.GetBooksAsync(page: 1, pageSize: 20, search: _search);
             _books = res.Items.ToList();
+            _loadFailed = false;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _books = new();
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Buscar libros para elegir");
+        }
         finally
         {
             _isLoading = false;
