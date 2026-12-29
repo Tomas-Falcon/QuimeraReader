@@ -86,7 +86,7 @@ internal static class PluginServices
     }
 
     /// <summary>Un servicio en segundo plano de un plugin: su excepción no detiene el servidor.</summary>
-    private sealed class GuardedHostedService(IHostedService? inner, Action<string> onError) : IHostedService, IAsyncDisposable
+    private sealed class GuardedHostedService(IHostedService? inner, Action<string> onError) : IHostedService, IAsyncDisposable, IDisposable
     {
         public Task StartAsync(CancellationToken cancellationToken) => RunAsync(s => s.StartAsync(cancellationToken));
         public Task StopAsync(CancellationToken cancellationToken) => RunAsync(s => s.StopAsync(cancellationToken));
@@ -105,6 +105,8 @@ internal static class PluginServices
                 onError($"{inner.GetType().Name}: {ex.Message}");
             }
         }
+
+        public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
         public async ValueTask DisposeAsync()
         {
