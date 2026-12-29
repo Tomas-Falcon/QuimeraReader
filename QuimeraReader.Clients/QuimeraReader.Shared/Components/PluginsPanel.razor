@@ -1,0 +1,251 @@
+@namespace QuimeraReader.Shared.Components
+@using QuimeraReader.Shared.Services
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+@inject ISettingsService SettingsService
+
+<RadzenCard class="mb-4 qr-panel">
+    <h2 class="qr-section-title"><RadzenIcon Icon="extension" /> @TranslationService["Settings_Plugins"]</h2>
+    @if (_status == null)
+    {
+        <p class="text-muted small mb-0">@TranslationService[_loading ? "Settings_LoadingPreferences" : "Settings_PluginsUnknown"]</p>
+    }
+    else
+    {
+        @if (_status.Enabled)
+        {
+            <p class="text-muted small mb-3">@TranslationService["Settings_PluginsEnabledDesc"]</p>
+        }
+        else
+        {
+            <p class="text-muted small mb-3">@((MarkupString)TranslationService["Settings_PluginsDisabledDesc"])</p>
+        }
+
+        @if (_status.RestartRequired)
+        {
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-3 py-2 small" role="status">
+                <RadzenIcon Icon="restart_alt" />
+                <span class="flex-grow-1">@TranslationService["Settings_PluginsRestartNeeded"]</span>
+                <RadzenButton Text="@TranslationService["Settings_RestartServer"]" Icon="restart_alt" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Warning" Click="@(() => OnRestart.InvokeAsync())" />
+            </div>
+        }
+
+        <h3 class="h6 fw-bold mb-2">@TranslationService["Settings_PluginsLoaded"]</h3>
+        <ul class="list-unstyled mb-0 small">
+            @* Los oficiales (publicados por QuimeraReader) primero *@
+            @foreach (var plugin in Plugins)
+            {
+                var pending = PendingFor(plugin.Id);
+                var savedOn = !IsDisabled(plugin.Id);
+                var update = plugin.Loaded || plugin.Disabled ? UpdateFor(plugin.Id) : null;
+                var settings = SettingsOf(plugin);
+                var settingsId = "plugin-settings-" + plugin.Id.Replace('.', '-');
+                var open = _openSettings == plugin.Id;
+                <li class="py-3 border-top">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="fw-semibold">@plugin.Name</span>
+                        <span class="text-muted">@plugin.Version</span>
+                        <span class="badge @(plugin.Loaded && plugin.Error == null ? "bg-success" : plugin.Disabled ? "bg-secondary" : "bg-warning text-dark")">
+                            @TranslationService[plugin.Loaded && plugin.Error == null ? "Settings_PluginStateActive" : plugin.Disabled ? "Settings_PluginDisabled" : "Settings_PluginStateError"]
+                        </span>
+                        @if (plugin.Official)
+                        {
+                            <span class="badge bg-secondary" title="@TranslationService["Settings_PluginOfficialDesc"]">@TranslationService["Settings_PluginOfficial"]</span>
+                        }
+                        <span class="badge bg-secondary">@TranslationService[plugin.Source == "bundled" ? "Settings_PluginBundled" : "Settings_PluginExternal"]</span>
+                        @if (!string.IsNullOrEmpty(plugin.Replaces))
+                        {
+                            <span class="badge bg-info text-dark">@TranslationService.Format("Settings_PluginReplaces", plugin.Replaces)</span>
+                        }
+                        <span class="ms-auto">
+                            <RadzenSwitch Value="@savedOn" ValueChanged="@((bool v) => SetEnabledAsync(plugin, v))" Disabled="@_busy"
+                                          aria-label="@TranslationService.Format("Settings_PluginToggle", plugin.Name)" />
+                        </span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(plugin.Description) || !string.IsNullOrEmpty(plugin.Author))
+                    {
+                        <p class="text-muted mb-0 mt-1">@plugin.Description @(string.IsNullOrEmpty(plugin.Author) ? "" : $"({TranslationService.Format("Settings_PluginBy", plugin.Author)})")</p>
+                    }
+                    @if (!string.IsNullOrEmpty(plugin.Error))
+                    {
+                        <p class="text-warning mb-0 mt-1" role="alert">@TranslationService.Format(plugin.Loaded ? "Settings_PluginPartialError" : "Settings_PluginNotLoaded", plugin.Error)</p>
+                    }
+                    @if (pending != null)
+                    {
+                        <p class="text-info mb-0 mt-1">@PendingText(pending)</p>
+                    }
+                    else if (savedOn == plugin.Disabled)
+                    {
+                        <p class="text-info mb-0 mt-1">@TranslationService[savedOn ? "Settings_PluginWillEnable" : "Settings_PluginWillDisable"]</p>
+                    }
+                    else if (update != null)
+                    {
+                        <p class="text-info mb-0 mt-1">@TranslationService.Format("Settings_PluginUpdateAvailable", update.Version)</p>
+                    }
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @if (settings.Count > 0)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-expanded="@(open ? "true" : "false")" aria-controls="@settingsId"
+                                    aria-label="@TranslationService.Format("Settings_PluginSettingsOpen", plugin.Name)" @onclick="@(() => _openSettings = open ? null : plugin.Id)">
+                                <i class="bi bi-gear" aria-hidden="true"></i> @TranslationService["Settings_PluginSettings"]
+                            </button>
+                        }
+                        @if (pending != null)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="@(() => CancelAsync(plugin.Id))">@TranslationService["Settings_PluginCancelPending"]</button>
+                        }
+                        else
+                        {
+                            @if (update is { Problem: null })
+                            {
+                                <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="@(() => InstallFromCatalogAsync(update))">
+                                    <i class="bi bi-download" aria-hidden="true"></i> @TranslationService["Settings_PluginUpdate"]
+                                </button>
+                            }
+                            @if (plugin.Source != "bundled")
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="@(() => UninstallAsync(plugin))">
+                                    <i class="bi bi-trash" aria-hidden="true"></i> @TranslationService["Settings_PluginUninstall"]
+                                </button>
+                            }
+                        }
+                    </div>
+                    @if (settings.Count > 0)
+                    {
+                        <div id="@settingsId" hidden="@(!open)" class="mt-2">
+                            @foreach (var setting in settings) { @SettingField(setting) }
+                        </div>
+                    }
+                </li>
+            }
+            @* Paquetes nuevos (de un id que aún no existe) esperando al reinicio *@
+            @foreach (var pending in (_status.Pending ?? []).Where(p => p.Action == "install" && !IsKnown(p.Id)))
+            {
+                <li class="d-flex flex-wrap align-items-center gap-2 py-3 border-top">
+                    <span class="fw-semibold">@(pending.Name ?? pending.Id)</span>
+                    <span class="text-info flex-grow-1">@PendingText(pending)</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="@(() => CancelAsync(pending.Id))">@TranslationService["Settings_PluginCancelPending"]</button>
+                </li>
+            }
+        </ul>
+        <p class="text-muted small mt-2 mb-0">@TranslationService["Settings_PluginsDisableKeepsData"]</p>
+
+        @* Un servidor anterior no dice de qué plugin es cada ajuste *@
+        @if (OrphanSettings is { Count: > 0 } orphans)
+        {
+            <h3 class="h6 fw-bold mt-3 mb-2">@TranslationService["Settings_PluginSettings"]</h3>
+            @foreach (var setting in orphans) { @SettingField(setting) }
+        }
+
+        @if (_status.CanInstall)
+        {
+            @if (!_status.AllowUnsigned)
+            {
+                <p class="text-warning small mt-3 mb-0">@TranslationService["Settings_PluginsUnsignedNeeded"]</p>
+            }
+            @if (_catalog != null)
+            {
+                <div class="border-top pt-3 mt-3 small">
+                    <h3 class="h6 fw-bold mb-1">@TranslationService["Settings_PluginCatalog"]</h3>
+                    @if (!_catalog.Available)
+                    {
+                        <p class="text-muted mb-0">@TranslationService["Settings_PluginCatalogError"]</p>
+                    }
+                    else if (Available.Count == 0)
+                    {
+                        <p class="text-muted mb-0">@TranslationService["Settings_PluginCatalogEmpty"]</p>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-2">@TranslationService["Settings_PluginCatalogDesc"]</p>
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var item in Available)
+                            {
+                                <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-top">
+                                    <span class="fw-semibold">@item.Name</span>
+                                    <span class="text-muted">@item.Version</span>
+                                    @if (item.Official) { <span class="badge bg-secondary">@TranslationService["Settings_PluginOfficial"]</span> }
+                                    @if (item.Homepage != null) { <a href="@item.Homepage" target="_blank" rel="noopener noreferrer">@TranslationService["Settings_PluginHomepage"]</a> }
+                                    <button type="button" class="btn btn-sm btn-primary ms-auto" disabled="@(_busy || item.Problem != null)" @onclick="@(() => InstallFromCatalogAsync(item))">
+                                        <i class="bi bi-download" aria-hidden="true"></i> @TranslationService["Settings_PluginCatalogInstall"]
+                                    </button>
+                                    <span class="text-muted w-100">@item.Description @(string.IsNullOrEmpty(item.Author) ? "" : $"({TranslationService.Format("Settings_PluginBy", item.Author)})")</span>
+                                    @if (item.Problem != null) { <span class="text-warning w-100">@TranslationService.Format("Settings_PluginCatalogProblem", item.Problem)</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+            <div class="border-top pt-3 mt-3">
+                <h3 class="h6 fw-bold mb-1">@TranslationService["Settings_PluginInstall"]</h3>
+                <p class="text-muted small mb-2">@TranslationService["Settings_PluginInstallDesc"]</p>
+                <label class="btn btn-sm btn-outline-secondary mb-0 @(_busy ? "disabled" : "")" for="qr-plugin-zip">
+                    <i class="bi bi-upload" aria-hidden="true"></i> @TranslationService["Settings_PluginInstallPick"]
+                </label>
+                <InputFile id="qr-plugin-zip" class="visually-hidden" accept=".zip,application/zip" OnChange="InstallAsync" disabled="@_busy" />
+            </div>
+        }
+
+        @if (_status.DevMode)
+        {
+            <div class="d-flex justify-content-between align-items-center gap-3 border-top pt-3 mt-3">
+                <div>
+                    <h3 class="h6 mb-1 fw-bold text-warning">@TranslationService["Settings_PluginsAllowUnsigned"]</h3>
+                    <p class="mb-0 text-muted small">@TranslationService["Settings_PluginsAllowUnsignedDesc"]</p>
+                </div>
+                <RadzenSwitch Value="@_status.AllowUnsigned" ValueChanged="@((bool v) => SetAllowUnsignedAsync(v))" Disabled="@_busy" aria-label="@TranslationService["Settings_PluginsAllowUnsigned"]" />
+            </div>
+        }
+
+        @if (_status.Formats is { Count: > 0 } formats)
+        {
+            @* Qué plugin abre cada extensión; las de un plugin apagado, en aviso; si dos la piden, quién gana *@
+            <h3 class="h6 fw-bold mt-3 mb-2">@TranslationService["Settings_PluginFormats"]</h3>
+            <ul class="list-unstyled mb-0 small">
+                @foreach (var format in formats)
+                {
+                    <li class="d-flex flex-wrap gap-2 py-1 border-top">
+                        <code>@format.Extension</code>
+                        <span>→ @format.PluginName</span>
+                        @if (!format.Active)
+                        {
+                            <span class="text-warning w-100">@TranslationService.Format("Settings_PluginFormatInactive", format.PluginName)</span>
+                        }
+                        @if (format.Contenders is { Count: > 0 } contenders)
+                        {
+                            <span class="text-warning w-100">@TranslationService.Format("Settings_PluginFormatConflict", string.Join(", ", contenders), format.PluginName)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+</RadzenCard>
+
+@code {
+    private RenderFragment SettingField(PluginSettingInfo setting) => __builder =>
+    {
+        var id = SettingId(setting);
+        <div class="qr-field py-2">
+            <label class="form-label small fw-semibold mb-1" for="ps-@id">@setting.ProviderName · @Localized(setting.LabelEn, setting.LabelEs)</label>
+            @if (!string.IsNullOrEmpty(setting.DescriptionEn))
+            {
+                <p class="text-muted small mb-2">@Localized(setting.DescriptionEn, setting.DescriptionEs)</p>
+            }
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <input id="ps-@id" class="form-control form-control-sm" style="max-width: 360px;" autocomplete="off"
+                       type="@(setting.Secret ? "password" : "text")"
+                       placeholder="@(setting.HasValue ? TranslationService["Settings_PluginSettingStored"] : "")"
+                       value="@(_drafts.GetValueOrDefault(id) ?? (setting.Secret ? "" : setting.Value))"
+                       @oninput="@(e => _drafts[id] = e.Value?.ToString() ?? "")" />
+                <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_drafts.GetValueOrDefault(id)))"
+                        @onclick="@(() => SaveSettingAsync(setting))">@TranslationService["Button_Save"]</button>
+                @if (setting.HasValue)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy"
+                            @onclick="@(() => SaveSettingAsync(setting, clear: true))">@TranslationService["Settings_PluginSettingClear"]</button>
+                }
+            </div>
+        </div>
+    };
+}

@@ -58,6 +58,22 @@ doesn't report them. Turn the plugin back on and everything works again.
 wins (built-in plugins go first) and *Settings* shows the conflict under *Plugin formats*. To use the other one, turn
 off the one you don't want.
 
+**Download from the list.** With `QUIMERA_PLUGINS=true`, *Settings → Plugins* also lists the plugins you can download and
+marks the installed ones that have a newer version. The server downloads the package over https, checks its SHA-256
+against the list and stages it like an uploaded `.zip`. The hash proves the file is the one in the list, not that it's
+safe: a downloaded plugin follows the same rules as any other external one. The list is a `plugins.json` published with
+every release; `QUIMERA_PLUGINS_CATALOG` points the server to another one (https):
+
+```json
+{ "plugins": [ {
+  "id": "me.myformat", "name": "My format", "author": "Me", "version": "1.0.0", "contract": "1.0",
+  "description": "Reads .myf files.", "homepage": "https://example.com",
+  "downloadUrl": "https://example.com/MyPlugin-1.0.0.zip", "sha256": "<64 hex characters>"
+} ] }
+```
+
+To add yours to the project's list, open a pull request that adds an entry like this one to [`catalog.json`](catalog.json).
+
 Installing external plugins needs `QUIMERA_PLUGINS=true`. Until signing exists every external plugin counts as
 **unsigned**, so it is only loaded with `QUIMERA_PLUGINS_DEV=true` and *Allow unsigned plugins* on.
 
@@ -200,7 +216,7 @@ and [`ComicArchive`](QuimeraReader.Plugins.Comics/ComicArchive.cs), with its tes
 }
 ```
 
-- `id`: letters, digits, `.`, `-` and `_`. Unique: a plugin with the id of one already loaded is skipped.
+- `id`: letters, digits, `.`, `-` and `_`, starting with a letter or digit (100 at most). Unique: a plugin with the id of one already loaded is skipped.
 - `contract`: the minimum contract version you need. The server loads the plugin if the major version matches and
   its minor version is the same or newer. Otherwise it reports the mismatch and doesn't load it.
   A plugin with metadata providers needs `"1.1"`.
@@ -274,4 +290,8 @@ the server checks its hash and the project's signature.
 - Each external plugin is loaded in its own `AssemblyLoadContext`, so two plugins can use different versions of the
   same library. The contracts (`QuimeraReader.Plugins.Abstractions`) and `Microsoft.Extensions.*` are shared with the
   server, so your `IBookFormatHandler` is the same type the server asks for.
+- **A failing plugin doesn't stop the server.** If your class or `ConfigureServices` throws, nothing it registered is kept.
+  If one of your formats, metadata providers or `IHostedService`s can't be created or started, only that one is left out,
+  and *Settings → Plugins* shows the error. A format must declare a `FormatId` and at least one extension, and can't
+  claim `.epub`.
 - If two plugins claim the same extension, the first one registered wins (built-in plugins go first).

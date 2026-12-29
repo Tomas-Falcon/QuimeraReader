@@ -232,11 +232,29 @@ jobs:
           (cd "$OUT" && zip -r -9 "$GITHUB_WORKSPACE/dist/quimera.comics.zip" .)
           unzip -l ./dist/quimera.comics.zip
 
+      # plugins.json: la lista que los servidores enseñan en Ajustes → Plugins. Los oficiales salen de su plugin.json; los
+      # de la comunidad, de QuimeraReader.Plugins/catalog.json
+      - name: Write plugin catalogue
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then BASE=releases/download/dev-latest
+          elif [ "${{ github.event_name }}" = "push" ]; then BASE="releases/download/${GITHUB_REF_NAME}"
+          else BASE=releases/latest/download; fi
+          jq --slurpfile m QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/plugin.json \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/${BASE}/quimera.comics.zip" \
+            --arg sha "$(sha256sum dist/quimera.comics.zip | cut -d' ' -f1)" \
+            --arg home "https://github.com/${GITHUB_REPOSITORY}/tree/main/QuimeraReader.Plugins/QuimeraReader.Plugins.Comics" \
+            '{plugins: ([$m[0] | {id, name, author, version, description, contract, downloadUrl: $url, sha256: $sha, homepage: $home, official: true}]
+              + [.plugins[] | .official = false])}' QuimeraReader.Plugins/catalog.json > dist/plugins.json
+          cat dist/plugins.json
+
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
           name: quimera-plugins
-          path: ./dist/*.zip
+          path: |
+            ./dist/*.zip
+            ./dist/plugins.json
 
   publish-release:
     name: Publish GitHub Release
