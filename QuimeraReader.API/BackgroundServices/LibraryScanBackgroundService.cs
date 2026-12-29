@@ -23,6 +23,10 @@ public class LibraryScanBackgroundService : BackgroundService
     private readonly HashSet<string> _attemptedFiles = new();
     /// <summary>Lo que quedaba al cancelar: no se importa solo, espera a que se pida otro escaneo.</summary>
     private readonly HashSet<string> _cancelledFiles = new();
+    /// <summary>Un archivo tocado hace menos de esto puede estar copiándose todavía.</summary>
+    private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(30);
+    /// <summary>Tamaño y fecha con que se vio en la pasada anterior cada archivo que aún se estaba copiando.</summary>
+    private Dictionary<string, (long Size, DateTime Written)> _unsettledFiles = new();
 
     public LibraryScanBackgroundService(IServiceProvider serviceProvider, ILogger<LibraryScanBackgroundService> logger, LibraryScanState scanState)
     {
@@ -53,7 +57,8 @@ public class LibraryScanBackgroundService : BackgroundService
             if (requested) _scanState.IsScanning = false;
 
             // Descansar 5 minutos antes de volver a comprobar si hay archivos nuevos
-            await _scanState.WaitForRequestAsync(TimeSpan.FromMinutes(5), stoppingToken);
+            // (o uno, si quedó alguno a medio copiar)
+            await _scanState.WaitForRequestAsync(TimeSpan.FromMinutes(_unsettledFiles.Count > 0 ? 1 : 5), stoppingToken);
         }
     }
 
@@ -65,6 +70,7 @@ public class LibraryScanBackgroundService : BackgroundService
         int batchSize;
         HashSet<string> processedSources;
         HashSet<string> processedAudios;
+        Dictionary<string, DateTime> failedSources;
 
         // Fase 1: Leer configuración y estado actual de la BD
         using (var scope = _serviceProvider.CreateScope())
@@ -83,6 +89,7 @@ public class LibraryScanBackgroundService : BackgroundService
             processedSources = new HashSet<string>(sourcesList);
             // También los duplicados ignorados y los EPUB que fallaron: no volver a leerlos en cada escaneo
             processedSources.UnionWith(await dbContext.ScannedSourceFiles.Select(f => f.Path).ToListAsync(stoppingToken));
+            failedSources = await dbContext.ScannedSourceFiles.Where(f => f.Outcome == "Error").ToDictionaryAsync(f => f.Path, f => f.ScannedAt, stoppingToken);
             
             var audiosList = await dbContext.BookAudioTracks.Where(t => t.FilePath != null).Select(t => t.FilePath!).ToListAsync(stoppingToken);
             processedAudios = new HashSet<string>(audiosList);
@@ -98,8 +105,16 @@ public class LibraryScanBackgroundService : BackgroundService
                                 .Where(f => epubExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) || audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                                 .ToArray();
 
+        // Un EPUB que falló se vuelve a intentar si el archivo ha cambiado desde entonces (p. ej. estaba a medio copiar)
+        foreach (var file in rawFiles.Where(f => failedSources.TryGetValue(f, out var scannedAt) && ChangedSince(f, scannedAt)))
+        {
+            processedSources.Remove(file);
+            _attemptedFiles.Remove(file);
+        }
+
         var pendingFiles = rawFiles.Where(f => !processedSources.Contains(f) && !processedAudios.Contains(f) && !_attemptedFiles.Contains(f) && !_cancelledFiles.Contains(f)).ToArray();
 
+        pendingFiles = WithoutUnsettled(pendingFiles);
         if (pendingFiles.Length == 0) return;
 
         // Con un escaneo pedido, una cancelación que llegue antes de empezar también vale; la de otra tarea, no
@@ -132,6 +147,38 @@ public class LibraryScanBackgroundService : BackgroundService
         {
             await ApplyPendingRestoreAsync(stoppingToken);
         }
+    }
+
+    private static bool ChangedSince(string path, DateTime scannedAtUtc)
+    {
+        // Una fecha futura no cuenta: se reintentaría en cada pasada
+        var written = File.GetLastWriteTimeUtc(path);
+        return written > scannedAtUtc && written <= DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que cambiaron desde la pasada anterior) y los
+    /// que se llaman igual que uno de ellos: importar el EPUB se llevaría su audio incompleto. Se miran en la próxima pasada.
+    /// </summary>
+    private string[] WithoutUnsettled(string[] files)
+    {
+        var now = DateTime.UtcNow;
+        var unsettled = new Dictionary<string, (long Size, DateTime Written)>();
+        foreach (var file in files)
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists) continue;
+            if (info.LinkTarget != null && info.ResolveLinkTarget(returnFinalTarget: true) is FileInfo { Exists: true } target) info = target;
+            var seen = (info.Length, info.LastWriteTimeUtc);
+            bool recent = (now - info.LastWriteTimeUtc).Duration() < SettleTime;
+            if (recent || (_unsettledFiles.TryGetValue(file, out var before) && before != seen)) unsettled[file] = seen;
+        }
+        _unsettledFiles = unsettled;
+        if (unsettled.Count == 0) return files;
+
+        _logger.LogInformation("{Count} archivos todavía se están copiando: se dejan para la próxima pasada", unsettled.Count);
+        var names = unsettled.Keys.Select(f => Path.ChangeExtension(f, null)).ToHashSet();
+        return files.Where(f => !names.Contains(Path.ChangeExtension(f, null)!)).ToArray();
     }
 
     private async Task ProcessBatchFilesAsync(string[] files, string scanFolder, string[] epubExtensions, string[] audioExtensions, CancellationToken stoppingToken)
