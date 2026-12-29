@@ -1369,16 +1369,16 @@ body .rz-button.rz-button-md { min-height: 40px; }
 body .rz-button.rz-button-sm { min-height: 32px; }
 
 /* "Light", "Base" y "Secondary" de Radzen son el botón secundario: en tema claro quedaban casi del color del fondo */
-body .rz-button:is(.rz-light, .rz-secondary, .rz-base):is(.rz-variant-filled, .rz-variant-flat, .rz-variant-outlined) {
+body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):is(.rz-variant-filled, .rz-variant-flat, .rz-variant-outlined) {
     background-color: transparent;
     color: var(--qr-text);
     border: 1px solid var(--qr-border-control);
     box-shadow: none;
 }
 
-body .rz-button:is(.rz-light, .rz-secondary, .rz-base).rz-variant-text { color: var(--qr-text); }
+body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base).rz-variant-text { color: var(--qr-text); }
 
-body .rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-disabled):is(:hover, :active) {
+body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-disabled):is(:hover, :active) {
     background-color: var(--qr-surface-hover);
     color: var(--qr-text);
 }
@@ -1542,6 +1542,12 @@ body .rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-disabled):i
 .form-select:disabled { background-color: var(--qr-surface-2); color: var(--qr-text-muted); }
 
 .form-control-sm, .form-select-sm { min-height: 32px; }
+body .rz-textbox, body .rz-dropdown { min-height: 40px; }
+
+/* La flecha de Bootstrap es gris oscuro fija: en el tema oscuro no se veía */
+:root[data-theme="dark"] .form-select {
+    --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a89f8f' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
 
 .qr-field { margin-bottom: var(--qr-space-4); }
 .qr-label, .form-label { margin-bottom: var(--qr-space-1); font-size: var(--qr-fs-sm); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
@@ -1621,7 +1627,7 @@ body .rz-dialog { max-width: calc(100vw - 2 * var(--qr-space-3)); border: 1px so
 
 /* ---------- Pantallas táctiles y estrechas: 44 px ---------- El lector tiene sus propias medidas */
 @media (max-width: 767.98px), (pointer: coarse) {
-    .btn:not(.btn-close),
+    .btn:not(.btn-link):not(.btn-close), .btn-link,
     .btn.btn-sm:not(.btn-link),
     body .rz-button.rz-button-md,
     body .rz-button.rz-button-sm,
