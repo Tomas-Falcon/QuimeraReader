@@ -317,7 +317,7 @@ public partial class ReaderPlayer
                         await _epubJsModule.InvokeVoidAsync("goToPercentage", targetPct);
                     }
                 }
-                catch (TaskCanceledException) { }
+                catch (TaskCanceledException) { /* la barra se siguió moviendo: manda el último valor */ }
             });
         }
     }
