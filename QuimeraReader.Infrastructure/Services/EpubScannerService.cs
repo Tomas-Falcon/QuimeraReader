@@ -505,6 +505,10 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             if (File.Exists(possibleAudioPath))
             {
                 string newAudioPath = Path.Combine(bookSubDir, $"{safeTitle}{ext}");
+                // Un audio de verdad (no un enlace) que ya estaba ahí no se pisa
+                if (new FileInfo(newAudioPath) is { Exists: true, LinkTarget: null }
+                    && !string.Equals(Path.GetFullPath(possibleAudioPath), Path.GetFullPath(newAudioPath), StringComparison.OrdinalIgnoreCase))
+                    newAudioPath = LibraryPathUtils.GetUniqueFilePath(bookSubDir, $"{safeTitle}{ext}");
                 if (string.Equals(Path.GetFullPath(possibleAudioPath), Path.GetFullPath(newAudioPath), StringComparison.OrdinalIgnoreCase))
                 {
                     hasAudio = true;
