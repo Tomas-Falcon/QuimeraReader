@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_play">Play</string>
+    <string name="playback_channel">Playback</string>
+    <string name="playback_channel_description">Controls for the audiobook that is playing</string>
+</resources>

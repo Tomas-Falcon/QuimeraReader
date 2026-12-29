@@ -222,7 +222,7 @@ else if (_items.Count > 0)
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
+            ToastService.ShowError(TranslationService.ReportError(ex));
         }
         finally
         {
@@ -257,7 +257,7 @@ else if (_items.Count > 0)
                 _retryScheduled = false;
                 if (!Network.IsOffline) _inbox!.RetryHeld();
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reintento de los archivos compartidos"); }
         });
     }
 
@@ -276,7 +276,7 @@ else if (_items.Count > 0)
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
+            ToastService.ShowError(TranslationService.ReportError(ex));
         }
     }
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using QuimeraReader.Shared.Interfaces;
 using QuimeraReader.Shared.Models;
 
 namespace QuimeraReader.Shared.Services;
@@ -27,6 +28,9 @@ public sealed class SharedUploadFile(SharedFileInbox inbox, SharedFile file) : I
         else inbox.Remove(file.Id);
     }
 }
+
+/// <summary>El servidor rechazó el archivo y explicó por qué: ese motivo sí se enseña al usuario.</summary>
+internal sealed class UploadRejectedException(string reason, HttpStatusCode status) : HttpRequestException(reason, null, status);
 
 /// <summary>Un archivo en la cola de subida.</summary>
 public sealed class UploadItem
@@ -63,7 +67,7 @@ public sealed class UploadService : IAsyncDisposable
     public const string InputId = "qr-upload-input";
     public const long MaxFileSize = 1073741824; // el mismo límite que el servidor (1 GB)
 
-    /// <summary>Valores de <see cref="UploadItem.Error"/> que el panel traduce (el resto es el texto del servidor).</summary>
+    /// <summary>Valores de <see cref="UploadItem.Error"/> que el panel traduce (el resto ya es texto para el usuario).</summary>
     public const string UnsupportedError = "unsupported";
     public const string TooLargeError = "too-large";
     /// <summary>Un archivo compartido no llegó al servidor: sigue guardado y se reintenta.</summary>
@@ -91,6 +95,7 @@ public sealed class UploadService : IAsyncDisposable
     private readonly IBookService _books;
     private readonly IJSRuntime _js;
     private readonly ILogger<UploadService> _logger;
+    private readonly ITranslationService _translation;
     private readonly List<UploadItem> _items = new();
     private readonly object _gate = new();
     private IJSObjectReference? _module;
@@ -101,13 +106,14 @@ public sealed class UploadService : IAsyncDisposable
     private int _nextId;
     private int _uploadedInBatch;
 
-    public UploadService(HttpClient appHttp, IServerConfigService config, IBookService books, IJSRuntime js, ILogger<UploadService> logger)
+    public UploadService(HttpClient appHttp, IServerConfigService config, IBookService books, IJSRuntime js, ILogger<UploadService> logger, ITranslationService translation)
     {
         _appHttp = appHttp;
         _config = config;
         _books = books;
         _js = js;
         _logger = logger;
+        _translation = translation;
     }
 
     /// <summary>Cambió la cola o el progreso (para repintar el panel).</summary>
@@ -310,7 +316,7 @@ public sealed class UploadService : IAsyncDisposable
             _logger.LogWarning(ex, "[Upload] Falló la subida de {FileName}", item.FileName);
             item.Status = UploadStatus.Failed;
             var keep = shared != null && NeverArrived(ex);
-            item.Error = keep ? WaitingError : ex.Message;
+            item.Error = keep ? WaitingError : ex is UploadRejectedException ? ex.Message : _translation.ReportError(ex);
             shared?.Finished(keep);
             ItemFailed?.Invoke(item.FileName, item.Error);
         }
@@ -333,7 +339,7 @@ public sealed class UploadService : IAsyncDisposable
         item.Cancellation.Token.ThrowIfCancellationRequested();
         if (result.Aborted) throw new OperationCanceledException(item.Cancellation.Token);
         if (result.Status == 401) AuthEvents.RaiseSessionExpired();
-        if (result.Status is < 200 or >= 300) throw new HttpRequestException(ErrorText(result.Status, result.Body));
+        if (result.Status is < 200 or >= 300) throw Failure(result.Status, result.Body);
     }
 
     private sealed record WebUploadResult(int Status, string? Body, bool Aborted);
@@ -375,7 +381,7 @@ public sealed class UploadService : IAsyncDisposable
 
         using var response = await http.PostAsync("api/Books/upload", content, item.Cancellation.Token);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException(ErrorText((int)response.StatusCode, await response.Content.ReadAsStringAsync()), null, response.StatusCode);
+            throw Failure((int)response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     // Sin el límite de 25 s del cliente de la app: subir 500 MB por una VPN lleva minutos
@@ -389,7 +395,13 @@ public sealed class UploadService : IAsyncDisposable
         };
     }
 
-    private static string ErrorText(int status, string? body)
+    // Estado 0: el navegador no llegó al servidor
+    private static HttpRequestException Failure(int status, string? body) =>
+        status > 0 && ServerReason(body) is { } reason
+            ? new UploadRejectedException(reason, (HttpStatusCode)status)
+            : new HttpRequestException($"HTTP {status}", null, status > 0 ? (HttpStatusCode)status : null);
+
+    private static string? ServerReason(string? body)
     {
         if (!string.IsNullOrWhiteSpace(body))
         {
@@ -397,15 +409,15 @@ public sealed class UploadService : IAsyncDisposable
             {
                 using var json = JsonDocument.Parse(body);
                 if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("error", out var error))
-                    return error.GetString() ?? $"HTTP {status}";
+                    return error.GetString();
             }
             catch (JsonException)
             {
                 // Texto plano (p. ej. un BadRequest con mensaje)
-                if (body.Length <= 300) return body.Trim('"');
+                if (body.Length <= 300 && !body.TrimStart().StartsWith('<')) return body.Trim('"');
             }
         }
-        return $"HTTP {status}";
+        return null;
     }
 
     public async ValueTask DisposeAsync()

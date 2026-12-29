@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.Provider;
+using QuimeraReader.Shared;
 using QuimeraReader.Shared.Services;
 using Uri = Android.Net.Uri;
 
@@ -23,7 +24,7 @@ internal static class SharedIntents
             {
                 var (name, size) = Describe(resolver, uri);
                 string? type = null;
-                try { type = resolver.GetType(uri); } catch (Exception) { }
+                try { type = resolver.GetType(uri); } catch (Exception ex) { ClientLog.Swallowed(ex, "Leer el tipo de un archivo compartido"); }
                 await inbox.AddAsync(name, type ?? intent.Type, size, () => resolver.OpenInputStream(uri));
             }
         });
@@ -43,9 +44,10 @@ internal static class SharedIntents
             };
 #pragma warning restore CA1422, CS0618
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return []; // extras de otra app que no se pueden leer
+            ClientLog.Swallowed(ex, "Leer lo que comparte otra app");
+            return [];
         }
     }
 
@@ -67,7 +69,7 @@ internal static class SharedIntents
                     size >= 0 && !cursor.IsNull(size) ? cursor.GetLong(size) : null);
             }
         }
-        catch (Exception) { }
+        catch (Exception ex) { ClientLog.Swallowed(ex, "Leer el nombre de un archivo compartido"); }
         return (uri.LastPathSegment, null);
     }
 }
