@@ -107,6 +107,7 @@ public static class SeriesMaintenance
         var others = await dbContext.Series.Where(s => s.Id != keep.Id && otherIds.Contains(s.Id)).OrderBy(s => s.Id).ToListAsync(cancellationToken);
         var ids = others.Select(s => s.Id).ToList();
         keep.UniverseId ??= others.Select(s => s.UniverseId).FirstOrDefault(u => u != null);
+        keep.CoverBookId ??= others.Select(s => s.CoverBookId).FirstOrDefault(c => c != null);
         AddAliases(keep, others.SelectMany(s => SplitAliases(s.Aliases).Prepend(s.Name)));
 
         var books = await dbContext.Books.Where(b => b.SeriesId != null && ids.Contains(b.SeriesId.Value)).ToListAsync(cancellationToken);
