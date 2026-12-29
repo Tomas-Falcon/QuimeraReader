@@ -14,7 +14,7 @@ namespace QuimeraReader.Tests.Common;
 /// <summary>Servidor HTTP local que hace de API de transcripción: guarda lo que recibe y responde lo que diga el test.</summary>
 public sealed class FakeTranscriptionServer : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     private int _count;
 
     public sealed record Received(string Path, string? Authorization, string Fields, byte[] Wav);
@@ -29,7 +29,8 @@ public sealed class FakeTranscriptionServer : IDisposable
         for (int attempt = 0; ; attempt++)
         {
             Url = $"http://127.0.0.1:{Random.Shared.Next(20000, 60000)}/v1/";
-            _listener.Prefixes.Clear();
+            // Un HttpListener que no pudo arrancar (puerto ocupado) queda inservible
+            _listener = new HttpListener();
             _listener.Prefixes.Add(Url);
             try { _listener.Start(); break; }
             catch (HttpListenerException) when (attempt < 20) { }
