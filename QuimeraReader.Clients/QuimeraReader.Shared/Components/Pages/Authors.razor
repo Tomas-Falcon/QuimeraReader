@@ -14,16 +14,18 @@
 <div class="library-container">
     <PageHeader Title="@TranslationService["Authors_Title"]" Icon="bi-people-fill">
         <Actions>
-            @if (_selectionMode)
-            {
-                <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedAuthorIds.Count)</span>
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
-                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
-            }
-            else
-            {
-                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
-            }
+            <AdminOnly Silent="true">
+                @if (_selectionMode)
+                {
+                    <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedAuthorIds.Count)</span>
+                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                    <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
+                }
+                else
+                {
+                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                }
+            </AdminOnly>
         </Actions>
     </PageHeader>
 

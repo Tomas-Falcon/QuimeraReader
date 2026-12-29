@@ -42,7 +42,7 @@
                     </button>
                     @if (Auth.IsAdmin)
                     {
-                    <button class="btn btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="@TranslationService["Universe_RemoveFromUniverse"]" aria-label="@TranslationService["Universe_RemoveFromUniverse"]"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        <button class="btn btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="@TranslationService["Universe_RemoveFromUniverse"]" aria-label="@TranslationService["Universe_RemoveFromUniverse"]"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                     }
                 }
                 else if (!_choosingUniverse && Auth.IsAdmin)

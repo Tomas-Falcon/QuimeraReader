@@ -14,16 +14,18 @@
 <div class="library-container">
     <PageHeader Title="@TranslationService["Categories_Title"]" Icon="bi-tags-fill" Count="@(categories == null ? null : TranslationService.Count(TotalFilteredCount, "Count_Genres"))">
         <Actions>
-            @if (_selectionMode)
-            {
-                <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Categories_Selected", _selectedCategoryIds.Count)</span>
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
-                <RadzenButton Text="@TranslationService["Categories_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedCategoryIds.Count == 0)" />
-            }
-            else
-            {
-                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
-            }
+            <AdminOnly Silent="true">
+                @if (_selectionMode)
+                {
+                    <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Categories_Selected", _selectedCategoryIds.Count)</span>
+                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                    <RadzenButton Text="@TranslationService["Categories_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedCategoryIds.Count == 0)" />
+                }
+                else
+                {
+                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                }
+            </AdminOnly>
         </Actions>
     </PageHeader>
 

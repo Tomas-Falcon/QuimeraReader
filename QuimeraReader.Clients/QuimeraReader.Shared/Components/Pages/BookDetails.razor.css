@@ -25,9 +25,8 @@
 .bd-page {
     position: relative;
     z-index: var(--qr-z-raised);
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: var(--qr-space-2) var(--qr-space-4) var(--qr-space-8);
+    max-width: 1180px;
+    padding: var(--qr-space-2) var(--qr-space-2) var(--qr-space-8);
 }
 
 .bd-topbar {
@@ -38,7 +37,6 @@
     margin-bottom: var(--qr-space-2);
 }
 
-.bd-back,
 .bd-menu-toggle {
     display: inline-flex;
     align-items: center;
@@ -50,11 +48,6 @@
     color: var(--qr-text);
 }
 
-.bd-back {
-    margin-left: calc(-1 * var(--qr-space-2));
-    padding: 0 var(--qr-space-2);
-}
-
 .bd-menu-toggle {
     justify-content: center;
     width: 44px;
@@ -62,7 +55,6 @@
     font-size: var(--qr-fs-xl);
 }
 
-.bd-back:hover,
 .bd-menu-toggle:hover {
     background: var(--qr-surface-hover);
 }
@@ -162,7 +154,7 @@
 .bd-title {
     margin: 0 0 var(--qr-space-1);
     font-family: var(--qr-font-display);
-    font-size: var(--qr-fs-xl);
+    font-size: 1.5rem;
     font-weight: var(--qr-fw-semibold);
     line-height: var(--qr-lh-tight);
     color: var(--qr-text);
@@ -416,7 +408,7 @@
     }
 
     .bd-page {
-        padding: var(--qr-space-4) var(--qr-space-8) var(--qr-space-12);
+        padding: var(--qr-space-6) var(--qr-space-6) var(--qr-space-12);
     }
 
     .bd-layout {
@@ -430,7 +422,7 @@
     }
 
     .bd-title {
-        font-size: var(--qr-fs-3xl);
+        font-size: var(--qr-fs-2xl);
     }
 
     .bd-authors {

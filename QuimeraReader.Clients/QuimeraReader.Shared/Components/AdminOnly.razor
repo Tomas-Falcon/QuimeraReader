@@ -8,15 +8,17 @@
 {
     @ChildContent
 }
-else if (Auth.Status != QuimeraReader.Shared.Services.AuthStatus.Unknown)
+else if (!Silent && Auth.Status != QuimeraReader.Shared.Services.AuthStatus.Unknown)
 {
     <EmptyState Icon="bi-shield-lock" Title="@TranslationService["Auth_AdminOnlyTitle"]" Message="@TranslationService["Auth_AdminOnlyDesc"]">
-        <a href="" class="btn btn-primary mt-2">@TranslationService["Nav_Library"]</a>
+        <a href="" class="btn btn-primary">@TranslationService["Nav_Library"]</a>
     </EmptyState>
 }
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Para botones sueltos dentro de una página de todos: a un lector no se le enseña nada, tampoco el aviso.</summary>
+    [Parameter] public bool Silent { get; set; }
 
     protected override void OnInitialized() => Auth.Changed += HandleAuthChanged;
 

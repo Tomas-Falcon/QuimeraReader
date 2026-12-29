@@ -15,10 +15,7 @@
 
 @if (_isLoading)
 {
-    <div class="loading-state text-center py-5">
-        <div class="spinner-border text-primary" role="status"></div>
-        <p class="mt-3">@Translation["BookDetails_Loading"]</p>
-    </div>
+    <LoadingState Text="@Translation["BookDetails_Loading"]" />
 }
 else if (_book == null && IsOffline)
 {
@@ -28,10 +25,8 @@ else if (_book == null)
 {
     @* BookService devuelve null tanto si no existe como si el servidor falló: por eso se puede reintentar *@
     <EmptyState Icon="bi-exclamation-circle" Title="@Translation["BookDetails_NotFound"]">
-        <div class="d-flex justify-content-center gap-2 mt-3">
-            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadBookAsync">@Translation["Common_Retry"]</button>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="GoBack">@Translation["BookDetails_BackToLibrary"]</button>
-        </div>
+        <button type="button" class="btn btn-outline-primary" @onclick="LoadBookAsync">@Translation["Common_Retry"]</button>
+        <button type="button" class="btn btn-primary" @onclick="GoBack">@Translation["BookDetails_BackToLibrary"]</button>
     </EmptyState>
 }
 else
@@ -42,7 +37,7 @@ else
 
         <div class="bd-page pb-mobile-nav">
             <div class="bd-topbar">
-                <button type="button" class="bd-back" @onclick="GoBack">
+                <button type="button" class="qr-page-back" @onclick="GoBack">
                     <i class="bi bi-arrow-left" aria-hidden="true"></i> @Translation["BookDetails_BackToLibrary"]
                 </button>
                 @if (Auth.IsAdmin)

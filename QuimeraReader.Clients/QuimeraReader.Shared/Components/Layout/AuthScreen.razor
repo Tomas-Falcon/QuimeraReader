@@ -20,7 +20,7 @@
         </div>
         @if (Auth.Status == AuthStatus.SetupRequired)
         {
-            <h1 class="qr-page-title justify-content-center">@TranslationService["Auth_SetupTitle"]</h1>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_SetupTitle"]</h1>
             <p class="text-center qr-muted mb-4">@TranslationService["Auth_SetupDesc"]</p>
             <form @onsubmit="SetupAsync" @onsubmit:preventDefault>
                 <label class="qr-label" for="qr-setup-code">@TranslationService["Auth_SetupCode"]</label>
@@ -37,7 +37,7 @@
         }
         else if (Auth.Status == AuthStatus.MustChangePassword)
         {
-            <h1 class="qr-page-title justify-content-center">@TranslationService["Auth_ChangePasswordTitle"]</h1>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_ChangePasswordTitle"]</h1>
             <p class="text-center qr-muted mb-4">@TranslationService["Auth_ChangePasswordDesc"]</p>
             <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
                 <label class="qr-label" for="qr-cp-current">@TranslationService["Auth_CurrentPassword"]</label>
@@ -53,7 +53,7 @@
         }
         else
         {
-            <h1 class="qr-page-title justify-content-center">@TranslationService["Auth_Title"]</h1>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_Title"]</h1>
             <p class="text-center qr-muted mb-4">@TranslationService["Auth_Desc"]</p>
             <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
                 <label class="qr-label" for="qr-login-user">@TranslationService["Auth_UserName"]</label>
