@@ -3,11 +3,11 @@
 @inject QuimeraReader.Shared.Services.IBookService BookService
 @namespace QuimeraReader.Shared.Components
 
-<div class="book-card @(IsSelected ? "selected" : "")" @onclick="HandleCardClick">
+<div class="book-card @(IsSelected ? "selected" : "")" @onclick="HandleCardClick" @onkeydown="OnKeyDown" tabindex="@(SelectionMode ? -1 : 0)" role="@(SelectionMode ? null : "link")" aria-label="@(SelectionMode ? null : Book?.Title)">
     @if (SelectionMode)
     {
         <div class="selection-checkbox" @onclick:stopPropagation>
-            <input type="checkbox" class="form-check-input" checked="@IsSelected" @onchange="ToggleSelection" />
+            <input type="checkbox" class="form-check-input" checked="@IsSelected" aria-label="@Book?.Title" @onchange="ToggleSelection" />
         </div>
     }
     <div class="cover-container">
@@ -109,6 +109,11 @@
     {
         _imgFailed = true;
         _failedAt = QuimeraReader.Shared.Services.ServerReachability.Recoveries;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !SelectionMode) GoToDetails();
     }
 
     private void HandleCardClick()

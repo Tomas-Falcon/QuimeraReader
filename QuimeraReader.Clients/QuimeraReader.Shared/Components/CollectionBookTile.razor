@@ -3,22 +3,22 @@
 @inject NavigationManager NavManager
 @inherits LocalizedComponentBase
 
-<div class="collection-card position-relative" @onclick="@(() => NavManager.NavigateTo($"/book/{Book.Id}"))">
+<div class="qr-link-card" @onclick="@(() => NavManager.NavigateTo($"/book/{Book.Id}"))">
     @if (ShowVolume && (Book.SeriesVolume.HasValue || Book.GroupedInVolume.HasValue))
     {
         <span class="volume-badge">@NumberLabel(LocalizationSource, Book)</span>
     }
-    <div class="collection-cover">
+    <div class="qr-collection-cover position-relative">
         <CoverPlaceholder Seed="@Book.Id" Title="@Book.Title" Author="@Book.Authors.FirstOrDefault()" />
         @if (Book.HasCover && !_imgFailed)
         {
-            <img src="@BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.CardWidth))" width="300" height="450" alt="@Book.Title"
+            <img src="@BookService.GetMediaUrl(Book.ThumbnailUrl(CoverUrls.CardWidth))" width="300" height="450" alt=""
                  loading="lazy" decoding="async" class="tile-cover-img" @onerror="OnImageError" />
         }
     </div>
-    <div class="p-2">
-        <div class="fw-semibold text-truncate" title="@Book.Title">@Book.Title</div>
-        <div class="collection-meta text-truncate">@string.Join(", ", Book.Authors)</div>
+    <div class="qr-link-card-body">
+        <div class="qr-tile-name" title="@Book.Title"><a href="@($"book/{Book.Id}")" @onclick:stopPropagation="true">@Book.Title</a></div>
+        <div class="qr-muted text-truncate">@string.Join(", ", Book.Authors)</div>
         @if (Book.PercentageCompleted is > 0)
         {
             <div class="progress mt-1" style="height: 3px;">

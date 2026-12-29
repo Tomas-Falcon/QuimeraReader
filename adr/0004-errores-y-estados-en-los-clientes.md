@@ -13,7 +13,7 @@ página decía a su manera (o no decía) que no había podido cargar. Este es el
   página cerrada, servidor sin conexión) y *Warning* para el resto. En el móvil los avisos llegan al servidor con los
   demás registros; por eso el contexto nunca lleva tokens, contraseñas, direcciones con credenciales ni textos del usuario.
 - **Ignorar es la excepción y se justifica.** Un `catch` sin código solo vale con una línea que diga por qué.
-  `EmptyCatchTests` falla si aparece uno vacío. `ReaderPlayer.razor` está en su lista de pendientes.
+  `EmptyCatchTests` falla si aparece uno vacío.
 - **Tipos concretos cuando se conocen** (`JSDisconnectedException`, `IOException`…). No se estrecha un `catch` general si
   con ello algo que antes se aguantaba puede cerrar la app.
 - **El usuario no ve texto técnico.** `ITranslationService.ReportError(ex)` registra el error y devuelve una frase

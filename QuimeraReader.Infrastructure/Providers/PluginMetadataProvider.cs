@@ -34,6 +34,9 @@ public sealed class PluginMetadataProvider : IMetadataProvider
         _logger = logger;
     }
 
+    /// <summary>Lo máximo que se espera a un proveedor de plugin.</summary>
+    internal static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(20);
+
     public string ProviderName => _inner.Name;
 
     /// <summary>Clave en SystemSettings de un ajuste de proveedor de plugin.</summary>
@@ -90,32 +93,35 @@ public sealed class PluginMetadataProvider : IMetadataProvider
     private async Task<IReadOnlyList<MetadataResult>> SearchAsync(string text, string? author, IEnumerable<string>? isbns,
         Dictionary<string, string>? settings, int maxResults, bool interactive)
     {
-        // Si el usuario escribió otra cosa en el buscador, se busca eso y no la saga del libro
-        var custom = !string.IsNullOrWhiteSpace(text) && !string.Equals(text.Trim(), _context.Title?.Trim(), StringComparison.OrdinalIgnoreCase);
-        var query = new MetadataQuery
-        {
-            Text = string.IsNullOrWhiteSpace(text) ? _context.Title ?? "" : text.Trim(),
-            SeriesName = custom ? null : _context.SeriesName,
-            SeriesNumber = custom ? null : _context.SeriesNumber,
-            SeriesNumberUnit = custom ? default : _context.Unit,
-            FileName = custom ? null : _context.FileName,
-            Authors = string.IsNullOrWhiteSpace(author) ? [] : [author],
-            Isbns = isbns?.ToList() ?? [],
-            Settings = SettingsFor(_inner, settings),
-            MaxResults = maxResults,
-            Categories = _context.Categories ?? [],
-            Interactive = interactive,
-        };
-        if (query.Text.Length == 0) return [];
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            return await _inner.SearchAsync(query, timeout.Token);
+            // Si el usuario escribió otra cosa en el buscador, se busca eso y no la saga del libro
+            var custom = !string.IsNullOrWhiteSpace(text) && !string.Equals(text.Trim(), _context.Title?.Trim(), StringComparison.OrdinalIgnoreCase);
+            var query = new MetadataQuery
+            {
+                Text = string.IsNullOrWhiteSpace(text) ? _context.Title ?? "" : text.Trim(),
+                SeriesName = custom ? null : _context.SeriesName,
+                SeriesNumber = custom ? null : _context.SeriesNumber,
+                SeriesNumberUnit = custom ? default : _context.Unit,
+                FileName = custom ? null : _context.FileName,
+                Authors = string.IsNullOrWhiteSpace(author) ? [] : [author],
+                Isbns = isbns?.ToList() ?? [],
+                Settings = SettingsFor(_inner, settings),
+                MaxResults = maxResults,
+                Categories = _context.Categories ?? [],
+                Interactive = interactive,
+            };
+            if (query.Text.Length == 0) return [];
+            using var timeout = new CancellationTokenSource(Timeout);
+            // WaitAsync: el límite vale también para un plugin que no mira el token o que bloquea el hilo
+            var found = await Task.Run(() => _inner.SearchAsync(query, timeout.Token)).WaitAsync(Timeout);
+            return found?.Where(r => r != null)
+                .Select(r => r with { Authors = r.Authors ?? [], Categories = r.Categories ?? [], Isbns = r.Isbns ?? [] }).ToList() ?? [];
         }
         catch (Exception ex)
         {
             // Un plugin que falla no puede tumbar la importación ni el buscador
-            _logger?.LogWarning(ex, "{Provider} (plugin) falló buscando '{Text}'", _inner.Name, query.Text);
+            _logger?.LogWarning(ex, "{Provider} (plugin) falló buscando '{Text}'", _inner.Name, text);
             return [];
         }
     }
