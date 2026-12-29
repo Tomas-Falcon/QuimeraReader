@@ -20,8 +20,26 @@ public partial class ReaderPlayer
     private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
     {
         if (_leaving || context.IsNavigationIntercepted) return;
-        if (await CloseTopOverlayAsync()) context.PreventNavigation();
+        // En Android el mismo Atrás puede llegar dos veces: por el puente de la app (que cierra el panel) y por el historial
+        if (DateTime.UtcNow - _overlayClosedAt < BackEchoWindow)
+        {
+            context.PreventNavigation();
+            return;
+        }
+        if (await CloseTopOverlayAsync())
+        {
+            context.PreventNavigation();
+        }
+        else if (_isImmersiveMode)
+        {
+            context.PreventNavigation();
+            _overlayClosedAt = DateTime.UtcNow;
+            await SetImmersiveModeAsync(false);
+        }
     }
+
+    private DateTime _overlayClosedAt = DateTime.MinValue;
+    private static readonly TimeSpan BackEchoWindow = TimeSpan.FromMilliseconds(600);
 
     private void GoBack()
     {
@@ -60,11 +78,17 @@ public partial class ReaderPlayer
     public async Task OnEscapeKey()
     {
         if (await CloseTopOverlayAsync()) return;
-        if (_isImmersiveMode) await SetImmersiveModeAsync(false);
+        if (_isImmersiveMode)
+        {
+            _overlayClosedAt = DateTime.UtcNow;
+            await SetImmersiveModeAsync(false);
+        }
     }
 
     private async Task<bool> CloseTopOverlayAsync()
     {
+        if (_showAnnotationDialog || _showQuickSelectionPill || _showToc || _showAppearanceMenu || _showPlaylist || _showMore)
+            _overlayClosedAt = DateTime.UtcNow;
         if (_showAnnotationDialog || _showQuickSelectionPill)
         {
             await CloseAnnotationDialogAsync();

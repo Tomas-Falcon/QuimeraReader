@@ -58,6 +58,7 @@ public partial class ReaderPlayer
 
     private void OnConnectionChanged()
     {
+        _ = InvokeAsync(StateHasChanged); // aviso "Sin conexión" de la cabecera
         if (NetworkStateService.IsOffline) return;
         if (_epubLoadError != null && !_epubDisplayed) _ = InvokeAsync(RetryEpubAsync);
         if (_checkRemoteWhenPossible && _epubDisplayed && !NetworkStateService.IsOffline) _ = InvokeAsync(CheckRemotePositionAsync);

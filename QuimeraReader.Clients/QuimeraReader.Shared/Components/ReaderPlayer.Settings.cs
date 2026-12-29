@@ -18,13 +18,15 @@ public partial class ReaderPlayer
     private void ToggleMore()
     {
         _showMore = !_showMore;
-        if (_showMore) _showAppearanceMenu = _showPlaylist = _showToc = false;
+        if (!_showMore) _overlayClosedAt = DateTime.UtcNow;
+        else _showAppearanceMenu = _showPlaylist = _showToc = false;
     }
 
     private void TogglePlaylist() 
     { 
         _showPlaylist = !_showPlaylist; 
         if (_showPlaylist) _showAppearanceMenu = false;
+        else _overlayClosedAt = DateTime.UtcNow;
     }
 
     private void ToggleAppearanceMenu()

@@ -80,6 +80,12 @@
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
             </button>
             <h1 class="pr-title" title="@Book.Title">@Book.Title</h1>
+            <span role="status">
+                @if (NetworkStateService.IsOffline)
+                {
+                    <i class="bi bi-cloud-slash" role="img" aria-label="@TranslationService["Layout_Offline"]" title="@TranslationService["Layout_Offline"]"></i>
+                }
+            </span>
             <button type="button" class="pr-btn @(IsCascade ? "is-active" : "")" @onclick="ToggleModeAsync"
                     aria-pressed="@(IsCascade ? "true" : "false")" title="@TranslationService[IsCascade ? "Pages_ModeCascadeHint" : "Pages_ModePagedHint"]" aria-label="@TranslationService["Pages_Mode"]">
                 <i class="bi @(IsCascade ? "bi-arrow-down-up" : "bi-arrow-left-right")" aria-hidden="true"></i>
@@ -205,6 +211,7 @@
 
     private void OnConnectionChanged()
     {
+        _ = InvokeAsync(StateHasChanged);
         if (!NetworkStateService.IsOffline) _ = InvokeAsync(ReconnectedAsync);
     }
 

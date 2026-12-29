@@ -321,6 +321,7 @@ function holdPosition(cfi) {
         if (released()) return;
         window._epubHold = null;
         window._epubStableCfi = hold.cfi || null;
+        window._epubAnchored = !!hold.cfi;
         if (window._epubReportHeld) window._epubReportHeld(hold.cfi);
     }, HOLD_SETTLE_MS);
 }
@@ -555,6 +556,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     window._epubUserNavigated = false;
     releaseHold();
     window._epubStableCfi = null;
+    window._epubAnchored = false;
     window._karaokeAt = null;
     window._epubCurrentTheme = initialTheme || "dark";
     window._epubAnnotationsList = [];
@@ -612,6 +614,11 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         // Las fuentes y el interlineado del lector se aplican después de pintar y recolocan el texto: la página guardada
         // podía quedar una más allá de la que se ve. Cuando termina de maquetar se comprueba (si no se ha pasado de página).
         if (hasValidInitialCfi) {
+            // Igual al abrir: la posición es la guardada, no el principio de la página en que cae con esta pantalla
+            if (!window._epubUserNavigated && cfiPlacement(rendition, lastCfi) === 0) {
+                window._epubStableCfi = lastCfi;
+                window._epubAnchored = true;
+            }
             var openedAt = rendition.currentLocation();
             var openedStart = openedAt && openedAt.start && openedAt.start.cfi;
             var recheck = function () {
@@ -768,6 +775,13 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
 
     rendition.on("relocated", function (location) {
         if (window._epubHold) return; // recolocación por cambio de tamaño: se avisa al terminar
+        // Avisos tardíos tras un giro: mientras el punto que se leía siga a la vista, sigue siendo la posición. En apaisado
+        // la página empieza antes y, si se tomara ese principio, al volver a vertical se retrocedía una página
+        if (window._epubAnchored && window._epubStableCfi && cfiPlacement(rendition, window._epubStableCfi) === 0) {
+            window._epubReportHeld(window._epubStableCfi);
+            return;
+        }
+        window._epubAnchored = false;
         window._epubStableCfi = (location && location.start && location.start.cfi) || null;
         reportPercentage(location, dotNetRef, book);
     });

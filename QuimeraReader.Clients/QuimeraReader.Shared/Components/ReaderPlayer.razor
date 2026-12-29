@@ -49,7 +49,15 @@
                 <button type="button" class="rd-btn rd-back" @onclick="GoBack" aria-label="@TranslationService["Common_Back"]">
                     <i class="bi bi-arrow-left" aria-hidden="true"></i><span class="rd-back-label">@TranslationService["Common_Back"]</span>
                 </button>
-                <h1 class="rd-title" title="@Book.Title">@Book.Title</h1>
+                <div class="rd-title-wrap">
+                    <h1 class="rd-title" title="@Book.Title">@Book.Title</h1>
+                    <div role="status">
+                        @if (NetworkStateService.IsOffline)
+                        {
+                            <span class="rd-offline"><i class="bi bi-cloud-slash" aria-hidden="true"></i> @TranslationService["Layout_Offline"]</span>
+                        }
+                    </div>
+                </div>
                 <div class="rd-actions">
                     @if (Book.HasEpub && !_showAudiobookMode)
                     {
@@ -244,7 +252,7 @@
                     <div class="reading-progress rd-footer @(Book.HasAudio && !PlayerCompact ? "has-player" : "")">
                         <div class="rd-footer-meta">
                             <span class="rd-footer-chapter">@CurrentChapterTitle</span>
-                            <span class="rd-footer-pos">@FooterPosition</span>
+                            <span class="rd-footer-pos">@if (!string.IsNullOrEmpty(PageLabel)) { <span>@PageLabel</span> }@if (ChapterTimeLeftLabel is { } timeLeft) { <span class="rd-time-left">@timeLeft</span> }<span>@PercentLabel</span></span>
                         </div>
                         <input type="range"
                                class="rd-progress"
@@ -262,7 +270,7 @@
                     {
                     <div class="rd-immersive-footer" @onclick="ShowImmersiveControls" title="@TranslationService["Reader_ImmersiveShowControls"]">
                         <span class="rd-immersive-footer-chapter">@(CurrentChapterTitle ?? PageLabel)</span>
-                        <span>@FooterPosition</span>
+                        <span class="rd-footer-pos">@if (!string.IsNullOrEmpty(PageLabel)) { <span>@PageLabel</span> }@if (ChapterTimeLeftLabel is { } left) { <span class="rd-time-left">@left</span> }<span>@PercentLabel</span></span>
                     </div>
                     }
                 </div>

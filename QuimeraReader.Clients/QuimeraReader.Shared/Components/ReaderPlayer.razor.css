@@ -159,9 +159,11 @@
     color: var(--rd-text, #d4d4d8);
 }
 
+.rd-title-wrap { flex: 1; min-width: 0; text-align: center; }
+
+.rd-offline { display: block; padding: 2px 6px 0; font-size: 0.72rem; line-height: 1; color: var(--rd-muted, #9a9aa3); white-space: nowrap; }
+
 .rd-title {
-    flex: 1;
-    min-width: 0;
     margin: 0;
     padding: 0 6px;
     font-size: 0.98rem;
@@ -194,7 +196,8 @@
         padding: 0 4px;
     }
     .rd-actions .rd-btn-label { display: block; font-size: 0.66rem; line-height: 1; }
-    .rd-title { text-align: left; font-size: 0.9rem; }
+    .rd-title-wrap, .rd-title { text-align: left; }
+    .rd-title { font-size: 0.9rem; }
     /* En el móvil, "Volver" solo con la flecha: deja sitio al título */
     .rd-back-label { display: none; }
     .rd-back { width: 44px; padding: 0; }
@@ -300,8 +303,18 @@
     font-weight: 500;
 }
 
+.rd-footer-chapter, .rd-immersive-footer-chapter { flex: 0 1 auto; }
+
 .rd-footer-pos {
     flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.rd-footer-pos > span + span::before { content: " · "; white-space: pre; }
+
+/* En el teléfono no cabe todo: el tiempo que queda cede el sitio al capítulo, la página y el porcentaje */
+@media (max-width: 575.98px) {
+    .rd-footer-pos .rd-time-left { display: none; }
 }
 
 /* Barra de progreso con la pista y el control del color del tema (antes la pista no se veía en Claro/Sepia) */
@@ -750,8 +763,11 @@
     .player-controls.rd-player:not(.is-compact) .rd-player-row { flex: 1 1 0; width: auto; min-width: 0; }
     .player-controls.rd-player:not(.is-compact) .rd-play { width: 44px; height: 44px; }
 
-    .rd-footer { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
-    .rd-footer-meta { display: none; }
+    /* Capítulo, página y barra en una sola fila */
+    .rd-footer { display: flex; align-items: center; gap: 16px; padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+    .rd-footer-meta { flex: 0 1 60%; min-width: 0; }
+    .rd-footer .rd-progress { flex: 1; width: auto; min-width: 0; }
+    .rd-footer-pos .rd-time-left { display: none; }
     .rd-progress { height: 22px; }
 
     .rd-immersive-top { height: calc(28px + env(safe-area-inset-top)); }
