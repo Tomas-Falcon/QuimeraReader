@@ -55,7 +55,7 @@ public sealed class FileResponseCache(string directory, int maxFiles = 600, long
             File.Move(temp, path, overwrite: true);
             if (Interlocked.Increment(ref _writes) % PruneEvery == 0) DiskFiles.Prune(directory, maxFiles, maxBytes);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Guardar una respuesta en caché"); }
     }
 
     public void Remove(string key) => DiskFiles.TryDelete(PathFor(key));
@@ -79,12 +79,12 @@ internal static class DiskFiles
                 if (count > maxFiles || bytes > maxBytes) TryDelete(file.FullName);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Podar la caché"); }
     }
 
     public static void TryDelete(string path)
     {
         try { File.Delete(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Borrar un archivo de caché"); }
     }
 }

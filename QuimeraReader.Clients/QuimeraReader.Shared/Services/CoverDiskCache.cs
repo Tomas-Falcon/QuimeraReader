@@ -59,7 +59,7 @@ public sealed partial class CoverDiskCache(string directory, long maxBytes = 150
             File.Move(temp, path, overwrite: true);
             if (Interlocked.Increment(ref _writes) % PruneEvery == 0) DiskFiles.Prune(directory, int.MaxValue, maxBytes);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Guardar una portada en caché"); }
     }
 
     public void Clear() => DiskFiles.Prune(directory, 0, 0);

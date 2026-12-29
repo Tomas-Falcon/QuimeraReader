@@ -72,7 +72,7 @@ public partial class PluginsPanel : ComponentBase, IDisposable
         }
         catch (Exception ex)
         {
-            OnMessage?.Invoke(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+            OnMessage?.Invoke(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {

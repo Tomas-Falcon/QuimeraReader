@@ -13,7 +13,7 @@ public static class SeriesAssigner
     /// <returns>true si el libro ha recibido saga. Nunca pisa una saga ya asignada (p. ej. a mano).</returns>
     public static async Task<bool> ApplyAsync(AppDbContext dbContext, Book book, EpubSeriesInfo info, CancellationToken cancellationToken = default)
     {
-        if (book.SeriesId != null || book.Series != null) return false;
+        if (book.SeriesEditedByUser || book.SeriesId != null || book.Series != null) return false;
 
         var name = EpubSeriesParser.NormalizeName(info.Name);
         if (name.Length == 0) return false;
@@ -28,13 +28,23 @@ public static class SeriesAssigner
         // Primero las creadas en este mismo lote (aún sin guardar), luego la base de datos
         // Sin distinguir mayúsculas: "A la caza de un noble" y "A la caza de un Noble" son la misma saga
         var series = dbContext.ChangeTracker.Entries<Series>().Select(e => e.Entity).FirstOrDefault(s => string.Equals(s.Name, name, System.StringComparison.OrdinalIgnoreCase))
-                     ?? await dbContext.Series.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name, cancellationToken);
+                     ?? await dbContext.Series.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == name, cancellationToken)
+                     ?? await FindByAliasAsync(dbContext, name, cancellationToken);
         if (series == null)
         {
             series = new Series { Name = name };
             dbContext.Series.Add(series);
         }
         return series;
+    }
+
+    // Una saga con ese nombre propio gana siempre a un alias. Las que tienen alias son pocas: se comparan en memoria
+    private static async Task<Series?> FindByAliasAsync(AppDbContext dbContext, string name, CancellationToken cancellationToken)
+    {
+        var withAliases = await dbContext.Series.AsNoTracking().Where(s => s.Aliases != null)
+            .Select(s => new { s.Id, s.Aliases }).ToListAsync(cancellationToken);
+        var match = withAliases.FirstOrDefault(s => SeriesMaintenance.SplitAliases(s.Aliases).Contains(name, System.StringComparer.OrdinalIgnoreCase));
+        return match == null ? null : await dbContext.Series.FirstOrDefaultAsync(s => s.Id == match.Id, cancellationToken);
     }
 }
 
@@ -78,6 +88,33 @@ public static class UniverseAssigner
 
 public static class SeriesMaintenance
 {
+    public static string[] SplitAliases(string? aliases) =>
+        (aliases ?? "").Split('\n', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries);
+
+    /// <summary>Recuerda nombres anteriores de la saga (el suyo actual no cuenta como alias).</summary>
+    public static void AddAliases(Series series, System.Collections.Generic.IEnumerable<string> names)
+    {
+        var all = SplitAliases(series.Aliases).Concat(names).Select(EpubSeriesParser.NormalizeName)
+            .Where(n => n.Length > 0 && !string.Equals(n, series.Name, System.StringComparison.OrdinalIgnoreCase))
+            .Distinct(System.StringComparer.OrdinalIgnoreCase).ToList();
+        series.Aliases = all.Count == 0 ? null : string.Join("\n", all);
+    }
+
+    /// <summary>Une otras sagas a <paramref name="keep"/>: recibe sus libros y sus nombres, y su universo si no tenía. No guarda.</summary>
+    /// <returns>Número de sagas eliminadas.</returns>
+    public static async Task<int> MergeAsync(AppDbContext dbContext, Series keep, System.Collections.Generic.IReadOnlyCollection<int> otherIds, CancellationToken cancellationToken = default)
+    {
+        var others = await dbContext.Series.Where(s => s.Id != keep.Id && otherIds.Contains(s.Id)).OrderBy(s => s.Id).ToListAsync(cancellationToken);
+        var ids = others.Select(s => s.Id).ToList();
+        keep.UniverseId ??= others.Select(s => s.UniverseId).FirstOrDefault(u => u != null);
+        AddAliases(keep, others.SelectMany(s => SplitAliases(s.Aliases).Prepend(s.Name)));
+
+        var books = await dbContext.Books.Where(b => b.SeriesId != null && ids.Contains(b.SeriesId.Value)).ToListAsync(cancellationToken);
+        foreach (var book in books) book.SeriesId = keep.Id;
+        dbContext.Series.RemoveRange(others);
+        return others.Count;
+    }
+
     /// <summary>
     /// Fusiona sagas que solo se diferencian en mayúsculas (creadas antes de comparar sin distinguirlas):
     /// se queda la más antigua, recibe los libros de las demás y conserva el universo si alguna lo tenía.
@@ -93,16 +130,8 @@ public static class SeriesMaintenance
         {
             var ordered = group.OrderBy(s => s.Id).ToList();
             var keepId = ordered[0].Id;
-            var duplicateIds = ordered.Skip(1).Select(s => s.Id).ToList();
-
             var keep = await dbContext.Series.FirstAsync(s => s.Id == keepId, cancellationToken);
-            keep.UniverseId ??= ordered.Select(s => s.UniverseId).FirstOrDefault(u => u != null);
-
-            var books = await dbContext.Books.Where(b => b.SeriesId != null && duplicateIds.Contains(b.SeriesId.Value)).ToListAsync(cancellationToken);
-            foreach (var book in books) book.SeriesId = keepId;
-
-            dbContext.Series.RemoveRange(await dbContext.Series.Where(s => duplicateIds.Contains(s.Id)).ToListAsync(cancellationToken));
-            removed += duplicateIds.Count;
+            removed += await MergeAsync(dbContext, keep, ordered.Skip(1).Select(s => s.Id).ToList(), cancellationToken);
         }
 
         if (removed > 0) await dbContext.SaveChangesAsync(cancellationToken);

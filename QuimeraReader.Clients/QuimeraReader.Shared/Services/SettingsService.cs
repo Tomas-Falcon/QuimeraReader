@@ -140,7 +140,7 @@ public class SettingsService : ISettingsService
                 return result?["isDownloaded"]?.GetValue<bool>() ?? false;
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el modelo de Whisper"); }
         return false;
     }
 
@@ -247,7 +247,7 @@ public class SettingsService : ISettingsService
                 foreach (var p in doc.RootElement.EnumerateObject())
                     if (p.Name.Equals("error", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == System.Text.Json.JsonValueKind.String) error = p.Value.GetString();
             }
-            catch (System.Text.Json.JsonException) { }
+            catch (System.Text.Json.JsonException ignored) { ClientLog.Swallowed(ignored, "Leer el error del servidor"); }
             throw new PluginActionException(error ?? $"HTTP {(int)response.StatusCode}");
         }
     }

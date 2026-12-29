@@ -2,6 +2,7 @@
 @inject CollectionsService Collections
 @inject NavigationManager NavManager
 @inject ToastService ToastService
+@inject AuthStateService Auth
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
 <AppPageTitle Text="@(_series?.Name ?? TranslationService["Nav_Series"])" />
@@ -37,6 +38,10 @@
 
             @* Universo de la saga: verlo, cambiarlo, quitarlo o crear uno nuevo *@
             <div class="d-flex flex-wrap align-items-center gap-2" style="min-width: 0;">
+                @if (Auth.IsAdmin && !IsOffline)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary" aria-expanded="@(_editing ? "true" : "false")" @onclick="@(() => _editing = !_editing)"><i class="bi bi-pencil me-1" aria-hidden="true"></i> @TranslationService["Series_Edit"]</button>
+                }
                 @if (_series.UniverseId.HasValue)
                 {
                     <button class="btn btn-sm btn-outline-primary" @onclick="@(() => NavManager.NavigateTo($"/universe/{_series.UniverseId}"))">
@@ -67,6 +72,11 @@
             </div>
         </div>
 
+        @if (_editing && Auth.IsAdmin && !IsOffline)
+        {
+            <SeriesAdminPanel Series="_series" OnChanged="LoadAsync" />
+        }
+
         <div class="collection-row">
             @foreach (var book in _series.Books)
             {
@@ -81,6 +91,7 @@
 
     private SeriesDetail? _series;
     private bool _choosingUniverse;
+    private bool _editing;
     private List<UniverseSummary> _universes = new();
     private int _selectedUniverseId;
     private string _newUniverseName = "";
@@ -94,7 +105,7 @@
     // Antes _series == null valía tanto para "cargando" como para "error": tras un 404 el spinner no se iba nunca
     private async Task LoadAsync()
     {
-        if (_series?.Id != Id) _series = null;
+        if (_series?.Id != Id) { _series = null; _editing = false; }
         _choosingUniverse = false;
         if (_series == null) _state = LoadState.Loading;
         try
@@ -106,8 +117,9 @@
         {
             _state = LoadState.NotFound;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             if (_series == null) _state = LoadState.Error;
         }
     }
@@ -128,8 +140,9 @@
             _choosingUniverse = false;
             _series = await Collections.GetSeriesByIdAsync(Id);
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             ToastService.ShowError(TranslationService["Series_UniverseChangeError"]);
         }
     }
@@ -147,8 +160,9 @@
         {
             ToastService.ShowError(ex.Message);
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }

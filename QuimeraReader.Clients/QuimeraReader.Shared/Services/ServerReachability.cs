@@ -125,7 +125,7 @@ public sealed class ServerReachability : IDisposable
                 if (!Paused && IsDown) await CheckAsync().ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Comprobación del servidor cancelada"); }
     }
 
     /// <summary>
