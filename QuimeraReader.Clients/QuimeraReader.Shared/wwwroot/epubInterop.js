@@ -326,6 +326,19 @@ function holdPosition(cfi) {
     }, HOLD_SETTLE_MS);
 }
 
+// Guarda el punto que se lee. Mientras el anterior siga a la vista tras un giro, sigue siendo ese: en apaisado la página
+// empieza antes y, si se tomara ese principio, al volver a vertical se retrocedía una página. Devuelve si se mantuvo.
+function noteReadingPoint(r) {
+    if (window._epubHold || window.epubRendition !== r) return false;
+    if (window._epubAnchored && window._epubStableCfi && cfiPlacement(r, window._epubStableCfi) === 0) return true;
+    window._epubAnchored = false;
+    try {
+        var loc = r.currentLocation();
+        window._epubStableCfi = (loc && loc.start && loc.start.cfi) || null;
+    } catch (e) { window._epubStableCfi = null; }
+    return false;
+}
+
 // El usuario (o el audio) va a otro sitio: ya no se vuelve al punto anterior
 function releaseHold() {
     if (window._epubHold) clearTimeout(window._epubHold.timer);
@@ -408,14 +421,19 @@ function turnWholePages(manager) {
 
 async function displayExactCfi(r, cfi, cancelled) {
     var next = r._qrNext || r.next.bind(r), prev = r._qrPrev || r.prev.bind(r);
+    var moved = 0;
     await r.display(cfi);
     for (var attempt = 0; attempt < 5; attempt++) {
         await waitForLayout(r);
         if (cancelled && cancelled()) return;
         var where = cfiPlacement(r, cfi);
         if (where === 0 || where === null) return;
-        if (attempt < 2) await r.display(cfi);
-        else if (where > 0) await next();
+        // El punto cae justo entre dos páginas (final de un texto): vale la segunda, sin ir y venir entre ellas
+        if (moved > 0 && where < 0) return;
+        if (moved < 0 && where > 0) { await next(); return; }
+        if (attempt < 2) { await r.display(cfi); continue; }
+        moved = where;
+        if (where > 0) await next();
         else await prev();
     }
 }
@@ -775,14 +793,10 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
 
     rendition.on("relocated", function (location) {
         if (window._epubHold) return; // recolocación por cambio de tamaño: se avisa al terminar
-        // Avisos tardíos tras un giro: mientras el punto que se leía siga a la vista, sigue siendo la posición. En apaisado
-        // la página empieza antes y, si se tomara ese principio, al volver a vertical se retrocedía una página
-        if (window._epubAnchored && window._epubStableCfi && cfiPlacement(rendition, window._epubStableCfi) === 0) {
+        if (noteReadingPoint(rendition)) {
             window._epubReportHeld(window._epubStableCfi);
             return;
         }
-        window._epubAnchored = false;
-        window._epubStableCfi = (location && location.start && location.start.cfi) || null;
         reportPercentage(location, dotNetRef, book);
     });
 
@@ -1035,10 +1049,18 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     // a partir de la primera, lo que se reubica ya es lectura y se guarda
     var originalNext = rendition.next.bind(rendition);
     var originalPrev = rendition.prev.bind(rendition);
+    var originalDisplay = rendition.display.bind(rendition);
+    // 'relocated' puede tardar más de un segundo (mientras se calculan las páginas del libro): el punto que se lee se toma
+    // al terminar el salto, o un giro justo después volvía a la página anterior
+    var thenNote = function (moved) {
+        if (moved && moved.then) moved.then(function () { noteReadingPoint(rendition); }, function () {});
+        return moved;
+    };
+    rendition.display = function (target) { return thenNote(originalDisplay(target)); };
     rendition._qrNext = originalNext;
     rendition._qrPrev = originalPrev;
-    rendition.next = function () { window._epubUserNavigated = true; releaseHold(); return originalNext(); };
-    rendition.prev = function () { window._epubUserNavigated = true; releaseHold(); return originalPrev(); };
+    rendition.next = function () { window._epubUserNavigated = true; releaseHold(); return thenNote(originalNext()); };
+    rendition.prev = function () { window._epubUserNavigated = true; releaseHold(); return thenNote(originalPrev()); };
 
     window.epubBook = book;
     window.epubRendition = rendition;
