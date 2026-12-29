@@ -78,9 +78,17 @@ public class LibraryScanBackgroundService : BackgroundService
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             
             var setting = await dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "IncomingScanFolder", stoppingToken);
-            if (setting == null || string.IsNullOrWhiteSpace(setting.Value) || !Directory.Exists(setting.Value))
+            if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
+            {
+                _scanState.UnavailableFolders = [];
                 return;
+            }
             scanFolder = setting.Value;
+            if (!FolderAccess.CanRead(scanFolder))
+            {
+                ReportUnavailable([scanFolder]);
+                return;
+            }
 
             var batchSizeSetting = await dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "ScanBatchSize", stoppingToken);
             batchSize = int.TryParse(batchSizeSetting?.Value, out int parsedSize) ? parsedSize : 100;
@@ -101,9 +109,12 @@ public class LibraryScanBackgroundService : BackgroundService
         string[] epubExtensions = new[] { ".epub" }.Concat(formats?.Extensions ?? []).Select(e => e.ToLowerInvariant()).Distinct().ToArray();
         string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav" };
         
-        var rawFiles = Directory.GetFiles(scanFolder, "*.*", SearchOption.AllDirectories)
+        var unavailable = new List<string>();
+        var rawFiles = FolderAccess.ListFiles(scanFolder, unavailable)
                                 .Where(f => epubExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) || audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                                 .ToArray();
+
+        ReportUnavailable(unavailable);
 
         // Un EPUB que falló se vuelve a intentar si el archivo ha cambiado desde entonces (p. ej. estaba a medio copiar)
         foreach (var file in rawFiles.Where(f => failedSources.TryGetValue(f, out var scannedAt) && ChangedSince(f, scannedAt)))
@@ -148,6 +159,18 @@ public class LibraryScanBackgroundService : BackgroundService
             await ApplyPendingRestoreAsync(stoppingToken);
         }
     }
+
+    private void ReportUnavailable(IReadOnlyList<string> folders)
+    {
+        // Se comprueba cada 5 minutos: solo se registra cuando cambia
+        foreach (var folder in folders.Except(_scanState.UnavailableFolders))
+            _logger.LogWarning("No se puede leer la carpeta de entrada {Folder}. Sus libros se conservan; se volverá a intentar.", folder);
+        _scanState.UnavailableFolders = folders;
+    }
+
+    /// <summary>El archivo no se pudo leer ahora (disco desconectado, archivo en uso), que no es lo mismo que estar corrupto.</summary>
+    private static bool IsTemporaryFailure(Exception ex, string file) =>
+        !File.Exists(file) || (FolderAccess.IsAccessError(ex) && ex is not EndOfStreamException);
 
     private static bool ChangedSince(string path, DateTime scannedAtUtc)
     {
@@ -195,6 +218,11 @@ public class LibraryScanBackgroundService : BackgroundService
         foreach (var file in files)
         {
             if (stoppingToken.IsCancellationRequested || _scanState.Paused || _scanState.CancelRequested) break;
+            if (!FolderAccess.CanRead(scanFolder))
+            {
+                ReportUnavailable([scanFolder]);
+                break;
+            }
             _scanState.CurrentFile = Path.GetFileName(file);
             // Recordar el archivo durante la vida del proceso: duplicados y EPUB corruptos no se reintentan en bucle
             _attemptedFiles.Add(file);
@@ -294,12 +322,15 @@ public class LibraryScanBackgroundService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error escaneando el archivo {file}");
-                if (epubExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
+                _logger.LogError(ex, "Error escaneando el archivo {File}", file);
+                if (!File.Exists(file)) _attemptedFiles.Remove(file); // si vuelve su disco, se importa
+                if (IsTemporaryFailure(ex, file)) dbContext.ChangeTracker.Clear();
+                else if (epubExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
                 {
                     // Un EPUB corrupto no se reintenta en cada arranque
                     dbContext.ChangeTracker.Clear();
-                    try { await RecordScannedFileAsync(dbContext, file, null, null, "Error", stoppingToken); } catch { }
+                    try { await RecordScannedFileAsync(dbContext, file, null, null, "Error", stoppingToken); }
+                    catch (Exception recordEx) when (recordEx is not OperationCanceledException) { _logger.LogWarning(recordEx, "No se pudo anotar el fallo de {File}", file); }
                 }
             }
             finally

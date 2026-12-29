@@ -11,6 +11,9 @@ public class LibraryScanState
     public int FilesProcessed { get; set; }
     public string CurrentFile { get; set; } = string.Empty;
 
+    /// <summary>Carpetas de entrada que no se pudieron leer en el último escaneo.</summary>
+    public IReadOnlyList<string> UnavailableFolders { get; set; } = [];
+
     /// <summary>Mientras está a true el escáner no empieza ni continúa (p. ej. durante el vaciado de la biblioteca).</summary>
     public volatile bool Paused;
 

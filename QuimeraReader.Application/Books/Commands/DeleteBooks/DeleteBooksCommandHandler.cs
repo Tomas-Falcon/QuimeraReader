@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuimeraReader.Application.Common;
 using QuimeraReader.Application.Interfaces;
 using QuimeraReader.Domain.Entities;
@@ -16,8 +17,11 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 {
     private readonly IAppDbContext _dbContext;
 
-    public DeleteBooksCommandHandler(IAppDbContext dbContext)
+    private readonly ILogger<DeleteBooksCommandHandler>? _logger;
+
+    public DeleteBooksCommandHandler(IAppDbContext dbContext, ILogger<DeleteBooksCommandHandler>? logger = null)
     {
+        _logger = logger;
         _dbContext = dbContext;
     }
 
@@ -80,7 +84,7 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 
         foreach (var file in files.Where(f => !usedByOthers.Contains(f)))
         {
-            try { File.Delete(file); } catch { }
+            TryDelete(file);
         }
 
         // Carpetas del libro, la saga y el autor: solo si quedaron vacías (así nunca se lleva lo de otro libro)
@@ -95,9 +99,19 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
                     if (Directory.EnumerateFileSystemEntries(dir).Any()) break;
                     Directory.Delete(dir);
                 }
-                catch { break; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger?.LogWarning(ex, "No se pudo borrar la carpeta {Folder}", dir);
+                    break;
+                }
             }
         }
+    }
+
+    private void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger?.LogWarning(ex, "No se pudo borrar {File}", path); }
     }
 
     private async Task CleanupOrphansAsync(CancellationToken cancellationToken)

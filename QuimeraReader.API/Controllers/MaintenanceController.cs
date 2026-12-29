@@ -207,9 +207,9 @@ public class MaintenanceController : ControllerBase
             var report = await backup.RestoreAsync(source, isZip, cancellationToken);
             return Ok(report);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or QuimeraReader.Application.Common.InvalidBackupException)
         {
-            return BadRequest(new { Error = ex.Message });
+            return BadRequest(new { Error = ex is QuimeraReader.Application.Common.IUserFacingError ? ex.Message : "El archivo no es una copia de seguridad válida." });
         }
         catch (JsonException)
         {

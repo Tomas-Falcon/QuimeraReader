@@ -105,6 +105,25 @@ public class BookDeduplicatorTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task With_the_library_disk_unplugged_nothing_is_removed(bool emptyMountPoint)
+    {
+        var library = Path.Combine(_root, "biblioteca");
+        if (emptyMountPoint) Directory.CreateDirectory(library);
+        var author = new Author { Name = "Autora" };
+        _db.Books.AddRange(Book("Nadie lo leyó", author, Path.Combine(library, "Autora", "a.epub")),
+            Book("Con copia", author, Path.Combine(library, "Autora", "b.epub")), Book("Con copia", author, File("copia.epub")));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var report = await BookDeduplicator.RunAsync(_db, library, apply: true, deleteOrphans: true);
+
+        report.OrphanDeletionBlocked.Should().Contain(library);
+        (await _db.Books.CountAsync()).Should().Be(3);
+    }
+
+    [Theory]
     [InlineData(true)]  // demasiados libros sin archivo: parece un disco sin montar
     [InlineData(false)] // la carpeta de la biblioteca no está
     public async Task OrphansAreNotDeleted_WhenTheLibraryLooksUnavailable(bool rootExists)

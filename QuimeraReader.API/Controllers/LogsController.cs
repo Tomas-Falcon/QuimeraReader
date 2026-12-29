@@ -172,7 +172,8 @@ namespace QuimeraReader.API.Controllers
                 var logPath = GetLogFilePath();
                 if (System.IO.File.Exists(logPath))
                 {
-                    try { System.IO.File.Delete(logPath); } catch { }
+                    try { System.IO.File.Delete(logPath); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning(ex, "No se pudo borrar {Path}", logPath); }
                 }
             }
             return Ok(new { message = "Logs de cliente eliminados." });

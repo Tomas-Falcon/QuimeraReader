@@ -67,6 +67,19 @@ public static class BookDeduplicator
         public int Score => (Present ? 1000 : 0) + (HasNotes ? 100 : 0) + (HasAudio ? 50 : 0) + (HasUserData ? 10 : 0);
     }
 
+    /// <summary>Con el disco desconectado todos sus libros parecen perdidos, y aquí se borrarían.</summary>
+    private static async Task<string?> FindUnavailableFolderAsync(AppDbContext db, string? libraryRoot, List<Row> rows, CancellationToken cancellationToken)
+    {
+        var missing = rows.Where(r => !r.Present && !string.IsNullOrEmpty(r.EpubFilePath)).ToList();
+        if (missing.Count == 0) return null;
+        if (!string.IsNullOrWhiteSpace(libraryRoot) && FolderAccess.IsMissingOrEmpty(libraryRoot)) return libraryRoot;
+
+        var incoming = await db.SystemSettings.Where(s => s.Key == "IncomingScanFolder").Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(incoming) || !FolderAccess.IsMissingOrEmpty(incoming)) return null;
+        static string Slashes(string path) => path.Replace('\\', '/').TrimEnd('/') + "/";
+        return missing.Any(r => Slashes(r.EpubFilePath).StartsWith(Slashes(incoming), StringComparison.OrdinalIgnoreCase)) ? incoming : null;
+    }
+
     public static async Task<Report> RunAsync(AppDbContext db, string? libraryRoot, bool apply, bool deleteOrphans, CancellationToken cancellationToken = default)
     {
         var report = new Report { Applied = apply, DeleteOrphans = deleteOrphans };
@@ -97,6 +110,7 @@ public static class BookDeduplicator
             row.HasAudio = withAudio.Contains(row.Id);
             row.Present = LibraryPathResolver.Resolve(row.EpubFilePath, libraryRoot) != null;
         }
+        var unavailableFolder = await FindUnavailableFolderAsync(db, libraryRoot, rows, cancellationToken);
         report.BooksWithHash = rows.Count(r => r.ContentHash != null);
 
         // keeper -> libros que se funden en él
@@ -118,6 +132,8 @@ public static class BookDeduplicator
         static string Key(Row r) => TextNormalizer.Fold(r.Title) + "|" + TextNormalizer.Fold(r.Author);
         var presentByKey = rows.Where(r => r.Present && !removed.Contains(r.Id))
             .GroupBy(Key).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Score).ThenBy(r => r.Id).First());
+
+        if (unavailableFolder != null) presentByKey.Clear();
 
         var orphans = new List<int>();
         foreach (var row in rows.Where(r => !r.Present && !removed.Contains(r.Id)))
@@ -145,6 +161,8 @@ public static class BookDeduplicator
         int missing = rows.Count(r => !r.Present);
         if (!string.IsNullOrWhiteSpace(libraryRoot) && !Directory.Exists(libraryRoot))
             report.OrphanDeletionBlocked = $"La carpeta de la biblioteca \"{libraryRoot}\" no existe: no se borra ningún libro.";
+        else if (unavailableFolder != null)
+            report.OrphanDeletionBlocked = FolderAccess.Explain(unavailableFolder);
         else if (missing > rows.Count * MaxMissingShare)
             report.OrphanDeletionBlocked = $"Faltan los archivos de {missing} de {rows.Count} libros: parece un disco sin montar, así que no se borra ninguno.";
 
