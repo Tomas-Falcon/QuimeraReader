@@ -24,21 +24,23 @@
   <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest">Descargar las apps</a>
 </p>
 
-**QuimeraReader** (Quimera Reader) es un servidor gratuito, de código abierto y autoalojado para tu biblioteca de ebooks (EPUB), cómics y audiolibros. Lo instalas en tu servidor de casa con Docker, lees en el navegador o en las apps de Android, Windows y Linux, y escuchas el audiolibro mientras el texto se resalta solo. La alineación se hace en tu propio servidor con Whisper: tus libros no salen de casa.
+**QuimeraReader** (Quimera Reader) es un servidor gratuito, de código abierto y autoalojado para tu biblioteca de ebooks (EPUB), cómics y audiolibros. Lo instalas en tu servidor de casa con Docker, lees en el navegador o en las apps de Android, Windows y Linux, y escuchas el audiolibro mientras el texto se resalta solo. Por defecto, la alineación se hace en tu propio servidor con Whisper. Si el administrador elige un servicio de transcripción externo, el audio se envía a ese servicio.
 
 Si hoy usas una app para audiolibros (como Audiobookshelf) y otra para ebooks (como Calibre-Web o Kavita), QuimeraReader los junta en una sola biblioteca y enlaza cada EPUB con su audiolibro. Es como el Whispersync for Voice / Immersion Reading de Kindle, pero con tus propios archivos.
 
-> La documentación técnica (arquitectura, guía de plugins, desarrollo) está en inglés: [README.md](README.md) y [QuimeraReader.Plugins](QuimeraReader.Plugins/README.md). Las decisiones de diseño están en [adr/](adr), en español.
+> La documentación técnica (arquitectura, desarrollo) está en inglés: [README.md](README.md). La guía de plugins está en [español](QuimeraReader.Plugins/README.es.md) y en [inglés](QuimeraReader.Plugins/README.md). Las decisiones de diseño están en [adr/](adr), en español.
 
 ## Funciones
 
 - **Lectura sincronizada:** Whisper genera en tu servidor un mapa que une el audio con el texto, y la app resalta la frase que se está narrando. Pasa de leer a escuchar sin perder el sitio.
+- **Whisper externo (opcional, desactivado por defecto):** en Ajustes se puede transcribir con una API compatible con OpenAI: un servidor de tu red (Speaches, LocalAI…) o la de OpenAI. En ese caso, el audio del audiolibro se envía por partes a ese servidor.
 - **Ebooks y audiolibros juntos:** EPUB y audiolibros MP3, M4B, M4A o WAV (también de varios archivos), enlazados al mismo libro.
 - **Cómics y manga:** CBZ, CBR y CB7 con su `ComicInfo.xml`, agrupados por universo, saga y número. Se leen página a página, de derecha a izquierda para manga, a doble página en pantallas anchas o en cascada para webtoons, con zoom, lectura sin conexión y progreso sincronizado. Es un plugin de servidor: mira [el plugin de cómics](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
 - **Metadatos automáticos:** del propio EPUB y de Hardcover, Google Books y Open Library; para cómics, de AniList, MangaDex y Comic Vine.
 - **Escáner en segundo plano:** suelta archivos en una carpeta y se importan solos. Dos modos: *Mover* a `/library` o *Dejar en su sitio* (para carpetas de torrents).
 - **Búsqueda sin acentos** por título, autor y saga, pensada para bibliotecas de más de 100.000 libros.
-- **Sagas y universos:** las sagas salen del EPUB; los universos agrupan sagas y libros sueltos y los creas tú.
+- **Sagas y universos:** las sagas salen del EPUB; los universos agrupan sagas y libros sueltos y los creas tú. Una saga equivocada se corrige a mano: puedes renombrarla o fusionarla, agrupar capítulos sueltos en un tomo y enlazar ediciones del mismo libro.
+- **Compartir con QuimeraReader (Android):** envía libros, cómics o audiolibros a la app desde el menú de compartir de cualquier otra; sin conexión se guardan y se suben al volver.
 - **Sin conexión:** descarga libros, cómics, portadas y audio en la web y en las apps; el progreso se sincroniza al volver (gana la lectura más reciente).
 - **Varias cuentas:** roles Administrador y Lector, progreso, estado y notas por usuario, e invitados temporales.
 - **Mantenimiento:** auditoría de archivos perdidos, detección y fusión de duplicados, reparación de portadas, copias de seguridad y restauración.
@@ -117,7 +119,7 @@ Watchtower revisa la imagen cada 5 minutos y recrea el contenedor cuando hay una
 
 ## Plugins
 
-Los plugins de servidor añaden formatos de libro y fuentes de metadatos. **[QuimeraReader.Plugins](QuimeraReader.Plugins/README.md) es el catálogo de plugins** y la guía para escribir los tuyos (en inglés). El primero es el de cómics y manga: viene incluido y marcado como **Oficial**.
+Los plugins de servidor añaden formatos de libro y fuentes de metadatos. **[QuimeraReader.Plugins](QuimeraReader.Plugins/README.es.md) es el catálogo de plugins** y la guía para escribir los tuyos. El primero es el de cómics y manga: viene incluido y marcado como **Oficial**.
 
 Desde **Ajustes → Sistema → Plugins** un administrador puede **activar o desactivar cualquier plugin, instalarlo o actualizarlo desde su `.zip`, desinstalarlo y configurarlo** (una clave de API…). Los cambios se aplican al reiniciar, y la pantalla ofrece el botón para hacerlo.
 
@@ -135,7 +137,7 @@ Cada versión publica los plugins oficiales como `.zip` listos para instalar des
 |---|---|---|
 | Cómics y manga (`quimera.comics`) | [quimera.comics.zip](https://github.com/Tomas-Falcon/QuimeraReader/releases/latest/download/quimera.comics.zip) | [quimera.comics.zip (dev)](https://github.com/Tomas-Falcon/QuimeraReader/releases/download/dev-latest/quimera.comics.zip) |
 
-El de cómics ya viene con el servidor: el `.zip` sirve para actualizarlo antes de la próxima versión. Mientras no exista la firma de plugins, un `.zip` cuenta como sin firmar y solo se carga con `QUIMERA_PLUGINS=true`, `QUIMERA_PLUGINS_DEV=true` y el interruptor *Permitir plugins sin firmar*. Más detalles en el [catálogo](QuimeraReader.Plugins/README.md#downloads).
+El de cómics ya viene con el servidor: el `.zip` sirve para actualizarlo antes de la próxima versión. Mientras no exista la firma de plugins, un `.zip` cuenta como sin firmar y solo se carga con `QUIMERA_PLUGINS=true`, `QUIMERA_PLUGINS_DEV=true` y el interruptor *Permitir plugins sin firmar*. Más detalles en el [catálogo](QuimeraReader.Plugins/README.es.md#descargas).
 
 > **Atención:** un plugin corre con los mismos permisos que el servidor: puede leer tu biblioteca, tu base de datos y tus usuarios. Instala solo plugins de confianza.
 

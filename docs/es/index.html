@@ -58,7 +58,7 @@
             { "@type": "Question", "name": "¿En qué se diferencia de Audiobookshelf, Calibre-Web o Kavita?",
               "acceptedAnswer": { "@type": "Answer", "text": "Esos proyectos son excelentes para audiolibros o para ebooks. QuimeraReader mantiene ambos en la misma biblioteca, enlaza cada EPUB con su audiolibro y resalta el texto mientras escuchas, para pasar de leer a escuchar sin perder el punto." } },
             { "@type": "Question", "name": "¿QuimeraReader envía mis libros a servidores de IA externos?",
-              "acceptedAnswer": { "@type": "Answer", "text": "No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos." } },
+              "acceptedAnswer": { "@type": "Answer", "text": "No, salvo que tú lo elijas. Por defecto, la lectura sincronizada se alinea con Whisper en tu propio servidor. Un administrador puede elegir en su lugar una API de transcripción externa; entonces el audio del audiolibro se envía a ese servicio. Las consultas de metadatos envían títulos, autores y datos parecidos, nunca el contenido de los archivos." } },
             { "@type": "Question", "name": "¿Puedo leer sin conexión en el móvil?",
               "acceptedAnswer": { "@type": "Answer", "text": "Sí. La app web y las apps de Android, Windows y Linux pueden descargar libros, cómics, portadas y audio, y sincronizan tu progreso con el servidor cuando vuelves a tener conexión." } },
             { "@type": "Question", "name": "¿Qué formatos se admiten?",
@@ -115,12 +115,12 @@
         <div class="features">
             <div class="feature-card">
                 <h3>Lectura sincronizada: el texto sigue al audio</h3>
-                <p>QuimeraReader alinea cada audiolibro con su EPUB usando Whisper en tu propio servidor y resalta la frase que se está narrando. Pasa de leer a escuchar sin perder el punto, como Whispersync o Immersion Reading de Kindle, pero con tus propios archivos.</p>
+                <p>QuimeraReader alinea cada audiolibro con su EPUB usando Whisper en tu propio servidor, o una API de transcripción externa si la prefieres, y resalta la frase que se está narrando. Pasa de leer a escuchar sin perder el punto, como Whispersync o Immersion Reading de Kindle, pero con tus propios archivos.</p>
                 <p><a href="lectura-sincronizada/">Cómo funciona la lectura sincronizada</a></p>
             </div>
             <div class="feature-card">
                 <h3>Ebooks y audiolibros en una sola biblioteca</h3>
-                <p>Los EPUB y los audiolibros MP3, M4B, M4A o WAV conviven enlazados al mismo libro, con portadas, autores, sagas y tus propios universos.</p>
+                <p>Los EPUB y los audiolibros MP3, M4B, M4A o WAV conviven enlazados al mismo libro, con portadas, autores, sagas y tus propios universos. Las sagas equivocadas se corrigen: puedes renombrarlas o fusionarlas y agrupar capítulos sueltos en tomos.</p>
             </div>
             <div class="feature-card">
                 <h3>Cómics y manga</h3>
@@ -128,7 +128,7 @@
             </div>
             <div class="feature-card">
                 <h3>Apps para Android, Windows y Linux</h3>
-                <p>Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros, cómics y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo.</p>
+                <p>Usa la app web desde cualquier navegador o instala las apps nativas. Descarga libros, cómics y audio para leer sin conexión; el progreso se sincroniza al volver. Reproducción en segundo plano con controles en la pantalla de bloqueo. En Android, comparte archivos con QuimeraReader desde cualquier app para subirlos.</p>
             </div>
             <div class="feature-card">
                 <h3>Cuentas para toda la familia</h3>
@@ -275,7 +275,7 @@
         </details>
         <details class="faq-item">
             <summary>¿QuimeraReader envía mis libros a servidores de IA externos?</summary>
-            <p>No. La alineación de la lectura sincronizada se hace en local con Whisper, en tu propio servidor. Las únicas consultas externas son las de metadatos, que envían títulos y autores, nunca el contenido de los archivos.</p>
+            <p>No, salvo que tú lo elijas. Por defecto, la lectura sincronizada se alinea con Whisper en tu propio servidor. Un administrador puede elegir en su lugar una API de transcripción externa; entonces el audio del audiolibro se envía a ese servicio. Las consultas de metadatos envían títulos, autores y datos parecidos, nunca el contenido de los archivos.</p>
         </details>
         <details class="faq-item">
             <summary>¿Puedo leer sin conexión en el móvil?</summary>

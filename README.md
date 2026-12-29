@@ -24,7 +24,7 @@
   <a href="https://github.com/Tomas-Falcon/QuimeraReader/releases/latest">Download the apps</a>
 </p>
 
-**QuimeraReader** (Quimera Reader) is a free, open-source, self-hosted server for your ebook (EPUB) and audiobook library. Run it on your home server with Docker, read in the browser or in the Android, Windows and Linux apps, and listen to the audiobook while the text highlights itself. Alignment runs locally with Whisper, so your books never leave your server.
+**QuimeraReader** (Quimera Reader) is a free, open-source, self-hosted server for your ebook (EPUB) and audiobook library. Run it on your home server with Docker, read in the browser or in the Android, Windows and Linux apps, and listen to the audiobook while the text highlights itself. Alignment runs on your own server with Whisper by default. If the administrator chooses an external transcription service instead, the audio is sent to that service.
 
 If you currently use one app for audiobooks (such as Audiobookshelf) and another for ebooks (such as Calibre-Web or Kavita), QuimeraReader keeps both in one library and links each EPUB to its audiobook. Think of it as a self-hosted take on Kindle's Whispersync for Voice / Immersion Reading that works with your own files.
 
@@ -55,6 +55,7 @@ QuimeraReader.slnx
 ## Key Features
 
 - **Audio-to-Text Synchronization (Read-Along):** Utilizes Whisper.net to generate local synchronization maps (SyncMaps), actively highlighting text as the audiobook plays.
+- **External Whisper (optional, off by default):** *Settings* can send transcription to an OpenAI-compatible API instead: a server on your network (Speaches, LocalAI…) or OpenAI. The audiobook's audio is then sent to that server, in pieces.
 - **CQRS-Driven Backend:** High-performance, modular use cases using MediatR to ensure maintainability, testability, and clean separation of concerns.
 - **Background Library Scanner:** Automatically detects and processes newly dropped EPUBs/Audiobooks in background jobs, extracting metadata without freezing the UI.
 - **Comics & Manga:** CBZ, CBR and CB7 with metadata from `ComicInfo.xml`, read page by page (manga right-to-left mode, double page on wide screens) or as a vertical scroll for webtoons, with zoom, offline reading and progress synced across devices. Built as a server plugin: see [the comics plugin](QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/README.md).
@@ -63,8 +64,9 @@ QuimeraReader.slnx
   - **Google Books**
   - **OpenLibrary**
 - **Accent-insensitive Search:** SQLite FTS5 index over titles, authors and series (`jk rowling`, words in any order), built for libraries of 100,000+ books.
-- **Series & Universes:** Series are read from the EPUB (`calibre:series` / EPUB3 collections); universes group several series and standalone books and are created by the user.
+- **Series & Universes:** Series are read from the EPUB (`calibre:series` / EPUB3 collections); universes group several series and standalone books and are created by the user. Wrong series can be corrected by hand: rename or merge them, group loose chapters into a volume and link editions of the same book.
 - **Two Ingestion Modes:** *Move* copies books into `/library`; *Leave in place* (for torrent folders) keeps the EPUB in `/media` and links it from `/library`.
+- **Share with QuimeraReader (Android):** send books, comics or audiobooks to the app from any other app's share menu; without a connection they are kept and uploaded when it returns.
 - **Offline Reading:** books, comics, covers and audio can be downloaded to the web, Android and desktop apps and progress syncs back (the most recent reading wins).
 - **System Health Checks:** Built-in health monitoring endpoint (`/api/health`) reporting the real-time status of the database and disk storage.
 - **Hardcover Sync:** Automatically sync your read books with your Hardcover.app library.

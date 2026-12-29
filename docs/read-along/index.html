@@ -76,7 +76,7 @@
         <h2 class="section-title">How it works</h2>
         <ol>
             <li><strong>Put the EPUB and the audiobook in your library.</strong> QuimeraReader matches them to the same book automatically, including audiobooks split into many files.</li>
-            <li><strong>Your server transcribes the audio.</strong> It runs <a href="https://github.com/ggerganov/whisper.cpp" target="_blank" rel="noopener">Whisper</a> (through Whisper.net) locally, detects the language and builds a sync map that ties every passage of audio to the matching text in the EPUB. Nothing is uploaded to any external service.</li>
+            <li><strong>Your server transcribes the audio.</strong> It runs <a href="https://github.com/ggerganov/whisper.cpp" target="_blank" rel="noopener">Whisper</a> (through Whisper.net) locally, detects the language and builds a sync map that ties every passage of audio to the matching text in the EPUB. Nothing is uploaded to any external service by default; if an administrator sets up an external transcription API instead, the audio is sent to it.</li>
             <li><strong>Read and listen.</strong> While the audiobook plays, the reader highlights the passage being narrated. If you turned pages while reading and then press play, the audio jumps to the page you are on. In audiobook mode you get the transcript and can tap a line to jump there.</li>
         </ol>
 
