@@ -561,6 +561,7 @@ public class BackupService
         var bookDir = Path.GetDirectoryName(LibraryPathResolver.Resolve(book.EpubFilePath, libraryRoot) ?? book.EpubFilePath) ?? libraryRoot ?? Path.GetTempPath();
         int next = book.AudioTracks.Count == 0 ? 1 : book.AudioTracks.Max(t => t.TrackNumber) + 1;
 
+        var incomingFolder = await _db.SystemSettings.AsNoTracking().Where(s => s.Key == "IncomingScanFolder").Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
         foreach (var track in item.AudioTracks.OrderBy(t => t.TrackNumber))
         {
             string? path = null;
@@ -576,12 +577,31 @@ public class BackupService
             {
                 // Solo JSON: reutilizar el audio original si sigue en disco
                 path = LibraryPathResolver.Resolve(track.OriginalPath, libraryRoot);
+                if (path != null && !IsRestorableAudio(path, libraryRoot, incomingFolder))
+                {
+                    _logger.LogWarning("Pista de audio omitida al restaurar {Book}: no es un audio de la biblioteca", book.Title);
+                    continue;
+                }
             }
             if (path == null || book.AudioTracks.Any(t => t.FilePath == path)) continue;
 
             book.AudioTracks.Add(new BookAudioTrack { FilePath = path, FileName = track.FileName ?? Path.GetFileName(path), TrackNumber = next++ });
             report.AudioTracksAdded++;
         }
+    }
+
+    /// <summary>
+    /// La ruta viene del archivo de copia y luego se sirve a los lectores: solo vale un audio dentro de la biblioteca o
+    /// de la carpeta de entrada.
+    /// </summary>
+    private static bool IsRestorableAudio(string path, string? libraryRoot, string? incomingFolder)
+    {
+        if (Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4b" or ".m4a" or ".wav" or ".ogg")) return false;
+        if (string.IsNullOrWhiteSpace(libraryRoot)) libraryRoot = LibraryPathUtils.DefaultLibraryRoot;
+        var fullPath = Path.GetFullPath(path);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return new[] { libraryRoot, incomingFolder }.Any(root => !string.IsNullOrWhiteSpace(root)
+            && fullPath.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar, comparison));
     }
 
     private async Task RestoreCoverAsync(Book book, BackupBook item, ZipArchive? zip, string? libraryRoot, CancellationToken cancellationToken)
