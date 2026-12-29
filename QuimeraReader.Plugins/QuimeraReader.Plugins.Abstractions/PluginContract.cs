@@ -14,13 +14,23 @@ public static class PluginContract
     public const int Minor = 4;
     public static string Version => $"{Major}.{Minor}";
 
+    /// <summary>Por qué no se puede cargar un plugin que pide <paramref name="required"/>, y qué hacer; null si es compatible.</summary>
+    public static string? Incompatibility(string? required)
+    {
+        if (IsCompatible(required)) return null;
+        var message = $"pide el contrato \"{required}\" y el servidor ofrece {Version}";
+        if (!System.Version.TryParse(required?.Contains('.') == true ? required : required + ".0", out var version)) return message + " (\"contract\" debe ser como \"1.0\")";
+        return message + (version.Major < Major ? ": hace falta una versión más nueva del plugin" : ": actualiza QuimeraReader");
+    }
+
     /// <summary>Si el servidor (este contrato) puede cargar un plugin que pide <paramref name="required"/> ("1.0").</summary>
     public static bool IsCompatible(string? required)
     {
         if (string.IsNullOrWhiteSpace(required)) return false;
         var parts = required.Trim().Split('.');
         if (!int.TryParse(parts[0], out var major)) return false;
-        var minor = parts.Length > 1 && int.TryParse(parts[1], out var m) ? m : 0;
+        var minor = 0;
+        if (parts.Length > 1 && !int.TryParse(parts[1], out minor)) return false;
         return major == Major && minor <= Minor;
     }
 }

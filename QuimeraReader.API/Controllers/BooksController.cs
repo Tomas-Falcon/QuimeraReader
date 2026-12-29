@@ -699,6 +699,8 @@ public class BooksController : ControllerBase
     {
         public List<int> BookIds { get; set; } = new();
         public string Status { get; set; } = string.Empty;
+        /// <summary>Cuándo se cambió, si el dispositivo estaba sin conexión.</summary>
+        public DateTime? ChangedAt { get; set; }
     }
 
     public class UpdateMetadataRequest
@@ -945,6 +947,8 @@ public class BooksController : ControllerBase
         foreach (var bookId in bookIds)
         {
             var state = await UserBookStates.GetOrAddAsync(_dbContext, userId, bookId);
+            // Un cambio hecho sin conexión no pisa lo que se leyó después en otro dispositivo
+            if (request.ChangedAt.HasValue && ReadingProgressPolicy.IsStale(state.LastReadAt, ReadingProgressPolicy.ResolveReadAt(request.ChangedAt, DateTime.UtcNow))) continue;
             // Como antes, cambiar el estado en bloque no toca la fecha de lectura
             state.ReadingStatus = request.Status;
         }
@@ -1056,7 +1060,8 @@ public class BooksController : ControllerBase
         annotation.BookId = id;
         annotation.UserId = userId;
         annotation.Book = null;
-        annotation.CreatedAt = DateTime.UtcNow;
+        // Una marca hecha sin conexión conserva su hora: la de audio se compara con la última lectura
+        annotation.CreatedAt = annotation.CreatedAt == default ? DateTime.UtcNow : ReadingProgressPolicy.ResolveReadAt(annotation.CreatedAt, DateTime.UtcNow);
         annotation.UpdatedAt = DateTime.UtcNow;
 
         // "Seguir escuchando aquí": una por libro y usuario, la nueva sustituye a la anterior

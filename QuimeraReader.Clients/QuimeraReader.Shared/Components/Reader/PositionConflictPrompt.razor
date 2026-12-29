@@ -1,0 +1,43 @@
+@namespace QuimeraReader.Shared.Components.Reader
+@using QuimeraReader.Shared.Services
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+@* Se leyó en dos dispositivos sin conexión entre ellos: el usuario elige por dónde seguir *@
+<div class="container d-flex align-items-center justify-content-center min-vh-100 py-5">
+    <section class="card p-4 shadow-lg text-center" style="max-width: 28rem;" aria-labelledby="position-conflict-title">
+        <RadzenIcon Icon="devices" Style="font-size: 3rem;" class="text-muted mb-3 mx-auto" aria-hidden="true" />
+        <h1 id="position-conflict-title" class="h5">@TranslationService["Conflict_Title"]</h1>
+        <p class="text-muted">@string.Format(TranslationService["Conflict_Text"], Percent(Conflict.There), Ago(Conflict.There), Percent(Conflict.Here), Ago(Conflict.Here))</p>
+        <div class="d-grid gap-2">
+            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ChooseAsync(false)">@string.Format(TranslationService["Conflict_There"], Percent(Conflict.There))</button>
+            <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => ChooseAsync(true)">@string.Format(TranslationService["Conflict_Here"], Percent(Conflict.Here))</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PositionConflict Conflict { get; set; } = default!;
+    /// <summary>true: se sigue por lo leído en este dispositivo.</summary>
+    [Parameter] public EventCallback<bool> OnChosen { get; set; }
+
+    private bool _busy;
+
+    private async Task ChooseAsync(bool keepHere)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await OnChosen.InvokeAsync(keepHere); }
+        finally { _busy = false; }
+    }
+
+    private static string Percent(KnownPosition position) => (position.Percentage ?? 0).ToString("0", System.Globalization.CultureInfo.CurrentCulture);
+
+    private string Ago(KnownPosition position)
+    {
+        var elapsed = position.ReadAt is { } at ? DateTime.UtcNow - ReadingContinuity.AsUtc(at) : TimeSpan.Zero;
+        if (elapsed.TotalMinutes < 1) return TranslationService["Time_JustNow"];
+        if (elapsed.TotalHours < 1) return string.Format(TranslationService["Time_MinutesAgo"], (int)elapsed.TotalMinutes);
+        if (elapsed.TotalDays < 1) return string.Format(TranslationService["Time_HoursAgo"], (int)elapsed.TotalHours);
+        return string.Format(TranslationService["Time_DaysAgo"], (int)elapsed.TotalDays);
+    }
+}

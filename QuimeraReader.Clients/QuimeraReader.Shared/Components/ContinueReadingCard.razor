@@ -10,9 +10,9 @@
 {
     <section class="qr-continue" aria-label="@TranslationService["Home_ContinueReading"]">
         <button type="button" class="qr-continue-cover" @onclick="Open" aria-label="@string.Format(TranslationService["Home_ContinueBook"], Book.Title)">
-            @if (_coverSrc != null)
+            @if (_coverSrc != null && _coverSrc != _failedCover)
             {
-                <img src="@_coverSrc" alt="" loading="eager" fetchpriority="high" />
+                <img src="@_coverSrc" alt="" loading="eager" fetchpriority="high" @onerror="@(() => _failedCover = _coverSrc)" />
             }
             else
             {
@@ -58,6 +58,7 @@
     [Parameter] public Book? Book { get; set; }
 
     private string? _coverSrc;
+    private string? _failedCover;
 
     private double Percent => Math.Clamp(Book?.PercentageCompleted ?? 0, 0, 100);
 

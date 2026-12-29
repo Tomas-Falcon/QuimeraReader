@@ -220,8 +220,8 @@ public class AudioPlaybackService : Service
             .SetOngoing(state.Playing)
             .AddAction(BuildAction(global::Android.Resource.Drawable.IcMediaRew, "-30 s", ActionRewind, 1))
             .AddAction(state.Playing
-                ? BuildAction(global::Android.Resource.Drawable.IcMediaPause, "Pausa", ActionPause, 2)
-                : BuildAction(global::Android.Resource.Drawable.IcMediaPlay, "Reproducir", ActionPlay, 3))
+                ? BuildAction(global::Android.Resource.Drawable.IcMediaPause, GetString(Resource.String.playback_pause), ActionPause, 2)
+                : BuildAction(global::Android.Resource.Drawable.IcMediaPlay, GetString(Resource.String.playback_play), ActionPlay, 3))
             .AddAction(BuildAction(global::Android.Resource.Drawable.IcMediaFf, "+30 s", ActionForward, 4));
 
         var style = new Notification.MediaStyle();
@@ -243,9 +243,9 @@ public class AudioPlaybackService : Service
     private void CreateChannel()
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(26)) return;
-        var channel = new NotificationChannel(ChannelId, "Reproducción", NotificationImportance.Low)
+        var channel = new NotificationChannel(ChannelId, GetString(Resource.String.playback_channel), NotificationImportance.Low)
         {
-            Description = "Controles del audiolibro en reproducción"
+            Description = GetString(Resource.String.playback_channel_description)
         };
         channel.SetShowBadge(false);
         ((NotificationManager?)GetSystemService(NotificationService))?.CreateNotificationChannel(channel);

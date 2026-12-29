@@ -1,0 +1,39 @@
+.qr-book-selection-list {
+    max-height: min(320px, 45vh);
+    overflow-y: auto;
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius-md);
+}
+
+.qr-book-selection-item {
+    display: flex;
+    align-items: center;
+    gap: var(--qr-space-3);
+    min-height: 48px;
+    padding: var(--qr-space-2) var(--qr-space-3);
+    cursor: pointer;
+}
+
+.qr-book-selection-item + .qr-book-selection-item {
+    border-top: 1px solid var(--qr-border);
+}
+
+.qr-book-selection-item:hover {
+    background: var(--qr-surface-hover);
+}
+
+.qr-book-selection-item .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.qr-book-selection-item small {
+    display: block;
+    color: var(--qr-text-muted);
+}
+
+.qr-book-selection-empty {
+    margin: 0;
+    padding: var(--qr-space-4);
+    color: var(--qr-text-muted);
+}

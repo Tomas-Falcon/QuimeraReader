@@ -101,7 +101,7 @@ public sealed class QuimeraApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();
+        QuimeraReader.Tests.Common.SqlitePools.Release(Path.Combine(_dir, "quimera.db"));
         try { Directory.Delete(_dir, recursive: true); } catch { }
     }
 }

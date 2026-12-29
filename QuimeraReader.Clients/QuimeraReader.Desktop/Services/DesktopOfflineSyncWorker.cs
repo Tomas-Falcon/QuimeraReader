@@ -51,7 +51,9 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
             
             await localRepo.EnsureCreatedAsync();
             // Lo leído sin conexión, antes de pedir nada: así lo que se baje ya lo tiene en cuenta
-            await scope.ServiceProvider.GetRequiredService<PendingReadingSender>().FlushAsync();
+            var pending = scope.ServiceProvider.GetRequiredService<PendingReadingSender>();
+            await pending.ImportQueuedAnnotationsAsync(localRepo);
+            await pending.FlushAsync();
 
             // 0. SYNC LOGS: Push local logs to Server
             try
@@ -114,7 +116,7 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
 
                 if (serverBook != null)
                 {
-                    if (ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
+                    if (pending.UserId is null && ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
                     {
                         try
                         {
@@ -136,25 +138,6 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
                             _logger.LogError(ex, "Error al hacer PUSH del progreso local del libro {Id}", localBook.Id);
                         }
                     }
-                }
-            }
-
-            // 1.5 PUSH: Sync Annotations
-            var queuedAnnotations = await localRepo.GetQueuedAnnotationsAsync();
-            foreach (var ann in queuedAnnotations)
-            {
-                try
-                {
-                    var payload = new { CfiRange = ann.CfiRange, SelectedText = ann.SelectedText, ColorHex = ann.ColorHex, Note = ann.Note };
-                    var response = await httpClient.PostAsJsonAsync($"api/Books/{ann.BookId}/annotations", payload);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        await localRepo.RemoveQueuedAnnotationAsync(ann.Id);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, $"Failed to sync queued annotation {ann.Id}");
                 }
             }
 

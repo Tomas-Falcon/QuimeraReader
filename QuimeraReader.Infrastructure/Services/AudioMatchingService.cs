@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -9,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuimeraReader.Domain.Common;
 using QuimeraReader.Domain.Entities;
-using Whisper.net;
+using QuimeraReader.Infrastructure.Services.Transcription;
 
 namespace QuimeraReader.Infrastructure.Services;
 
@@ -18,8 +17,13 @@ public class AudioMatchingService : QuimeraReader.Application.Interfaces.IAudioM
     private readonly AppDbContext _dbContext;
     private readonly ILogger<AudioMatchingService> _logger;
 
-    public AudioMatchingService(AppDbContext dbContext, ILogger<AudioMatchingService> logger)
+    private readonly TranscriptionProviderFactory _providers;
+    private readonly AudioConverter _converter;
+
+    public AudioMatchingService(AppDbContext dbContext, ILogger<AudioMatchingService> logger, TranscriptionProviderFactory providers, AudioConverter converter)
     {
+        _providers = providers;
+        _converter = converter;
         _dbContext = dbContext;
         _logger = logger;
     }
@@ -67,47 +71,16 @@ public class AudioMatchingService : QuimeraReader.Application.Interfaces.IAudioM
 
     private async Task<int?> MatchByContentAsync(string audioFilePath, int? preCandidateId, CancellationToken cancellationToken)
     {
-        var modelPathSetting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "WhisperModelPath", cancellationToken);
-        string modelPath = modelPathSetting?.Value ?? "ggml-base.bin";
-
-        if (!File.Exists(modelPath))
-        {
-            _logger.LogWarning("Modelo Whisper no encontrado en {Path}. No se puede validar el audio por contenido.", modelPath);
-            return null;
-        }
-
         string tempWavFile = Path.Combine(Path.GetTempPath(), $"_{Guid.NewGuid()}_partial.wav");
 
         try
         {
-            var processInfo = new ProcessStartInfo
-            {
-                FileName = "ffmpeg",
-                ArgumentList = { "-nostdin", "-i", audioFilePath, "-t", "900", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", "-y", tempWavFile },
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            using var process = Process.Start(processInfo);
-            if (process == null) return null;
-            var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-            await Task.WhenAll(stdOutTask, stdErrTask, process.WaitForExitAsync(cancellationToken));
-
-            if (!File.Exists(tempWavFile)) return null;
+            using var provider = await _providers.CreateAsync(cancellationToken);
+            await _converter.ToWavAsync(audioFilePath, tempWavFile, TimeSpan.FromMinutes(15), cancellationToken);
 
             string extractedText = string.Empty;
-            using var factory = WhisperFactory.FromPath(modelPath);
-            using var processor = factory.CreateBuilder().WithLanguage("auto").Build();
-            using var fileStream = File.OpenRead(tempWavFile);
-
-            await foreach (var result in processor.ProcessAsync(fileStream, cancellationToken))
-            {
-                extractedText += result.Text + " ";
-                if (cancellationToken.IsCancellationRequested) break;
-            }
+            await foreach (var segment in provider.TranscribeAsync(tempWavFile, cancellationToken))
+                extractedText += segment.Text + " ";
 
             if (string.IsNullOrWhiteSpace(extractedText)) return null;
             string normalizedAudioText = extractedText.ToLowerInvariant();
@@ -220,6 +193,11 @@ public class AudioMatchingService : QuimeraReader.Application.Interfaces.IAudioM
             }
 
             _logger.LogInformation("Audio descartado para asociación automática ({File}): máxima coincidencia de trigramas fue {Hits} ({Coverage:P2} cobertura), insuficiente para asociar con seguridad.", Path.GetFileName(audioFilePath), maxTrigrams, coverage);
+            return null;
+        }
+        catch (TranscriptionException ex)
+        {
+            _logger.LogWarning("No se puede validar el audio por contenido: {Error}", ex.Message);
             return null;
         }
         catch (Exception ex)

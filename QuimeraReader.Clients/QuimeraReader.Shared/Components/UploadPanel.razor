@@ -3,6 +3,12 @@
 @inject QuimeraReader.Shared.Services.UploadService Uploads
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject QuimeraReader.Shared.Services.ToastService ToastService
+@inject QuimeraReader.Shared.Services.AuthStateService Auth
+@inject QuimeraReader.Shared.Services.IServerConfigService ServerConfig
+@inject QuimeraReader.Shared.Services.ServerReachability Reachability
+@inject QuimeraReader.Shared.Interfaces.INetworkStateService Network
+@inject NavigationManager Navigation
+@inject IServiceProvider Services
 @using QuimeraReader.Shared.Services
 
 @* El selector vive en el layout y no en la biblioteca: así la subida no depende de la página que esté abierta.
@@ -15,7 +21,41 @@
     <InputFile @key="key" id="@(key == _currentInput ? UploadService.InputId : $"{UploadService.InputId}-{key}")" OnChange="OnFilesChosen" accept="@Accept" class="d-none" multiple />
 }
 
-@if (_items.Count > 0)
+@* Lo que otra app compartió (Android): se pregunta antes de subir, y sin conexión se ve lo que espera *@
+@if (_toConfirm.Count > 0)
+{
+    <section class="qr-upload-panel" aria-label="@TranslationService["Share_Title"]">
+        <div class="fw-semibold" role="status">@TranslationService.Count(_toConfirm.Count, "Share_Confirm")</div>
+        <ul class="qr-upload-list">
+            @foreach (var file in _toConfirm)
+            {
+                <li class="qr-upload-item" @key="file.Id">
+                    <div class="qr-upload-row"><span class="qr-upload-name" title="@file.Name">@file.Name</span></div>
+                    <div class="qr-upload-meta text-muted">@FormatSize(file.Size)</div>
+                </li>
+            }
+        </ul>
+        @if (Network.IsOffline)
+        {
+            <p class="qr-upload-meta my-2">@TranslationService["Share_OfflineHint"]</p>
+        }
+        <div class="d-flex gap-2 mt-2">
+            <button type="button" class="btn btn-outline-secondary flex-fill" @onclick="() => DiscardShared(_toConfirm)">@TranslationService["Share_Discard"]</button>
+            <button type="button" class="btn btn-primary flex-fill" @onclick="ConfirmShared">@TranslationService[Network.IsOffline ? "Share_UploadLater" : "Share_Upload"]</button>
+        </div>
+    </section>
+}
+else if (_waiting.Count > 0 && !_items.Any(i => !i.IsFinished))
+{
+    <section class="qr-upload-panel" aria-label="@TranslationService["Share_Title"]">
+        <div class="qr-upload-head">
+            <RadzenIcon Icon="cloud_queue" />
+            <span class="flex-fill" role="status">@TranslationService.Count(_waiting.Count, "Share_Waiting")</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => DiscardShared(_waiting)">@TranslationService["Share_Discard"]</button>
+        </div>
+    </section>
+}
+else if (_items.Count > 0)
 {
     var active = _items.Any(i => !i.IsFinished);
     var percent = (int)Math.Round(Uploads.OverallProgress * 100);
@@ -92,6 +132,136 @@
         Uploads.BatchCompleted += OnBatchCompleted;
         Uploads.ItemFailed += OnItemFailed;
         _ = Uploads.LoadExtensionsAsync();
+
+        _inbox = Services.GetService(typeof(SharedFileInbox)) as SharedFileInbox;
+        if (_inbox == null) return;
+        _inbox.Changed += OnSharedChanged;
+        Auth.Changed += OnSessionOrNetworkChanged;
+        Network.OnNetworkStateChanged += OnSessionOrNetworkChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        OnSharedChanged();
+    }
+
+    // ---- Compartir con QuimeraReader ----
+
+    private SharedFileInbox? _inbox;
+    private IReadOnlyList<SharedFile> _toConfirm = Array.Empty<SharedFile>();
+    private IReadOnlyList<SharedFile> _waiting = Array.Empty<SharedFile>();
+    private readonly CancellationTokenSource _disposed = new();
+    private bool _retryScheduled;
+    private int _retries;
+    private bool _readerNotified;
+
+    // Lo confirmado vale para este servidor y este usuario; con otros se vuelve a preguntar
+    private string ShareTarget => $"{ServerConfig.ServerUrl}#{Auth.User?.Id}";
+    private bool IsReading => Navigation.Uri.Contains("/read/", StringComparison.OrdinalIgnoreCase);
+
+    private void OnSharedChanged() => _ = InvokeAsync(ProcessSharedAsync);
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => OnSharedChanged();
+
+    private void OnSessionOrNetworkChanged()
+    {
+        if (!Network.IsOffline) _inbox!.RetryHeld();
+        OnSharedChanged();
+    }
+
+    private async Task ProcessSharedAsync()
+    {
+        if (_disposed.IsCancellationRequested) return;
+        try
+        {
+            foreach (var (name, reason) in _inbox!.TakeRejected())
+            {
+                var text = reason switch
+                {
+                    ShareRejection.TooLarge => TranslationService["Upload_TooLarge"],
+                    ShareRejection.NoSpace => TranslationService["Share_NoSpace"],
+                    _ => TranslationService["Share_Unreadable"],
+                };
+                ToastService.ShowError($"{name}: {text}");
+            }
+
+            // Sin conexión vale el último usuario que se guardó en el dispositivo
+            bool? isAdmin = Auth.Status is AuthStatus.LoggedIn or AuthStatus.Offline ? Auth.User?.IsAdmin : null;
+            var step = SharedFileInbox.NextStep(isAdmin, Network.IsOffline || Auth.Status == AuthStatus.Offline);
+            _toConfirm = _waiting = Array.Empty<SharedFile>();
+            if (step == SharedFilesStep.Wait) return;
+
+            if (step == SharedFilesStep.NoPermission)
+            {
+                // Lo que confirmó otro usuario se queda para cuando vuelva a entrar
+                var mine = _inbox.Files.Where(f => f.ConfirmedFor == null).ToList();
+                if (mine.Count == 0) return;
+                ToastService.ShowError(TranslationService["Share_NoPermission"]);
+                DiscardShared(mine);
+                return;
+            }
+
+            if (step == SharedFilesStep.Ready)
+            {
+                if (_inbox.Unconfirmed(ShareTarget).Count > 0) await Uploads.LoadExtensionsAsync();
+                if (_disposed.IsCancellationRequested) return;
+                var ready = _inbox.TakeForUpload(ShareTarget);
+                if (ready.Count > 0) await Uploads.EnqueueAsync(ready.Select(f => new SharedUploadFile(_inbox, f)).ToList());
+            }
+
+            foreach (var file in _inbox.Unconfirmed(ShareTarget).Where(f => !Uploads.IsSupported(f.Name)))
+            {
+                ToastService.ShowError(TranslationService.Format("Library_UploadUnsupported", file.Name, Uploads.ExtensionList));
+                _inbox.Remove(file.Id);
+            }
+
+            // Mientras siguen llegando se espera: así se pregunta una vez por todos
+            if (!_inbox.IsReceiving) _toConfirm = _inbox.Unconfirmed(ShareTarget);
+            _waiting = _inbox.Waiting(ShareTarget);
+
+            if (_toConfirm.Count == 0) _readerNotified = false;
+            else if (IsReading && !_readerNotified)
+            {
+                _readerNotified = true;
+                ToastService.ShowInfo(TranslationService["Share_AfterReading"]);
+            }
+            if (step == SharedFilesStep.Ready && _inbox.HasHeld) ScheduleSharedRetry();
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(TranslationService.ReportError(ex));
+        }
+        finally
+        {
+            if (!_disposed.IsCancellationRequested) StateHasChanged();
+        }
+    }
+
+    private void ConfirmShared()
+    {
+        if (Network.IsOffline) ToastService.ShowInfo(TranslationService["Share_Saved"]);
+        _retries = 0;
+        _inbox!.Confirm(_toConfirm, ShareTarget);
+    }
+
+    private void DiscardShared(IReadOnlyList<SharedFile> files)
+    {
+        foreach (var file in files) _inbox!.Remove(file.Id);
+    }
+
+    // Falló sin que conste que el servidor haya caído: se comprueba (si cayó, su vuelta avisa) y si no, se reintenta espaciado
+    private void ScheduleSharedRetry()
+    {
+        if (_retryScheduled) return;
+        _retryScheduled = true;
+        var delay = TimeSpan.FromSeconds(Math.Min(600, 30 << Math.Min(_retries++, 5)));
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Reachability.CheckAsync();
+                await Task.Delay(delay, _disposed.Token);
+                _retryScheduled = false;
+                if (!Network.IsOffline) _inbox!.RetryHeld();
+            }
+            catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reintento de los archivos compartidos"); }
+        });
     }
 
     private async Task OnFilesChosen(InputFileChangeEventArgs e)
@@ -109,7 +279,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Common_Error", ex.Message));
+            ToastService.ShowError(TranslationService.ReportError(ex));
         }
     }
 
@@ -153,6 +323,7 @@
     {
         UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", item.FileName, Uploads.ExtensionList),
         UploadService.TooLargeError => TranslationService["Upload_TooLarge"],
+        UploadService.WaitingError => TranslationService["Share_Retry"],
         var error => TranslationService.Format("Upload_Failed", error ?? "?"),
     };
 
@@ -198,6 +369,7 @@
             {
                 UploadService.UnsupportedError => TranslationService.Format("Library_UploadUnsupported", fileName, Uploads.ExtensionList),
                 UploadService.TooLargeError => $"{fileName}: {TranslationService["Upload_TooLarge"]}",
+                UploadService.WaitingError => $"{fileName}: {TranslationService["Share_Retry"]}",
                 _ => TranslationService.Format("Library_UploadFileError", fileName, error),
             };
             ToastService.ShowError(text);
@@ -229,6 +401,14 @@
     public void Dispose()
     {
         _autoClose?.Cancel();
+        _disposed.Cancel();
+        if (_inbox != null)
+        {
+            _inbox.Changed -= OnSharedChanged;
+            Auth.Changed -= OnSessionOrNetworkChanged;
+            Network.OnNetworkStateChanged -= OnSessionOrNetworkChanged;
+            Navigation.LocationChanged -= OnLocationChanged;
+        }
         Uploads.Changed -= OnChanged;
         Uploads.BatchCompleted -= OnBatchCompleted;
         Uploads.ItemFailed -= OnItemFailed;

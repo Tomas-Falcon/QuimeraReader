@@ -84,27 +84,27 @@ public sealed class OfflineStorageTests : IDisposable
         var path = Path.Combine(_directory, "pending.json");
         var at = new DateTime(2026, 12, 21, 10, 0, 0, DateTimeKind.Utc);
         var pending = new PendingReading(path);
-        pending.AddPosition(1, 58, new UpdatePositionRequest { CurrentEpubCfi = "a", PercentageCompleted = 3, ReadAt = at });
-        pending.AddPosition(1, 58, new UpdatePositionRequest { CurrentAudioPosition = 40, ReadAt = at.AddMinutes(1) });
-        pending.AddPosition(2, 58, new UpdatePositionRequest { CurrentEpubCfi = "otro usuario", ReadAt = at });
-        pending.AddSession(1, new ReadingSessionDto(58, at, at.AddMinutes(2), 105, 396, 0, 4.1));
+        pending.AddPosition(new PendingOwner("http://server/", 1), 58, new UpdatePositionRequest { CurrentEpubCfi = "a", PercentageCompleted = 3, ReadAt = at });
+        pending.AddPosition(new PendingOwner("http://server/", 1), 58, new UpdatePositionRequest { CurrentAudioPosition = 40, ReadAt = at.AddMinutes(1) });
+        pending.AddPosition(new PendingOwner("http://server/", 2), 58, new UpdatePositionRequest { CurrentEpubCfi = "otro usuario", ReadAt = at });
+        pending.AddSession(new PendingOwner("http://server/", 1), new ReadingSessionDto(58, at, at.AddMinutes(2), 105, 396, 0, 4.1));
 
         var reopened = new PendingReading(path);
-        var saved = reopened.Positions(1).Should().ContainSingle().Subject.Request;
+        var saved = reopened.Positions(new PendingOwner("http://server/", 1)).Should().ContainSingle().Subject.Request;
         (saved.CurrentEpubCfi, saved.PercentageCompleted, saved.CurrentAudioPosition, saved.ReadAt).Should().Be(("a", 3d, 40d, at.AddMinutes(1)));
-        reopened.Sessions(1).Should().ContainSingle().Which.Data.ActiveSeconds.Should().Be(105);
+        reopened.Sessions(new PendingOwner("http://server/", 1)).Should().ContainSingle().Which.Data.ActiveSeconds.Should().Be(105);
     }
 
     [Fact]
     public void Sending_an_old_position_does_not_drop_the_one_saved_meanwhile()
     {
         var pending = new PendingReading(null);
-        pending.AddPosition(1, 58, new UpdatePositionRequest { CurrentEpubCfi = "a" });
-        var sending = pending.Positions(1).Single();
-        pending.AddPosition(1, 58, new UpdatePositionRequest { CurrentEpubCfi = "b" });
+        pending.AddPosition(new PendingOwner("http://server/", 1), 58, new UpdatePositionRequest { CurrentEpubCfi = "a" });
+        var sending = pending.Positions(new PendingOwner("http://server/", 1)).Single();
+        pending.AddPosition(new PendingOwner("http://server/", 1), 58, new UpdatePositionRequest { CurrentEpubCfi = "b" });
 
         pending.Remove(sending);
 
-        pending.Positions(1).Single().Request.CurrentEpubCfi.Should().Be("b");
+        pending.Positions(new PendingOwner("http://server/", 1)).Single().Request.CurrentEpubCfi.Should().Be("b");
     }
 }

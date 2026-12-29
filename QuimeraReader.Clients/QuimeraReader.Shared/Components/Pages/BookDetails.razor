@@ -6,7 +6,6 @@
 @inject QuimeraReader.Shared.Services.ISettingsService SettingsService
 @inject NavigationManager NavManager
 @inject ToastService ToastService
-@inject IJSRuntime JS
 @inject Radzen.DialogService DialogService
 @inject IServiceProvider ServiceProvider
 @inject QuimeraReader.Shared.Interfaces.ITranslationService Translation
@@ -37,132 +36,247 @@ else if (_book == null)
 }
 else
 {
-    <div class="book-details-hero pb-mobile-nav">
-        <!-- Background Blur effect similar to Spotify/Reader -->
-        <div class="hero-bg" style="@(_book.HasCover ? $"background-image: url('{BookService.GetMediaUrl(_book.ThumbnailUrl(CoverUrls.CardWidth))}');" : CoverPlaceholder.GradientFor(_book.Id))"></div>
-        <div class="hero-overlay"></div>
+    <div class="book-details-hero">
+        <div class="hero-bg" aria-hidden="true" style="@(_book.HasCover ? $"background-image: url('{BookService.GetMediaUrl(_book.ThumbnailUrl(CoverUrls.CardWidth))}');" : CoverPlaceholder.GradientFor(_book.Id))"></div>
+        <div class="hero-overlay" aria-hidden="true"></div>
 
-        <div class="container position-relative" style="z-index: 10; padding-top: 1.5rem; padding-bottom: 3rem;">
-            <div class="mb-3 mb-md-4">
-                <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" class="qr-hero-back text-decoration-none px-0" Click="@GoBack" style="font-size: 1.05rem; opacity: 0.9;" Icon="arrow_back" Text="@Translation["BookDetails_BackToLibrary"]" />
+        <div class="bd-page pb-mobile-nav">
+            <div class="bd-topbar">
+                <button type="button" class="bd-back" @onclick="GoBack">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> @Translation["BookDetails_BackToLibrary"]
+                </button>
+                @if (Auth.IsAdmin)
+                {
+                    @* Lo que cambia o borra el libro vive aquí, lejos de la acción principal *@
+                    <div class="bd-menu" @onkeydown="OnMenuKeyDown">
+                        <button type="button" class="bd-menu-toggle" @ref="_menuToggle" @onclick="@(() => _menuOpen = !_menuOpen)"
+                                aria-expanded="@(_menuOpen ? "true" : "false")" aria-label="@Translation["Layout_MoreOptions"]" title="@Translation["Layout_MoreOptions"]">
+                            @if (_isFetchingMetadata)
+                            {
+                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                            }
+                        </button>
+                        @if (_menuOpen)
+                        {
+                            <div class="bd-menu-backdrop" @onclick="@(() => _menuOpen = false)"></div>
+                            <div class="bd-menu-panel">
+                                <button type="button" class="bd-menu-item" @onclick="@(() => RunFromMenuAsync(OpenEditModal))">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i> @Translation["Common_Edit"]
+                                </button>
+                                @if (!IsOffline)
+                                {
+                                    <button type="button" class="bd-menu-item" disabled="@_isFetchingMetadata" @onclick="@(() => RunFromMenuAsync(FetchSingleMetadataAsync))">
+                                        <i class="bi bi-cloud-download" aria-hidden="true"></i> @(_isFetchingMetadata ? Translation["BookDetails_Searching"] : Translation["BookDetails_FetchMetadata"])
+                                    </button>
+                                    @if (_book.HasEpub || _book.HasAudio)
+                                    {
+                                        <hr class="bd-menu-separator" />
+                                    }
+                                    @if (_book.HasEpub)
+                                    {
+                                        <button type="button" class="bd-menu-item is-danger" @onclick="@(() => RunFromMenuAsync(DeleteEpubAsync))">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> @Translation["BookDetails_DeleteEpub"]
+                                        </button>
+                                    }
+                                    @if (_book.HasAudio)
+                                    {
+                                        <button type="button" class="bd-menu-item is-danger" @onclick="@(() => RunFromMenuAsync(DeleteAudioAsync))">
+                                            <i class="bi bi-trash" aria-hidden="true"></i> @Translation["BookDetails_DeleteAudio"]
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </div>
 
-            <div class="d-flex flex-column flex-md-row gap-4 gap-md-5 align-items-center align-items-md-start">
-                <!-- Cover -->
-                <div class="cover-section" style="flex: 0 0 auto; width: 100%; max-width: min(260px, 65vw);">
-                    <div class="position-relative rounded shadow-lg overflow-hidden" style="width: 100%; aspect-ratio: 2 / 3;">
-                        <CoverPlaceholder Seed="@_book.Id" Title="@_book.Title" Author="@_book.Authors.FirstOrDefault()" />
-                        @if ((_book.HasCover || !string.IsNullOrEmpty(_book.LocalCoverPath)) && _coverFailedFor != CoverKey)
-                        {
-                            <img src="@DetailsCoverSrc" alt="@Translation["EditBook_Cover"]" width="600" height="900" decoding="async" fetchpriority="high"
-                                 class="position-absolute top-0 start-0 w-100 h-100" style="object-fit: cover;"
-                                 @onerror="@(() => _coverFailedFor = CoverKey)" />
-                        }
-                    </div>
+            <div class="bd-layout">
+                <div class="bd-cover">
+                    <CoverPlaceholder Seed="@_book.Id" Title="@_book.Title" Author="@_book.Authors.FirstOrDefault()" />
+                    @if ((_book.HasCover || !string.IsNullOrEmpty(_book.LocalCoverPath)) && _coverFailedFor != CoverKey)
+                    {
+                        <img src="@DetailsCoverSrc" alt="@Translation["EditBook_Cover"]" width="600" height="900" decoding="async" fetchpriority="high"
+                             @onerror="@(() => _coverFailedFor = CoverKey)" />
+                    }
                 </div>
-                
-                <!-- Metadata -->
-                <div class="info-section mt-2 mt-md-0 w-100" style="flex: 1; min-width: 0;">
-                    <div class="d-flex align-items-start justify-content-between justify-content-md-start mb-2 gap-2">
-                        <h1 class="fs-2 fw-bold mb-0 me-2" style="word-break: break-word;">@_book.Title</h1>
-                        @if (Auth.IsAdmin)
-                        {
-                            <RadzenButton Icon="edit" ButtonStyle="Radzen.ButtonStyle.Light" Size="Radzen.ButtonSize.Medium" Click="@OpenEditModal" class="flex-shrink-0" />
-                        }
-                    </div>
-                    
+
+                <header class="bd-head">
+                    <h1 class="bd-title">@_book.Title</h1>
                     @if (_book.Authors.Any())
                     {
-                        <h4 class="text-muted mb-3 fs-5">
+                        <p class="bd-authors">
                             @for (int i = 0; i < _book.Authors.Count; i++)
                             {
                                 var author = _book.Authors[i];
-                                <a href="@($"author/{Uri.EscapeDataString(author)}")" class="text-reset text-decoration-none" style="border-bottom: 1px dotted currentColor;">@author</a>@(i < _book.Authors.Count - 1 ? ", " : "")
+                                <a href="@($"author/{Uri.EscapeDataString(author)}")">@author</a>@(i < _book.Authors.Count - 1 ? ", " : "")
                             }
-                        </h4>
+                        </p>
+                    }
+                    @if (!string.IsNullOrEmpty(_book.Series))
+                    {
+                        <a class="bd-collection" href="@($"series/{_book.SeriesId}")">
+                            <i class="bi bi-collection" aria-hidden="true"></i>
+                            <span>@_book.Series@(_book.SeriesVolume.HasValue ? $" · {QuimeraReader.Shared.Components.CollectionBookTile.NumberLabel(Translation, _book.SeriesVolume.Value, _book.SeriesNumberUnit)}" : "")</span>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(_book.Universe))
+                    {
+                        <a class="bd-collection" href="@($"universe/{_book.UniverseId}")"><i class="bi bi-globe2" aria-hidden="true"></i> <span>@_book.Universe</span></a>
+                    }
+                    <ul class="bd-facts">
+                        @if (_book.HasEpub)
+                        {
+                            @if (_book.IsPageBook || _book.Format == "comic")
+                            {
+                                <li><i class="bi bi-images" aria-hidden="true"></i> @Translation["Badge_Comic"]</li>
+                            }
+                            else
+                            {
+                                <li><i class="bi bi-book" aria-hidden="true"></i> @Translation["Badge_Ebook"]</li>
+                            }
+                        }
+                        @if (_book.HasAudio)
+                        {
+                            <li><i class="bi bi-headphones" aria-hidden="true"></i> @Translation["Badge_Audiobook"]@(AudioSummary is string audioSummary ? $" · {audioSummary}" : "")</li>
+                        }
+                        @if (_book.IsAligned)
+                        {
+                            <li><i class="bi bi-stars" aria-hidden="true"></i> @Translation["Badge_Synced"]</li>
+                        }
+                        @if (_book.AverageRating.HasValue && _book.AverageRating.Value > 0)
+                        {
+                            <li title="@Translation["BookDetails_AverageRating"]">
+                                <i class="bi bi-star-fill" aria-hidden="true"></i> @_book.AverageRating.Value.ToString("0.0")
+                                @if (_book.RatingsCount > 0)
+                                {
+                                    <span> · @string.Format(Translation["CoverSearch_Votes"], _book.RatingsCount.Value.ToString("N0"))</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </header>
+
+                <div class="bd-main">
+                    @if (_book.PercentageCompleted is > 0)
+                    {
+                        <div class="bd-progress">
+                            <div class="bd-progress-label">
+                                <span id="bd-progress-name">@Translation["BookDetails_ReadingProgress"]</span>
+                                <strong>@Math.Round(_book.PercentageCompleted.Value, 1) %</strong>
+                            </div>
+                            <div class="bd-progress-track" role="progressbar" aria-labelledby="bd-progress-name" aria-valuenow="@((int)Math.Round(_book.PercentageCompleted.Value))" aria-valuemin="0" aria-valuemax="100">
+                                <span style="width: @((int)Math.Clamp(Math.Round(_book.PercentageCompleted.Value), 0, 100))%"></span>
+                            </div>
+                        </div>
                     }
 
-                    @if (!string.IsNullOrEmpty(_book.Series) || !string.IsNullOrEmpty(_book.Universe))
-                    {
-                        <div class="mb-3 d-flex flex-wrap gap-3 fs-6">
-                            @if (!string.IsNullOrEmpty(_book.Series))
+                    <div class="bd-actions">
+                        @if (!_book.HasEpub && !_book.HasAudio)
+                        {
+                            <p class="bd-notice"><i class="bi bi-slash-circle" aria-hidden="true"></i> @Translation["BookDetails_FileNotAvailable"]</p>
+                        }
+                        else if (_book.IsUnavailable)
+                        {
+                            @* Su formato es de un plugin desactivado o desinstalado: no se abre hasta reactivarlo *@
+                            <p class="bd-notice"><i class="bi bi-puzzle" aria-hidden="true"></i> @(_book.RequiredPlugin != null ? string.Format(Translation["BookDetails_NeedsPlugin"], _book.RequiredPlugin) : Translation["Reader_NeedsPluginTitle"])</p>
+                        }
+                        else if (IsOffline && !_onDevice)
+                        {
+                            <p class="bd-notice"><i class="bi bi-cloud-slash" aria-hidden="true"></i> @Translation["BookDetails_NotDownloaded"]</p>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-primary bd-action" @onclick="GoToRead">
+                                <i class="bi bi-book-half" aria-hidden="true"></i>
+                                @if (IsRead)
+                                {
+                                    @Translation["Action_ReadAgain"]
+                                }
+                                else if (_book.PercentageCompleted is > 0 || !string.IsNullOrEmpty(_book.CurrentEpubCfi) || _book.ReadingStatus == "Reading")
+                                {
+                                    @Translation["Action_ContinueReading"]
+                                }
+                                else
+                                {
+                                    @Translation["Action_StartReading"]
+                                }
+                            </button>
+                            @if (_book.HasAudio && _book.HasEpub)
                             {
-                                <a href="@($"series/{_book.SeriesId}")" class="text-warning text-decoration-none">
-                                    <i class="bi bi-collection"></i> @Translation["BookDetails_Series"] @_book.Series@(_book.SeriesVolume.HasValue ? $" · {QuimeraReader.Shared.Components.CollectionBookTile.NumberLabel(Translation, _book.SeriesVolume.Value, _book.SeriesNumberUnit)}" : "")
-                                </a>
+                                @* Escuchar: abre el lector directamente en la vista de audio *@
+                                <button type="button" class="btn btn-outline-secondary bd-action" @onclick="GoToListen">
+                                    <i class="bi bi-headphones" aria-hidden="true"></i> @(_book.CurrentAudioPosition > 0 ? Translation["Audio_ContinueListening"] : Translation["Audio_Listen"])
+                                </button>
                             }
-                            @if (!string.IsNullOrEmpty(_book.Universe))
+                        }
+                    </div>
+
+                    <fieldset class="bd-status">
+                        <legend>@Translation["BookDetails_Status"]</legend>
+                        <div class="bd-status-options">
+                            @foreach (var status in ReadingStatuses)
                             {
-                                <a href="@($"universe/{_book.UniverseId}")" class="text-info text-decoration-none"><i class="bi bi-globe2"></i> @_book.Universe</a>
+                                <label class="bd-status-option">
+                                    <input type="radio" name="book-status" value="@status" checked="@((_book.ReadingStatus ?? "Unread") == status)"
+                                           @onchange="@(() => ChangeStatusAsync(new ChangeEventArgs { Value = status }))" />
+                                    <span>@StatusLabel(status)</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+
+                    @* Sin su plugin, o si su plugin no lo permite, no se descarga *@
+                    @if (!_book.IsUnavailable && _book.CanGoOffline)
+                    {
+                        <div class="bd-offline">
+                            <i class="bi @(_onDevice ? "bi-check-circle-fill is-ready" : "bi-cloud-arrow-down") bd-offline-icon" aria-hidden="true"></i>
+                            <div class="bd-offline-text">
+                                <strong id="bd-offline-name">@Translation["BookDetails_AvailableOffline"]</strong>
+                                <small>@(_onDevice ? Translation["BookDetails_OnDevice"] : Translation["BookDetails_AvailableOfflineDesc"])</small>
+                            </div>
+                            <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" Disabled="@IsOffline" aria-labelledby="bd-offline-name" />
+                        </div>
+                    }
+                </div>
+
+                <div class="bd-body">
+                    @if (Auth.IsAdmin && !IsOffline && _book.HasEpub && _book.HasAudio && !_book.IsAligned)
+                    {
+                        <BookAlignmentStatus BookId="_book.Id" />
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_book.Description))
+                    {
+                        <p class="bd-description">@QuimeraReader.Shared.Helpers.TextHelper.DecodeEntities(_book.Description)</p>
+                    }
+                    else
+                    {
+                        <p class="bd-muted fst-italic">@Translation["BookDetails_NoDescription"]</p>
+                    }
+
+                    @if (_book.Categories.Any())
+                    {
+                        <div class="bd-categories">
+                            @foreach (var cat in _book.Categories)
+                            {
+                                <a class="qr-chip" href="@($"category/{Uri.EscapeDataString(cat)}")">@cat</a>
                             }
                         </div>
                     }
 
                     @if (!string.IsNullOrEmpty(_book.Isbn))
                     {
-                        <div class="mb-3 text-muted small">
-                            <i class="bi bi-upc-scan me-1"></i> <strong>ISBN:</strong> @_book.Isbn
-                        </div>
-                    }
-
-                    @if (_book.Categories.Any())
-                    {
-                        <div class="mb-3 d-flex gap-2 flex-wrap">
-                            @foreach(var cat in _book.Categories)
-                            {
-                                <a href="@($"category/{Uri.EscapeDataString(cat)}")" class="text-decoration-none">
-                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" class="rounded-pill px-3 py-2">@cat</RadzenBadge>
-                                </a>
-                            }
-                        </div>
-                    }
-                    
-                    <div class="badges mb-4 d-flex gap-2 flex-wrap align-items-center">
-                        @if (_book.AverageRating.HasValue && _book.AverageRating.Value > 0)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Warning" class="text-dark fs-6" title='@Translation["BookDetails_AverageRating"]'>
-                                <i class="bi bi-star-fill"></i> @_book.AverageRating.Value.ToString("0.0")
-                                @if (_book.RatingsCount > 0)
-                                {
-                                    <span class="fw-normal"> · @string.Format(Translation["CoverSearch_Votes"], _book.RatingsCount.Value.ToString("N0"))</span>
-                                }
-                            </RadzenBadge>
-                        }
-                        @if (_book.HasEpub)
-                        {
-                            @if (_book.IsPageBook || _book.Format == "comic")
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-images"></i> @Translation["Badge_Comic"]</RadzenBadge>
-                            }
-                            else
-                            {
-                                <RadzenBadge BadgeStyle="BadgeStyle.Primary" class="fs-6"><i class="bi bi-book"></i> @Translation["Badge_Ebook"]</RadzenBadge>
-                            }
-                        }
-                        @if (_book.HasAudio)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Success" class="fs-6"><i class="bi bi-headphones"></i> @Translation["Badge_Audiobook"]@(AudioSummary is string audioSummary ? $" · {audioSummary}" : "")</RadzenBadge>
-                        }
-                        @if (_book.IsAligned)
-                        {
-                            <RadzenBadge BadgeStyle="BadgeStyle.Info" class="text-dark fs-6"><i class="bi bi-stars"></i> @Translation["Badge_Synced"]</RadzenBadge>
-                        }
-                    </div>
-                    
-                    @if (!string.IsNullOrWhiteSpace(_book.Description))
-                    {
-                        <div class="description-box p-3 p-md-4 rounded mb-4" style="background-color: color-mix(in srgb, var(--qr-surface) 75%, transparent); border: 1px solid var(--qr-border);">
-                            <p class="mb-0" style="white-space: pre-wrap; font-size: 1rem; line-height: 1.6;">@QuimeraReader.Shared.Helpers.TextHelper.DecodeEntities(_book.Description)</p>
-                        </div>
-                    }
-                    else
-                    {
-                        <p class="text-muted fst-italic mb-4">@Translation["BookDetails_NoDescription"]</p>
+                        <p class="bd-muted">ISBN: @_book.Isbn</p>
                     }
                     @if (!string.IsNullOrWhiteSpace(_book.MetadataSource))
                     {
                         @* Cita del servicio del que salieron los datos (Comic Vine lo exige en sus condiciones de uso) *@
-                        <p class="small text-muted mb-4">
+                        <p class="bd-muted">
                             @Translation["BookDetails_DataFrom"]
                             @if (!string.IsNullOrWhiteSpace(_book.MetadataSourceUrl) && _book.MetadataSourceUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                             {
@@ -174,171 +288,13 @@ else
                             }
                         </p>
                     }
-                    
-                    <div class="d-flex align-items-center gap-2 mt-4" style="max-width: 400px;">
-                        <label class="text-muted small fw-bold mb-0" for="book-status">@Translation["BookDetails_Status"]</label>
-                        <select id="book-status" class="form-select form-select-sm w-auto" value="@(_book.ReadingStatus ?? "Unread")" @onchange="ChangeStatusAsync">
-                            @foreach (var status in ReadingStatuses)
-                            {
-                                <option value="@status">@StatusLabel(status)</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="reading-progress-section mt-3 mb-2" style="max-width: 400px;">
-                        @if (_book.PercentageCompleted.HasValue && _book.PercentageCompleted.Value > 0)
-                        {
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="text-muted small fw-bold">@Translation["BookDetails_ReadingProgress"]</span>
-                                <span class="text-primary fw-bold">@Math.Round(_book.PercentageCompleted.Value, 1)%</span>
-                            </div>
-                            <div class="progress" style="height: 6px; background-color: var(--qr-surface-2);">
-                                <div class="progress-bar bg-primary" role="progressbar" style="width: @Math.Round(_book.PercentageCompleted.Value)%;" aria-valuenow="@Math.Round(_book.PercentageCompleted.Value)" aria-valuemin="0" aria-valuemax="100"></div>
-                            </div>
-                        }
-                    </div>
-
-                    <div class="actions mt-3 d-flex flex-column flex-sm-row gap-3 flex-wrap">
-                        @if (!_book.HasEpub && !_book.HasAudio)
-                        {
-                            <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="block" Text="@Translation["BookDetails_FileNotAvailable"]" />
-                        }
-                        else if (_book.IsUnavailable)
-                        {
-                            @* Su formato es de un plugin desactivado o desinstalado: no se abre hasta reactivarlo *@
-                            <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="extension_off"
-                                          Text="@(_book.RequiredPlugin != null ? string.Format(Translation["BookDetails_NeedsPlugin"], _book.RequiredPlugin) : Translation["Reader_NeedsPluginTitle"])" />
-                        }
-                        else if (IsOffline && !_onDevice)
-                        {
-                            <RadzenButton ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Disabled="true" Icon="cloud_off" Text="@Translation["BookDetails_NotDownloaded"]" />
-                        }
-                        else
-                        {
-                            <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold shadow-sm" Click="@GoToRead" style="transition: transform 0.2s;" Icon="play_circle">
-                                @if (_book.PercentageCompleted.HasValue && _book.PercentageCompleted.Value >= 100 || _book.ReadingStatus == "Read")
-                                {
-                                    @Translation["Action_ReadAgain"]
-                                }
-                                else if ((_book.PercentageCompleted.HasValue && _book.PercentageCompleted.Value > 0) || !string.IsNullOrEmpty(_book.CurrentEpubCfi) || _book.ReadingStatus == "Reading")
-                                {
-                                    @Translation["Action_ContinueReading"]
-                                }
-                                else
-                                {
-                                    @Translation["Action_StartReading"]
-                                }
-                            </RadzenButton>
-                        }
-                        @if (_book.HasAudio && _book.HasEpub && (!IsOffline || _onDevice))
-                        {
-                            @* Escuchar: abre el lector directamente en la vista de audio *@
-                            <RadzenButton ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold" Click="@GoToListen" Icon="headphones"
-                                          Text="@(_book.CurrentAudioPosition > 0 ? Translation["Audio_ContinueListening"] : Translation["Audio_Listen"])" />
-                        }
-                        
-                        @if (Auth.IsAdmin && !IsOffline)
-                        {
-                        <RadzenButton ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined" Size="ButtonSize.Large" class="px-4 py-3 rounded-pill fw-bold shadow-sm" Click="@FetchSingleMetadataAsync" Disabled="@_isFetchingMetadata" style="transition: transform 0.2s;" Icon="@(_isFetchingMetadata ? "" : "cloud_download")">
-                            @if (_isFetchingMetadata)
-                            {
-                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> <span>@Translation["BookDetails_Searching"]</span>
-                            }
-                            else
-                            {
-                                <span>@Translation["BookDetails_FetchMetadata"]</span>
-                            }
-                        </RadzenButton>
-                        }
-                    </div>
 
                     <BookEditions BookId="@_book.Id" />
-
-                    <div class="mt-4 pt-4" style="border-top: 1px solid var(--qr-border);">
-                        @if (_book.IsUnavailable || !_book.CanGoOffline)
-                        {
-                            @* Sin su plugin, o si su plugin no lo permite, no se descarga *@
-                        }
-                        else
-                        {
-                            <div class="d-flex justify-content-between align-items-center mb-4 gap-3">
-                                <div>
-                                    <h6 class="mb-0"><i class="bi bi-cloud-arrow-down me-2"></i> @Translation["BookDetails_AvailableOffline"]</h6>
-                                    <small class="text-muted">@Translation["BookDetails_AvailableOfflineDesc"]</small>
-                                </div>
-                                <RadzenSwitch @bind-Value="_book.IsAvailableOffline" Change="@ToggleOfflineAsync" Disabled="@IsOffline" />
-                            </div>
-                        }
-                        @if (Auth.IsAdmin && (_book.HasEpub || _book.HasAudio))
-                        {
-                            @* Borrar archivos: plegado por defecto, lejos de las acciones principales *@
-                            <details class="qr-danger-zone">
-                                <summary><i class="bi bi-gear me-2" aria-hidden="true"></i> @Translation["BookDetails_FileManagement"]</summary>
-                                <div class="d-flex gap-2 flex-wrap pt-3">
-                                    @if (_book.HasEpub)
-                                    {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteEpubAsync" Icon="delete" Text="@Translation["BookDetails_DeleteEpub"]" />
-                                    }
-                                    @if (_book.HasAudio)
-                                    {
-                                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" class="px-3 rounded-pill" Click="@DeleteAudioAsync" Icon="delete" Text="@Translation["BookDetails_DeleteAudio"]" />
-                                    }
-                                </div>
-                            </details>
-                        }
-                    </div>
                 </div>
             </div>
         </div>
     </div>
 }
-
-<style>
-    /* El margen negativo anula el relleno de la página (p-2 en el móvil, p-md-4 desde md). Con -1.5rem fijo,
-       en el móvil sobresalía 16 px por cada lado y toda la ficha quedaba corrida y cortada. */
-    .book-details-hero {
-        position: relative;
-        min-height: calc(100vh - 60px);
-        margin: -0.5rem;
-        overflow: hidden;
-        background-color: var(--qr-bg);
-    }
-    @@media (min-width: 768px) {
-        .book-details-hero { margin: -1.5rem; }
-    }
-    .hero-bg {
-        position: absolute;
-        top: -5%; left: -5%; right: -5%; bottom: -5%;
-        background-size: cover;
-        background-position: center;
-        filter: blur(40px) saturate(1.15);
-        opacity: 0.45;
-        z-index: 1;
-    }
-    .hero-overlay {
-        position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background: linear-gradient(to bottom, color-mix(in srgb, var(--qr-bg) 35%, transparent) 0%, color-mix(in srgb, var(--qr-bg) 92%, transparent) 70%, var(--qr-bg) 100%);
-        z-index: 2;
-    }
-    .btn-primary:hover {
-        transform: scale(1.05);
-    }
-    .qr-danger-zone > summary {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        cursor: pointer;
-        color: var(--qr-text-muted);
-        font-size: var(--qr-fs-sm);
-        font-weight: var(--qr-fw-medium);
-    }
-    .qr-danger-zone > summary:focus-visible {
-        outline: 2px solid var(--qr-focus, currentColor);
-        outline-offset: 2px;
-        border-radius: var(--qr-radius-sm);
-    }
-</style>
 
 @code {
     [Parameter]
@@ -357,8 +313,39 @@ else
     // Descargado en este dispositivo: se puede leer sin conexión
     private bool _onDevice;
 
-    protected override async Task OnInitializedAsync()
+    private bool _menuOpen;
+    private ElementReference _menuToggle;
+
+    private async Task RunFromMenuAsync(Func<Task> action)
     {
+        _menuOpen = false;
+        await action();
+    }
+
+    private async Task OnMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || !_menuOpen) return;
+        _menuOpen = false;
+        await _menuToggle.FocusAsync();
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(string message) =>
+        await DialogService.Confirm(message, _book?.Title ?? "", new Radzen.ConfirmOptions
+        {
+            OkButtonText = Translation["Common_YesDelete"],
+            CancelButtonText = Translation["Button_Cancel"]
+        }) == true;
+
+    private int _loadedId;
+
+    // Al pasar de una edición a otra la página es la misma y solo cambia Id
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id) return;
+        _loadedId = Id;
+        _book = null;
+        _isLoading = true;
+        _menuOpen = false;
         await LoadBookAsync();
     }
 
@@ -385,7 +372,9 @@ else
             _isLoading = true;
         }
 
-        var freshBook = await BookService.GetBookAsync(Id);
+        var id = Id;
+        var freshBook = await BookService.GetBookAsync(id);
+        if (id != Id) return;
         if (freshBook != null)
         {
             _book = freshBook;
@@ -498,8 +487,7 @@ else
 
     private async Task DeleteEpubAsync()
     {
-        bool confirmed = await JS.InvokeAsync<bool>("confirm", Translation["BookDetails_ConfirmDeleteEpub"]);
-        if (!confirmed) return;
+        if (!await ConfirmDeleteAsync(Translation["BookDetails_ConfirmDeleteEpub"])) return;
 
         try
         {
@@ -529,8 +517,7 @@ else
 
     private async Task DeleteAudioAsync()
     {
-        bool confirmed = await JS.InvokeAsync<bool>("confirm", Translation["BookDetails_ConfirmDeleteAudio"]);
-        if (!confirmed) return;
+        if (!await ConfirmDeleteAsync(Translation["BookDetails_ConfirmDeleteAudio"])) return;
 
         try
         {

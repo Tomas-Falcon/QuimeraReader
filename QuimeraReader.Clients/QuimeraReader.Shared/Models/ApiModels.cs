@@ -150,6 +150,8 @@ public class BulkStatusUpdateRequest
 {
     public List<int> BookIds { get; set; } = new();
     public string Status { get; set; } = string.Empty;
+    /// <summary>Cuándo se cambió (UTC), si se envía tarde: no pisa lo leído después en otro dispositivo.</summary>
+    public DateTime? ChangedAt { get; set; }
 }
 
 public class UpdateMetadataRequest
