@@ -4,7 +4,7 @@
 }
 
 .booklist-search ::deep input {
-    padding-right: 2.25rem;
+    padding-right: 2.75rem;
 }
 
 .booklist-search-clear {
@@ -15,18 +15,22 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: var(--text-muted, #a1a1aa);
+    color: var(--qr-text-muted);
     cursor: pointer;
 }
 
 .booklist-search-clear:hover,
 .booklist-search-clear:focus-visible {
-    color: var(--text-main, #fafafa);
-    background: rgba(127, 127, 127, 0.2);
+    color: var(--qr-text);
+    background: var(--qr-surface-hover);
+}
+
+@media (max-width: 767.98px), (pointer: coarse) {
+    .booklist-search-clear { right: 0; width: 44px; height: 44px; }
 }

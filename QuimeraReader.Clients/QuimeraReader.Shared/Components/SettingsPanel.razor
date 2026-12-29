@@ -4,17 +4,12 @@
 @using QuimeraReader.Shared.Services
 @namespace QuimeraReader.Shared.Components
 
-<div class="container mt-4 mb-5 pb-mobile-nav">
-    <RadzenCard class="mb-4 rz-background-color-transparent rz-border-radius-0" style="padding:0; border: none; background: transparent;">
-        <h1 class="qr-page-title mb-0">@TranslationService["Settings_ServerConfig"]</h1>
-    </RadzenCard>
+<div class="library-container">
+    <PageHeader Title="@TranslationService["Nav_Settings"]" Icon="bi-gear-fill" />
 
     @if (_isLoading)
     {
-        <div class="d-flex justify-content-center align-items-center py-5">
-            <RadzenProgressBar Value="100" ShowValue="false" Mode="Radzen.ProgressBarMode.Indeterminate" Style="width: 200px" />
-            <span class="ms-3 text-muted">@TranslationService["Settings_LoadingPreferences"]</span>
-        </div>
+        <LoadingState Text="@TranslationService["Settings_LoadingPreferences"]" />
     }
     else
     {
@@ -25,12 +20,12 @@
                     <RadzenTabsItem Text="@TranslationService["Settings_ClientApp"]" Icon="devices">
                         <RadzenCard class="mb-4 qr-panel">
                             <h2 class="qr-section-title"><RadzenIcon Icon="dns" /> @TranslationService["Settings_ServerConnection"]</h2>
-                            <p class="text-muted small mb-4">@TranslationService["Settings_ServerConnectionDesc"]</p>
+                            <p class="qr-muted mb-4">@TranslationService["Settings_ServerConnectionDesc"]</p>
                 
                             <div class="mb-4">
-                                <RadzenLabel Text="@TranslationService["Settings_ServerUrl"]" class="fw-bold mb-2 d-block" />
+                                <RadzenLabel Text="@TranslationService["Settings_ServerUrl"]" class="qr-label d-block" />
                                 <RadzenTextBox @bind-Value="_clientServerUrl" class="w-100" />
-                                <div class="form-text text-muted mt-1">@TranslationService["Settings_ServerUrlPlaceholder"]</div>
+                                <div class="qr-hint mt-1">@TranslationService["Settings_ServerUrlPlaceholder"]</div>
                             </div>
                             
                             <RadzenButton Text="@TranslationService["Settings_ApplyConnection"]" Icon="save" Click="SaveClientConfig" IsBusy="@_isTestingClientConnection" BusyText="@TranslationService["Settings_Connecting"]" ButtonStyle="Radzen.ButtonStyle.Primary" />
@@ -41,18 +36,18 @@
                 <RadzenTabsItem Text="@TranslationService["Settings_General"]" Icon="settings">
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="tune" /> @TranslationService["Settings_ClientPreferences"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_ClientPreferencesDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_ClientPreferencesDesc"]</p>
 
                         <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom gap-3">
                             <div>
-                                <h6 class="fw-bold mb-1"><i class="bi bi-wifi-off me-2 text-warning"></i> @TranslationService["Settings_ForceOffline"]</h6>
-                                <p class="text-muted small mb-0">@TranslationService["Settings_ForceOfflineDesc"]</p>
+                                <h3 class="qr-setting-title"><i class="bi bi-wifi-off me-2 text-warning"></i> @TranslationService["Settings_ForceOffline"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_ForceOfflineDesc"]</p>
                             </div>
                             <RadzenSwitch Value="@NetworkStateService.IsForceOffline" Change="@OnForceOfflineChanged" />
                         </div>
 
                         <div class="@(IsMobileClient ? "mb-4 pb-3 border-bottom" : "mb-2")">
-                            <RadzenLabel Text="@TranslationService["Settings_InterfaceLanguage"]" class="fw-bold mb-2 d-block" />
+                            <RadzenLabel Text="@TranslationService["Settings_InterfaceLanguage"]" class="qr-label d-block" />
                             <RadzenDropDown Value="@TranslationService.CurrentLanguage"
                                             Data="@_languageOptions"
                                             TextProperty="Text"
@@ -66,10 +61,10 @@
                         {
                             <div class="d-flex justify-content-between align-items-center gap-3 pt-1">
                                 <div>
-                                    <h6 class="fw-bold mb-1"><i class="bi bi-bug me-2 text-warning"></i> @TranslationService["Settings_Diagnostics"]</h6>
-                                    <p class="text-muted small mb-0">@TranslationService["Settings_DiagnosticsDesc"]</p>
+                                    <h3 class="qr-setting-title"><i class="bi bi-bug me-2 text-warning"></i> @TranslationService["Settings_Diagnostics"]</h3>
+                                    <p class="qr-muted mb-0">@TranslationService["Settings_DiagnosticsDesc"]</p>
                                 </div>
-                                <RadzenButton Text="@TranslationService["Settings_SendLogs"]" Icon="send" Click="SendDiagnosticLogAsync" IsBusy="@_isSendingLogs" ButtonStyle="Radzen.ButtonStyle.Info" Size="Radzen.ButtonSize.Small" />
+                                <RadzenButton Text="@TranslationService["Settings_SendLogs"]" Icon="send" Click="SendDiagnosticLogAsync" IsBusy="@_isSendingLogs" ButtonStyle="Radzen.ButtonStyle.Info" />
                             </div>
                         }
                     </RadzenCard>
@@ -78,24 +73,24 @@
                     {
                         <RadzenCard class="mb-4 qr-panel">
                             <h2 class="qr-section-title"><RadzenIcon Icon="folder" /> @TranslationService["Settings_ServerFolders"]</h2>
-                            <p class="text-muted small mb-4">@TranslationService["Settings_ServerFoldersDesc"]</p>
+                            <p class="qr-muted mb-4">@TranslationService["Settings_ServerFoldersDesc"]</p>
 
                             <div class="mb-4">
-                                <RadzenLabel Text="@TranslationService["Settings_SourceDirectory"]" class="fw-bold mb-2 d-block" />
+                                <RadzenLabel Text="@TranslationService["Settings_SourceDirectory"]" class="qr-label d-block" />
                                 <RadzenTextBox @bind-Value="_libraryRootPath" class="w-100" />
-                                <div class="form-text text-muted mt-1">@TranslationService["Settings_SourceDirectoryDesc"]</div>
+                                <div class="qr-hint mt-1">@TranslationService["Settings_SourceDirectoryDesc"]</div>
                             </div>
 
                             <div class="mb-4">
-                                <RadzenLabel Text="@TranslationService["Settings_OutputDirectory"]" class="fw-bold mb-2 d-block" />
+                                <RadzenLabel Text="@TranslationService["Settings_OutputDirectory"]" class="qr-label d-block" />
                                 <RadzenTextBox @bind-Value="_outgoingLibraryPath" class="w-100" />
-                                <div class="form-text text-muted mt-1">@TranslationService["Settings_OutputDirectoryDesc"]</div>
+                                <div class="qr-hint mt-1">@TranslationService["Settings_OutputDirectoryDesc"]</div>
                             </div>
 
                             <div class="mb-2">
-                                <RadzenLabel Text="@TranslationService["Settings_ImportMode"]" class="fw-bold mb-2 d-block" />
+                                <RadzenLabel Text="@TranslationService["Settings_ImportMode"]" class="qr-label d-block" />
                                 <RadzenDropDown @bind-Value="_ingestionMode" Data="@_ingestionModes" TextProperty="Text" ValueProperty="Value" class="w-100" />
-                                <div class="form-text text-muted mt-1">@TranslationService["Settings_ImportModeDesc"]</div>
+                                <div class="qr-hint mt-1">@TranslationService["Settings_ImportModeDesc"]</div>
                             </div>
                         </RadzenCard>
                     }
@@ -106,59 +101,22 @@
                 <RadzenTabsItem Text="@TranslationService["Settings_IntegrationsAPI"]" Icon="api">
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="smart_toy" /> @TranslationService["Settings_AIAndTranscription"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_AIAndTranscriptionDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_AIAndTranscriptionDesc"]</p>
 
-                        <div class="mb-4">
-                            <RadzenLabel Text="@TranslationService["Settings_WhisperExecutionMode"]" class="fw-bold mb-2 d-block" />
-                            <RadzenDropDown @bind-Value="_whisperMode" Data="@_whisperModes" TextProperty="Text" ValueProperty="Value" class="w-100 mb-3" />
-
-                            @if (_whisperMode == "LocalServer")
-                            {
-                                <div class="p-3 qr-surface-2 rounded mt-2">
-                                    <h6 class="fw-bold"><RadzenIcon Icon="dns" /> @TranslationService["Settings_LocalConfigWhisper"]</h6>
-                                    <p class="text-muted small">@TranslationService["Settings_LocalConfigWhisperDesc"]</p>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_BaseModelPath"]" class="small d-block mb-1" />
-                                        <div class="d-flex flex-column flex-sm-row gap-2">
-                                            <RadzenTextBox @bind-Value="_whisperModelPath" class="flex-grow-1" />
-                                            @if (_isWhisperDownloaded) {
-                                                <RadzenBadge BadgeStyle="Radzen.BadgeStyle.Success" Text="@TranslationService["Settings_ModelReady"]" class="py-2 px-3 align-self-start align-self-sm-center" />
-                                            } else {
-                                                <RadzenButton Text="@TranslationService["Settings_DownloadNow"]" Click="DownloadWhisperModelAsync" IsBusy="@_isDownloadingWhisper" ButtonStyle="Radzen.ButtonStyle.Primary" Variant="Radzen.Variant.Outlined" />
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="p-3 qr-surface-2 rounded mt-2">
-                                    <h6 class="fw-bold"><RadzenIcon Icon="cloud" /> @TranslationService["Settings_ExternalAPIConfig"]</h6>
-                                    <p class="text-muted small">@TranslationService["Settings_ExternalAPIConfigDesc"]</p>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_EndpointURL"]" class="small d-block mb-1" />
-                                        <RadzenTextBox @bind-Value="_openAiEndpoint" class="w-100" />
-                                    </div>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_APIKey"]" class="small d-block mb-1" />
-                                        <RadzenPassword @bind-Value="_openAiKey" class="w-100" />
-                                    </div>
-                                </div>
-                            }
-                        </div>
+                        <WhisperSettings Values="_whisper" />
                     </RadzenCard>
 
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="auto_awesome" /> @TranslationService["Settings_MetadataAndCovers"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_MetadataAndCoversDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_MetadataAndCoversDesc"]</p>
                         
                         <div class="mb-4">
-                            <RadzenLabel Text="@TranslationService["Settings_GoogleBooksAPIKey"]" class="fw-bold mb-2 d-block" />
+                            <RadzenLabel Text="@TranslationService["Settings_GoogleBooksAPIKey"]" class="qr-label d-block" />
                             <RadzenPassword @bind-Value="_googleBooksKey" class="w-100" />
                         </div>
                         
                         <div class="mb-3">
-                            <RadzenLabel Text="@TranslationService["Settings_HardcoverAPIKey"]" class="fw-bold mb-2 d-block" />
+                            <RadzenLabel Text="@TranslationService["Settings_HardcoverAPIKey"]" class="qr-label d-block" />
                             <RadzenPassword @bind-Value="_hardcoverKey" class="w-100 mb-2" />
                             
                             <div class="d-flex align-items-center mt-3">
@@ -172,41 +130,46 @@
                 <RadzenTabsItem Text="@TranslationService["Settings_TasksAndScanning"]" Icon="checklist">
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="build" /> @TranslationService["Settings_ManualSync"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_ManualSyncDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_ManualSyncDesc"]</p>
                         
                         @if (_scanStatus != null && _scanStatus.IsScanning)
                         {
                             var progress = _scanStatus.TotalFilesFound > 0 ? (int)((_scanStatus.FilesProcessed * 100.0) / _scanStatus.TotalFilesFound) : 0;
-                            <div class="alert alert-primary mb-4" style="border-radius: 8px; border: 1px solid var(--bs-primary);">
+                            <div class="alert alert-info mb-4">
                                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-2">
-                                    <h5 class="mb-0 fw-bold"><RadzenIcon Icon="search" /> @TranslationService["Settings_ScanInProgress"]</h5>
-                                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="CancelScanAsync" ButtonStyle="Radzen.ButtonStyle.Danger" Size="Radzen.ButtonSize.Small" Variant="Radzen.Variant.Outlined" />
+                                    <h3 class="qr-setting-title"><RadzenIcon Icon="search" /> @TranslationService["Settings_ScanInProgress"]</h3>
+                                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="CancelScanAsync" ButtonStyle="Radzen.ButtonStyle.Danger" Variant="Radzen.Variant.Outlined" />
                                 </div>
                                 <p class="mb-3 text-truncate small">@TranslationService["Settings_Processing"] <strong>@_scanStatus.CurrentFile</strong></p>
                                 <RadzenProgressBar Value="@progress" ShowValue="true" />
                             </div>
                         }
 
+                        @foreach (var folder in _scanStatus?.UnavailableFolders ?? [])
+                        {
+                            <div class="alert alert-warning mb-3" role="alert">@TranslationService.Format("Settings_FolderUnavailable", folder)</div>
+                        }
+
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_ScanBaseDirectory"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_ScanBaseDirectoryDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_ScanBaseDirectory"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_ScanBaseDirectoryDesc"]</p>
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_Start"]" Icon="play_arrow" Click="TriggerScanAsync" Disabled="@(_scanStatus?.IsScanning == true || _isScanning)" ButtonStyle="Radzen.ButtonStyle.Primary" />
                         </div>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_MetadataRepair"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_MetadataRepairDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_MetadataRepair"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_MetadataRepairDesc"]</p>
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_Complete"]" Icon="cloud_download" Click="RescanMetadataAsync" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" />
                         </div>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_DuplicateCleanup"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_DuplicateCleanupDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_DuplicateCleanup"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_DuplicateCleanupDesc"]</p>
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_Merge"]" Icon="auto_fix_high" Click="MergeDuplicatesAsync" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" />
                         </div>
@@ -214,25 +177,25 @@
 
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="backup" /> @TranslationService["Settings_Backups"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_BackupsDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_BackupsDesc"]</p>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_DownloadBackup"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_DownloadBackupDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_DownloadBackup"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_DownloadBackupDesc"]</p>
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
-                                <a class="btn btn-qr-outline btn-sm text-nowrap" href="@BookService.GetMediaUrl("api/maintenance/backup?format=json")" download target="_blank"><i class="bi bi-filetype-json me-1"></i> @TranslationService["Settings_BackupState"]</a>
-                                <a class="btn btn-qr-outline btn-sm text-nowrap" href="@BookService.GetMediaUrl("api/maintenance/backup?format=zip")" download target="_blank"><i class="bi bi-file-zip me-1"></i> @TranslationService["Settings_BackupFull"]</a>
+                                <a class="btn btn-outline-secondary text-nowrap" href="@BookService.GetMediaUrl("api/maintenance/backup?format=json")" download target="_blank"><i class="bi bi-filetype-json me-1"></i> @TranslationService["Settings_BackupState"]</a>
+                                <a class="btn btn-outline-secondary text-nowrap" href="@BookService.GetMediaUrl("api/maintenance/backup?format=zip")" download target="_blank"><i class="bi bi-file-zip me-1"></i> @TranslationService["Settings_BackupFull"]</a>
                             </div>
                         </div>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_RestoreBackup"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_RestoreBackupDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_RestoreBackup"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_RestoreBackupDesc"]</p>
                             </div>
-                            <label class="btn btn-qr-outline btn-sm text-nowrap mb-0 @(_isRestoring ? "disabled" : "")">
+                            <label class="btn btn-outline-secondary text-nowrap mb-0 @(_isRestoring ? "disabled" : "")">
                                 <i class="bi bi-upload me-1"></i> @(_isRestoring ? TranslationService["Settings_Restoring"] : TranslationService["Settings_ChooseFile"])
                                 <InputFile OnChange="RestoreBackupAsync" accept=".json,.zip" class="d-none" />
                             </label>
@@ -240,28 +203,28 @@
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_RepairCovers"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_RepairCoversDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_RepairCovers"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_RepairCoversDesc"]</p>
                                 @if (_coversStatus != null)
                                 {
                                     <p class="mb-0 mt-2 small text-info">@_coversStatus</p>
                                 }
                             </div>
-                            <RadzenButton Text="@TranslationService["Settings_Repair"]" Icon="image" Click="RepairCoversAsync" Disabled="@_coversRunning" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" Size="Radzen.ButtonSize.Small" />
+                            <RadzenButton Text="@TranslationService["Settings_Repair"]" Icon="image" Click="RepairCoversAsync" Disabled="@_coversRunning" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" />
                         </div>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold">@TranslationService["Settings_DuplicateBooks"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_DuplicateBooksDesc"]</p>
+                                <h3 class="qr-setting-title">@TranslationService["Settings_DuplicateBooks"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_DuplicateBooksDesc"]</p>
                                 @if (_dedupStatus != null)
                                 {
                                     <p class="mb-0 mt-2 small text-info">@_dedupStatus</p>
                                 }
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
-                                <RadzenButton Text="@TranslationService["Settings_Analyze"]" Icon="search" Click="@(() => RunDuplicatesAsync(false))" Disabled="@_dedupRunning" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" Size="Radzen.ButtonSize.Small" />
-                                <RadzenButton Text="@TranslationService["Settings_Join"]" Icon="call_merge" Click="@(() => RunDuplicatesAsync(true))" Disabled="@(_dedupRunning || !_dedupAnalyzed)" ButtonStyle="Radzen.ButtonStyle.Warning" Size="Radzen.ButtonSize.Small" />
+                                <RadzenButton Text="@TranslationService["Settings_Analyze"]" Icon="search" Click="@(() => RunDuplicatesAsync(false))" Disabled="@_dedupRunning" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" />
+                                <RadzenButton Text="@TranslationService["Settings_Join"]" Icon="call_merge" Click="@(() => RunDuplicatesAsync(true))" Disabled="@(_dedupRunning || !_dedupAnalyzed)" ButtonStyle="Radzen.ButtonStyle.Warning" />
                             </div>
                         </div>
                     </RadzenCard>
@@ -269,212 +232,38 @@
                 <RadzenTabsItem Text="@TranslationService["Settings_System"]" Icon="settings_applications">
                     <RadzenCard class="mb-4 qr-panel">
                         <h2 class="qr-section-title"><RadzenIcon Icon="memory" /> @TranslationService["Settings_SystemAndContainer"]</h2>
-                        <p class="text-muted small mb-4">@TranslationService["Settings_SystemAndContainerDesc"]</p>
+                        <p class="qr-muted mb-4">@TranslationService["Settings_SystemAndContainerDesc"]</p>
                         
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold text-warning">@TranslationService["Settings_RestartServer"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_RestartServerDesc"]</p>
+                                <h3 class="qr-setting-title text-warning">@TranslationService["Settings_RestartServer"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_RestartServerDesc"]</p>
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_Restart"]" Icon="restart_alt" Click="RestartContainerAsync" ButtonStyle="Radzen.ButtonStyle.Warning" />
                         </div>
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 py-3">
                             <div>
-                                <h6 class="mb-1 fw-bold text-danger">@TranslationService["Settings_UpdateContainer"]</h6>
-                                <p class="mb-0 text-muted small">@TranslationService["Settings_UpdateContainerDesc"]</p>
+                                <h3 class="qr-setting-title text-danger">@TranslationService["Settings_UpdateContainer"]</h3>
+                                <p class="qr-muted mb-0">@TranslationService["Settings_UpdateContainerDesc"]</p>
                             </div>
                             <RadzenButton Text="@TranslationService["Settings_UpdateAndRestart"]" Icon="system_update_alt" Click="UpdateContainerAsync" ButtonStyle="Radzen.ButtonStyle.Danger" />
                         </div>
                     </RadzenCard>
 
-                    <RadzenCard class="mb-4 qr-panel">
-                        <h2 class="qr-section-title"><RadzenIcon Icon="extension" /> @TranslationService["Settings_Plugins"]</h2>
-                        @if (_pluginStatus == null)
-                        {
-                            <p class="text-muted small mb-0">@TranslationService["Settings_PluginsUnknown"]</p>
-                        }
-                        else if (!_pluginStatus.Enabled)
-                        {
-                            <p class="text-muted small mb-3">@((MarkupString)TranslationService["Settings_PluginsDisabledDesc"])</p>
-                        }
-                        else
-                        {
-                            <p class="text-muted small mb-3">@TranslationService["Settings_PluginsEnabledDesc"]</p>
-                            @if (_pluginStatus.DevMode)
-                            {
-                                <div class="d-flex justify-content-between align-items-center gap-3 border-top pt-3">
-                                    <div>
-                                        <h6 class="mb-1 fw-bold text-warning">@TranslationService["Settings_PluginsAllowUnsigned"]</h6>
-                                        <p class="mb-0 text-muted small">@TranslationService["Settings_PluginsAllowUnsignedDesc"]</p>
-                                    </div>
-                                    <RadzenSwitch Value="@_pluginStatus.AllowUnsigned" ValueChanged="@((bool v) => ToggleAllowUnsignedAsync(v))" Disabled="@_pluginBusy" aria-label="@TranslationService["Settings_PluginsAllowUnsigned"]" />
-                                </div>
-                            }
-                        }
-                        @if (_pluginStatus?.RestartRequired == true)
-                        {
-                            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mt-3 mb-0 py-2 small" role="status">
-                                <RadzenIcon Icon="restart_alt" />
-                                <span class="flex-grow-1">@TranslationService["Settings_PluginsRestartNeeded"]</span>
-                                <RadzenButton Text="@TranslationService["Settings_RestartServer"]" Icon="restart_alt" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Warning" Click="RestartContainerAsync" />
-                            </div>
-                        }
-                        @if (_pluginStatus?.Plugins is { Count: > 0 } plugins)
-                        {
-                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginsLoaded"]</h6>
-                            <ul class="list-unstyled mb-0 small">
-                                @* Los oficiales (publicados por QuimeraReader) primero *@
-                                @foreach (var plugin in plugins.OrderByDescending(p => p.Official))
-                                {
-                                    var pending = PendingFor(plugin.Id);
-                                    var savedOn = !IsPluginDisabled(plugin.Id);
-                                    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-top">
-                                        <RadzenIcon Icon="@(plugin.Loaded ? "check_circle" : plugin.Disabled ? "pause_circle" : "error")"
-                                                    class="@(plugin.Loaded ? "text-success" : plugin.Disabled ? "text-muted" : "text-warning")" />
-                                        <span class="fw-semibold">@plugin.Name</span>
-                                        <span class="text-muted">@plugin.Version</span>
-                                        @if (plugin.Official)
-                                        {
-                                            <span class="badge bg-success" title="@TranslationService["Settings_PluginOfficialDesc"]">
-                                                <RadzenIcon Icon="verified" Style="font-size: 0.9em; vertical-align: -2px;" /> @TranslationService["Settings_PluginOfficial"]
-                                            </span>
-                                        }
-                                        <span class="badge bg-secondary">@(plugin.Source == "bundled" ? TranslationService["Settings_PluginBundled"] : TranslationService["Settings_PluginExternal"])</span>
-                                        @if (!string.IsNullOrEmpty(plugin.Replaces))
-                                        {
-                                            <span class="badge bg-info text-dark">@string.Format(TranslationService["Settings_PluginReplaces"], plugin.Replaces)</span>
-                                        }
-                                        @if (plugin.Disabled)
-                                        {
-                                            <span class="badge bg-secondary">@TranslationService["Settings_PluginDisabled"]</span>
-                                        }
-                                        <span class="ms-auto d-flex align-items-center gap-2">
-                                            @if (plugin.Source != "bundled")
-                                            {
-                                                @if (pending?.Action == "remove")
-                                                {
-                                                    <RadzenButton Text="@TranslationService["Settings_PluginCancelPending"]" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Light"
-                                                                  Disabled="@_pluginBusy" Click="@(() => CancelPendingPluginAsync(plugin.Id))" />
-                                                }
-                                                else
-                                                {
-                                                    <RadzenButton Text="@TranslationService["Settings_PluginUninstall"]" Icon="delete" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Danger" Variant="Radzen.Variant.Outlined"
-                                                                  Disabled="@_pluginBusy" Click="@(() => UninstallPluginAsync(plugin))" />
-                                                }
-                                            }
-                                            <RadzenSwitch Value="@savedOn" ValueChanged="@((bool v) => SetPluginEnabledAsync(plugin, v))" Disabled="@_pluginBusy"
-                                                          aria-label="@string.Format(TranslationService["Settings_PluginToggle"], plugin.Name)" />
-                                        </span>
-                                        @if (!string.IsNullOrEmpty(plugin.Description))
-                                        {
-                                            <span class="text-muted w-100">@plugin.Description</span>
-                                        }
-                                        @if (!plugin.Loaded && !plugin.Disabled && !string.IsNullOrEmpty(plugin.Error))
-                                        {
-                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginNotLoaded"], plugin.Error)</span>
-                                        }
-                                        @if (pending != null)
-                                        {
-                                            <span class="text-info w-100">@PendingText(pending)</span>
-                                        }
-                                        else if (savedOn == plugin.Disabled)
-                                        {
-                                            <span class="text-info w-100">@TranslationService[savedOn ? "Settings_PluginWillEnable" : "Settings_PluginWillDisable"]</span>
-                                        }
-                                    </li>
-                                }
-                                @* Paquetes nuevos (de un id que aún no existe) esperando al reinicio *@
-                                @foreach (var pending in (_pluginStatus.Pending ?? []).Where(p => p.Action == "install" && !plugins.Any(x => x.Id.Equals(p.Id, StringComparison.OrdinalIgnoreCase))))
-                                {
-                                    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-top">
-                                        <RadzenIcon Icon="schedule" class="text-info" />
-                                        <span class="fw-semibold">@(pending.Name ?? pending.Id)</span>
-                                        <span class="text-muted">@pending.Version</span>
-                                        <span class="text-info flex-grow-1">@PendingText(pending)</span>
-                                        <RadzenButton Text="@TranslationService["Settings_PluginCancelPending"]" Size="Radzen.ButtonSize.ExtraSmall" ButtonStyle="Radzen.ButtonStyle.Light"
-                                                      Disabled="@_pluginBusy" Click="@(() => CancelPendingPluginAsync(pending.Id))" />
-                                    </li>
-                                }
-                            </ul>
-                            <p class="text-muted small mt-2 mb-0">@TranslationService["Settings_PluginsDisableKeepsData"]</p>
-                        }
-                        @if (_pluginStatus?.CanInstall == true)
-                        {
-                            <div class="border-top pt-3 mt-3">
-                                <h6 class="fw-bold mb-1">@TranslationService["Settings_PluginInstall"]</h6>
-                                <p class="text-muted small mb-2">@TranslationService["Settings_PluginInstallDesc"]</p>
-                                <label class="btn btn-sm btn-outline-primary mb-0 @(_pluginBusy ? "disabled" : "")" for="qr-plugin-zip">
-                                    <RadzenIcon Icon="upload_file" Style="font-size: 1.1em; vertical-align: -3px;" /> @TranslationService["Settings_PluginInstallPick"]
-                                </label>
-                                <InputFile id="qr-plugin-zip" class="d-none" accept=".zip,application/zip" OnChange="InstallPluginAsync" disabled="@_pluginBusy" />
-                            </div>
-                        }
-                        @if (_pluginStatus?.Formats is { Count: > 0 } pluginFormats)
-                        {
-                            @* Qué plugin abre cada extensión; las de un plugin apagado, en aviso; si dos la piden, quién gana *@
-                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginFormats"]</h6>
-                            <ul class="list-unstyled mb-0 small">
-                                @foreach (var format in pluginFormats)
-                                {
-                                    <li class="d-flex flex-wrap gap-2 py-1 border-top">
-                                        <code>@format.Extension</code>
-                                        <span>→ @format.PluginName</span>
-                                        @if (!format.Active)
-                                        {
-                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginFormatInactive"], format.PluginName)</span>
-                                        }
-                                        @if (format.Contenders is { Count: > 0 } contenders)
-                                        {
-                                            <span class="text-warning w-100">@string.Format(TranslationService["Settings_PluginFormatConflict"], string.Join(", ", contenders), format.PluginName)</span>
-                                        }
-                                    </li>
-                                }
-                            </ul>
-                        }
-                        @if (_pluginStatus?.Settings is { Count: > 0 } pluginSettings)
-                        {
-                            @* Ajustes que piden los plugins (p. ej. la clave de Comic Vine del de cómics) *@
-                            <h6 class="fw-bold mt-3 mb-2">@TranslationService["Settings_PluginSettings"]</h6>
-                            @foreach (var setting in pluginSettings)
-                            {
-                                var id = PluginSettingId(setting);
-                                <div class="border-top py-2">
-                                    <label class="form-label small fw-semibold mb-1" for="ps-@id">@setting.ProviderName · @PluginText(setting.LabelEn, setting.LabelEs)</label>
-                                    @if (!string.IsNullOrEmpty(setting.DescriptionEn))
-                                    {
-                                        <p class="text-muted small mb-2">@PluginText(setting.DescriptionEn, setting.DescriptionEs)</p>
-                                    }
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <input id="ps-@id" class="form-control form-control-sm" style="max-width: 360px;" autocomplete="off"
-                                               type="@(setting.Secret ? "password" : "text")"
-                                               placeholder="@(setting.HasValue ? TranslationService["Settings_PluginSettingStored"] : "")"
-                                               value="@(_pluginSettingDrafts.GetValueOrDefault(id) ?? (setting.Secret ? "" : setting.Value))"
-                                               @oninput="@(e => _pluginSettingDrafts[id] = e.Value?.ToString() ?? "")" />
-                                        <RadzenButton Text="@TranslationService["Button_Save"]" Size="Radzen.ButtonSize.Small" Disabled="@(_pluginBusy || string.IsNullOrWhiteSpace(_pluginSettingDrafts.GetValueOrDefault(id)))"
-                                                      Click="@(() => SavePluginSettingAsync(setting))" />
-                                        @if (setting.HasValue)
-                                        {
-                                            <RadzenButton Text="@TranslationService["Settings_PluginSettingClear"]" Size="Radzen.ButtonSize.Small" ButtonStyle="Radzen.ButtonStyle.Light"
-                                                          Disabled="@_pluginBusy" Click="@(() => SavePluginSettingAsync(setting, clear: true))" />
-                                        }
-                                    </div>
-                                </div>
-                            }
-                        }
-                    </RadzenCard>
+                    <PluginsPanel Notify="ShowMessage" OnRestart="RestartContainerAsync" />
 
                     <RadzenCard class="mb-4 qr-panel qr-panel-danger">
                         <h2 class="qr-section-title text-danger"><RadzenIcon Icon="restart_alt" /> @TranslationService["Settings_ResetLibrary"]</h2>
-                        <p class="text-muted small mb-3">
+                        <p class="qr-muted mb-3">
                             @TranslationService["Settings_ResetLibraryDesc"]
                         </p>
                         <div class="d-flex gap-2 flex-wrap align-items-center">
-                            <RadzenButton Text="@TranslationService["Settings_ResetPreview"]" Icon="search" Click="PlanResetAsync" Disabled="@_resetBusy" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" Size="Radzen.ButtonSize.Small" />
+                            <RadzenButton Text="@TranslationService["Settings_ResetPreview"]" Icon="search" Click="PlanResetAsync" Disabled="@_resetBusy" ButtonStyle="Radzen.ButtonStyle.Light" Variant="Radzen.Variant.Outlined" />
                             @if (_resetPlanReady)
                             {
                                 <RadzenTextBox @bind-Value="_resetConfirm" Placeholder="@TranslationService["Settings_ResetConfirmPlaceholder"]" Style="max-width: 160px;" />
-                                <RadzenButton Text="@TranslationService["Settings_ResetRun"]" Icon="delete_sweep" Click="RunResetAsync" Disabled="@(_resetBusy || _resetConfirm != "VACIAR")" ButtonStyle="Radzen.ButtonStyle.Danger" Size="Radzen.ButtonSize.Small" />
+                                <RadzenButton Text="@TranslationService["Settings_ResetRun"]" Icon="delete_sweep" Click="RunResetAsync" Disabled="@(_resetBusy || _resetConfirm != "VACIAR")" ButtonStyle="Radzen.ButtonStyle.Danger" />
                             }
                         </div>
                         @if (_resetStatus != null)
@@ -490,7 +279,7 @@
         @if (ShowServerAdminTabs)
         {
             <div class="d-flex justify-content-end mt-4">
-                <RadzenButton Text="@TranslationService["Settings_SaveAllChanges"]" Icon="save" Click="SaveSettingsAsync" IsBusy="@_isSaving" ButtonStyle="Radzen.ButtonStyle.Success" Size="Radzen.ButtonSize.Large" class="px-5 qr-save-all" />
+                <RadzenButton Text="@TranslationService["Settings_SaveAllChanges"]" Icon="save" Click="SaveSettingsAsync" IsBusy="@_isSaving" ButtonStyle="Radzen.ButtonStyle.Primary" class="px-5 qr-save-all" />
             </div>
         }
     }
@@ -498,8 +287,3 @@
 
 @implements IDisposable
 
-<style>
-    .rz-tabview-nav {
-        flex-wrap: wrap !important;
-    }
-</style>

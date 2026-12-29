@@ -103,7 +103,7 @@ public class CoverRepairService
     {
         if (string.IsNullOrEmpty(book.CoverImagePath) || !book.CoverImagePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return false;
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(RemoteImages.ClientName);
         client.Timeout = TimeSpan.FromSeconds(10);
         var bytes = await TryDownloadAnyAsync(client, new[] { book.CoverImagePath.Replace("http://", "https://"), book.CoverImagePath }.Distinct(), cancellationToken);
         if (bytes == null) return false;
@@ -184,7 +184,7 @@ public class CoverRepairService
             if (isbn.Length is 10 or 13) urls.Add($"https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false");
         }
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(RemoteImages.ClientName);
         client.Timeout = TimeSpan.FromSeconds(20);
 
         var tried = await TryDownloadAnyAsync(client, urls, cancellationToken);
@@ -215,9 +215,7 @@ public class CoverRepairService
         {
             try
             {
-                using var response = await client.GetAsync(url, cancellationToken);
-                if (!response.IsSuccessStatusCode) continue;
-                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                var bytes = await RemoteImages.DownloadAsync(client, url, cancellationToken);
                 if (IsImage(bytes)) return bytes;
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { }

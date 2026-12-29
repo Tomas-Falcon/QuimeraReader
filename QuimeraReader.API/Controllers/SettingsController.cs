@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuimeraReader.Infrastructure;
 using QuimeraReader.Infrastructure.Services;
+using QuimeraReader.Infrastructure.Services.Transcription;
 using QuimeraReader.Domain.Entities;
 using System.Threading.Tasks;
 
@@ -42,7 +43,8 @@ public class SettingsController : ControllerBase
             if (settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value)) settings[key] = SecretMask;
         }
         // Los ajustes de los plugins tienen su propio endpoint (y sus claves no salen nunca)
-        foreach (var key in settings.Keys.Where(k => k.StartsWith(PluginSettingPrefix, StringComparison.Ordinal)).ToList())
+        foreach (var key in settings.Keys.Where(k => k.StartsWith(PluginSettingPrefix, StringComparison.Ordinal)
+                     || k.StartsWith(AlignmentErrorStore.KeyPrefix, StringComparison.Ordinal)).ToList())
             settings.Remove(key);
         return Ok(settings);
     }
@@ -57,6 +59,9 @@ public class SettingsController : ControllerBase
 
         if (setting.Key.StartsWith(PluginSettingPrefix, StringComparison.Ordinal))
             return BadRequest(new { Error = "Usa PUT api/settings/plugins/settings." });
+
+        if (setting.Key.StartsWith(AlignmentErrorStore.KeyPrefix, StringComparison.Ordinal))
+            return BadRequest(new { Error = "Los errores de alineación no se editan." });
 
         // Solo se cambia desde su propio endpoint, que comprueba QUIMERA_PLUGINS_DEV
         if (setting.Key == PluginOptions.AllowUnsignedSettingKey || setting.Key == PluginStore.DisabledSettingKey || setting.Key == PluginFormatOwners.SettingKey)
@@ -79,7 +84,7 @@ public class SettingsController : ControllerBase
                 catch (System.Exception ex)
                 {
                     _logger.LogWarning(ex, "No se pudo crear la carpeta de biblioteca: {Path}", setting.Value);
-                    return BadRequest(new { Error = $"No se pudo crear la carpeta: {ex.Message}" });
+                    return BadRequest(new { Error = QuimeraReader.Application.Common.FolderAccess.Explain(setting.Value) });
                 }
             }
         }
@@ -106,9 +111,9 @@ public class SettingsController : ControllerBase
         return Ok(await BuildStatusAsync(catalog, formats));
     }
 
-    /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. la clave de Comic Vine). Los secretos no se devuelven.</summary>
+    /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. una clave de API). Los secretos no se devuelven.</summary>
     public sealed record PluginSettingDto(string ProviderId, string ProviderName, string Key, string LabelEn, string? LabelEs,
-        string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value);
+        string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value, string? PluginId = null);
 
     public sealed record SavePluginSettingRequest(string ProviderId, string Key, string? Value);
 
@@ -116,12 +121,12 @@ public class SettingsController : ControllerBase
     [Authorize(Policy = Policies.Admin)]
     [HttpPut("plugins/settings")]
     public async Task<ActionResult<IReadOnlyList<PluginSettingDto>>> SavePluginSetting([FromBody] SavePluginSettingRequest request,
-        [FromServices] BookFormatRegistry formats)
+        [FromServices] BookFormatRegistry formats, [FromServices] PluginCatalog catalog)
     {
         var provider = formats.MetadataProviders.FirstOrDefault(p => p.Id == request.ProviderId);
         var declared = provider?.Settings.FirstOrDefault(s => s.Key == request.Key);
         if (provider == null || declared == null) return NotFound();
-        if (declared.Secret && request.Value == SecretMask) return Ok(await PluginSettingsAsync(formats));
+        if (declared.Secret && request.Value == SecretMask) return Ok(await PluginSettingsAsync(formats, catalog));
 
         var key = QuimeraReader.Infrastructure.Providers.PluginMetadataProvider.SettingKey(provider.Id, declared.Key);
         var value = request.Value?.Trim() ?? "";
@@ -134,10 +139,10 @@ public class SettingsController : ControllerBase
         else _dbContext.SystemSettings.Add(new SystemSetting { Key = key, Value = value });
         await _dbContext.SaveChangesAsync();
         _logger.LogInformation("Ajuste {Key} del plugin {Provider} {State}", declared.Key, provider.Name, value.Length == 0 ? "borrado" : "guardado");
-        return Ok(await PluginSettingsAsync(formats));
+        return Ok(await PluginSettingsAsync(formats, catalog));
     }
 
-    private async Task<IReadOnlyList<PluginSettingDto>> PluginSettingsAsync(BookFormatRegistry formats)
+    private async Task<IReadOnlyList<PluginSettingDto>> PluginSettingsAsync(BookFormatRegistry formats, PluginCatalog catalog)
     {
         var stored = await _dbContext.SystemSettings.AsNoTracking()
             .Where(s => s.Key.StartsWith(PluginSettingPrefix))
@@ -148,7 +153,7 @@ public class SettingsController : ControllerBase
                 stored.TryGetValue(QuimeraReader.Infrastructure.Providers.PluginMetadataProvider.SettingKey(p.Id, s.Key), out var value);
                 var has = !string.IsNullOrEmpty(value);
                 return new PluginSettingDto(p.Id, p.Name, s.Key, s.Label.En, s.Label.Es, s.Description?.En, s.Description?.Es,
-                    s.Secret, has, s.Secret ? (has ? SecretMask : null) : value);
+                    s.Secret, has, s.Secret ? (has ? SecretMask : null) : value, catalog.PluginOf(p.GetType()));
             }))
             .ToList();
     }
@@ -207,7 +212,7 @@ public class SettingsController : ControllerBase
             formatList.Add(new PluginFormatDto(ext, owner.FormatId, owner.PluginId, owner.PluginName, false, []));
 
         var restart = pending.Count > 0 || !disabled.SetEquals(catalog.DisabledAtStartup);
-        return new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins, await PluginSettingsAsync(formats),
+        return new PluginStatusDto(_plugins.Enabled, _plugins.DevMode, await AllowUnsignedAsync(), catalog.Plugins, await PluginSettingsAsync(formats, catalog),
             disabled.Order(StringComparer.OrdinalIgnoreCase).ToList(), pending, formatList, restart, _plugins.Enabled);
     }
 
@@ -264,6 +269,47 @@ public class SettingsController : ControllerBase
         var current = catalog.Plugins.FirstOrDefault(p => p.Id.Equals(manifest.Id, StringComparison.OrdinalIgnoreCase) && p.Loaded);
         _logger.LogWarning("Plugin {Id} {Version} preparado para instalar por {User} (actual: {Current})", manifest.Id, manifest.Version,
             User.Identity?.Name, current?.Version ?? "ninguno");
+        return Ok(await BuildStatusAsync(catalog, formats));
+    }
+
+    /// <summary>
+    /// Un plugin del catálogo. <paramref name="InstalledVersion"/>: la de este servidor, si está. <paramref name="Problem"/>:
+    /// por qué no se puede instalar aquí (contrato, sin sha256…).
+    /// </summary>
+    public sealed record PluginCatalogItemDto(string Id, string Name, string Version, string? Author, string? Description, string? Homepage,
+        bool Official, string? InstalledVersion, bool UpdateAvailable, string? Problem);
+
+    public sealed record PluginCatalogDto(bool Available, IReadOnlyList<PluginCatalogItemDto> Plugins);
+
+    /// <summary>Plugins que se pueden descargar. Sin QUIMERA_PLUGINS no se consulta nada fuera del servidor.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("plugins/catalog")]
+    public async Task<ActionResult<PluginCatalogDto>> GetPluginCatalog([FromServices] PluginCatalog catalog, [FromServices] PluginRepository repository)
+    {
+        var entries = _plugins.Enabled ? await repository.ListAsync(HttpContext.RequestAborted) : null;
+        if (entries == null) return Ok(new PluginCatalogDto(false, []));
+        return Ok(new PluginCatalogDto(true, entries.Select(e =>
+        {
+            var all = catalog.Plugins.Where(p => p.Id.Equals(e.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+            var installed = (all.FirstOrDefault(p => p.Loaded) ?? all.FirstOrDefault())?.Version;
+            return new PluginCatalogItemDto(e.Id, e.Name, e.Version, e.Author, e.Description, e.Homepage, e.Official, installed,
+                installed != null && PluginLoader.IsNewer(e.Version, installed), PluginRepository.Problem(e));
+        }).ToList()));
+    }
+
+    /// <summary>Descarga e instala (o actualiza) un plugin del catálogo; se aplica al reiniciar.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("plugins/catalog/{id}/install")]
+    public async Task<ActionResult<PluginStatusDto>> InstallFromCatalog(string id, [FromServices] PluginCatalog catalog,
+        [FromServices] BookFormatRegistry formats, [FromServices] PluginRepository repository)
+    {
+        if (!_plugins.Enabled)
+            return Conflict(new { Error = "Hace falta QUIMERA_PLUGINS=true en el servidor para instalar plugins." });
+        var entry = (await repository.ListAsync(HttpContext.RequestAborted))?.FirstOrDefault(e => e.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (entry == null) return NotFound(new { Error = "Ese plugin no está en el catálogo o el catálogo no responde." });
+        var result = await repository.StageAsync(entry, catalog.Directory, HttpContext.RequestAborted);
+        if (result.Error != null) return BadRequest(new { Error = result.Error });
+        _logger.LogWarning("Plugin {Id} {Version} descargado del catálogo por {User}", entry.Id, entry.Version, User.Identity?.Name);
         return Ok(await BuildStatusAsync(catalog, formats));
     }
 
@@ -373,6 +419,42 @@ public class SettingsController : ControllerBase
         await _dbContext.SaveChangesAsync();
 
         return Ok(new { Message = "Modelo descargado con éxito y trabajos reanudados." });
+    }
+
+    /// <summary>Estado de alineación de un libro. <paramref name="Code"/> (ver TranscriptionErrors) y <paramref name="Message"/>: por qué falló.</summary>
+    public sealed record AlignmentStatusDto(int BookId, string Title, string Status, string? Code, string? Message);
+
+    /// <summary>Libros cuya alineación está en cola, en marcha o falló.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("whisper/books")]
+    public async Task<ActionResult<IReadOnlyList<AlignmentStatusDto>>> GetAlignmentStatus([FromQuery] int? bookId)
+    {
+        var books = await _dbContext.Books.AsNoTracking()
+            .Where(b => b.ProcessingStatus == "ERROR" || b.ProcessingStatus == "PROCESSING" || b.ProcessingStatus == "PENDING_SYNC")
+            .Where(b => bookId == null || b.Id == bookId)
+            .OrderBy(b => b.Title)
+            .Select(b => new { b.Id, b.Title, b.ProcessingStatus })
+            .ToListAsync();
+        var errors = await _dbContext.SystemSettings.AsNoTracking()
+            .Where(s => s.Key.StartsWith(AlignmentErrorStore.KeyPrefix))
+            .ToDictionaryAsync(s => s.Key, s => s.Value);
+        return Ok(books.Select(b =>
+        {
+            var error = b.ProcessingStatus == "ERROR" ? AlignmentErrorStore.Parse(errors.GetValueOrDefault(AlignmentErrorStore.KeyOf(b.Id))) : null;
+            return new AlignmentStatusDto(b.Id, b.Title, b.ProcessingStatus!, error?.Code, error?.Message);
+        }).ToList());
+    }
+
+    /// <summary>Vuelve a encolar los libros cuya alineación falló: uno o, sin bookId, todos.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("whisper/retry")]
+    public async Task<IActionResult> RetryAlignment([FromQuery] int? bookId, [FromServices] AudioAlignmentQueue queue)
+    {
+        var failed = await _dbContext.Books.Where(b => b.ProcessingStatus == "ERROR" && (bookId == null || b.Id == bookId)).ToListAsync();
+        foreach (var book in failed) book.ProcessingStatus = "PENDING_SYNC";
+        await _dbContext.SaveChangesAsync();
+        foreach (var book in failed) await queue.EnqueueAsync(book.Id);
+        return Ok(new { Queued = failed.Count });
     }
 
     [Authorize(Policy = Policies.Admin)]

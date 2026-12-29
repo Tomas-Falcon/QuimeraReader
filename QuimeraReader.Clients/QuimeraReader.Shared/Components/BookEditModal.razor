@@ -4,12 +4,12 @@
 <RadzenTabs Change="OnTabChanged">
     <Tabs>
         <RadzenTabsItem Text="@TranslationService["EditBook_Metadata"]">
-            <div class="mb-3">
-                <RadzenLabel Text="@TranslationService["Filter_Title"]" />
+            <div class="qr-field">
+                <RadzenLabel Text="@TranslationService["Filter_Title"]" class="qr-label d-block" />
                 <RadzenTextBox @bind-Value="_request.Title" class="w-100" />
             </div>
-            <div class="mb-3">
-                <RadzenLabel Text="@TranslationService["EditBook_Series"]" Component="book-series" />
+            <div class="qr-field">
+                <RadzenLabel Text="@TranslationService["EditBook_Series"]" Component="book-series" class="qr-label d-block" />
                 <RadzenTextBox Name="book-series" @bind-Value="_seriesName" class="w-100" Placeholder="@TranslationService["EditBook_SeriesPlaceholder"]" list="book-series-names" autocomplete="off" />
                 <datalist id="book-series-names">
                     @foreach (var name in _seriesNames)
@@ -18,22 +18,22 @@
                     }
                 </datalist>
             </div>
-            <div class="mb-3 d-flex flex-wrap gap-3">
+            <div class="qr-field d-flex flex-wrap gap-3">
                 <div class="flex-grow-1">
-                    <RadzenLabel Text="@TranslationService["EditBook_SeriesNumber"]" Component="book-series-number" />
+                    <RadzenLabel Text="@TranslationService["EditBook_SeriesNumber"]" Component="book-series-number" class="qr-label d-block" />
                     <RadzenNumeric Name="book-series-number" TValue="double?" @bind-Value="_seriesVolume" Min="0" Max="99999" class="w-100" />
                 </div>
                 <div class="flex-grow-1">
-                    <RadzenLabel Text="@TranslationService["EditBook_SeriesUnit"]" />
+                    <RadzenLabel Text="@TranslationService["EditBook_SeriesUnit"]" class="qr-label d-block" />
                     <RadzenDropDown @bind-Value="_seriesUnit" Data="@_seriesUnits" TextProperty="Label" ValueProperty="Value" class="w-100" />
                 </div>
             </div>
-            <div class="mb-3">
-                <RadzenLabel Text="@TranslationService["EditBook_ReadingStatus"]" />
+            <div class="qr-field">
+                <RadzenLabel Text="@TranslationService["EditBook_ReadingStatus"]" class="qr-label d-block" />
                 <RadzenDropDown @bind-Value="_request.ReadingStatus" Data="@_readingStatuses" TextProperty="Label" ValueProperty="Value" class="w-100" />
             </div>
-            <div class="mb-3">
-                <RadzenLabel Text="@TranslationService["EditBook_Categories"]" />
+            <div class="qr-field">
+                <RadzenLabel Text="@TranslationService["EditBook_Categories"]" class="qr-label d-block" />
                 <RadzenDropDown @bind-Value="_request.Categories" Data="@_availableCategories" TextProperty="Name" ValueProperty="Name" Multiple="true" class="w-100" />
             </div>
         </RadzenTabsItem>
@@ -41,15 +41,15 @@
             @* Buscador al estilo Jellyfin: filtros editables y una grilla con todas las portadas candidatas *@
             <form class="cover-search-filters" @onsubmit="SearchCoversAsync" @onsubmit:preventDefault>
                 <div class="cover-filter cover-filter-wide">
-                    <RadzenLabel Text="@TranslationService["CoverSearch_Title"]" Component="cover-title" />
+                    <RadzenLabel Text="@TranslationService["CoverSearch_Title"]" Component="cover-title" class="qr-label d-block" />
                     <RadzenTextBox Name="cover-title" @bind-Value="_searchTitle" class="w-100" />
                 </div>
                 <div class="cover-filter">
-                    <RadzenLabel Text="@TranslationService["CoverSearch_Author"]" Component="cover-author" />
+                    <RadzenLabel Text="@TranslationService["CoverSearch_Author"]" Component="cover-author" class="qr-label d-block" />
                     <RadzenTextBox Name="cover-author" @bind-Value="_searchAuthor" class="w-100" />
                 </div>
                 <div class="cover-filter">
-                    <RadzenLabel Text="@TranslationService["CoverSearch_Provider"]" />
+                    <RadzenLabel Text="@TranslationService["CoverSearch_Provider"]" class="qr-label d-block" />
                     <RadzenDropDown @bind-Value="_searchProvider" Data="@_providers" TextProperty="Label" ValueProperty="Value" class="w-100" />
                 </div>
                 <RadzenButton ButtonType="ButtonType.Submit" Text="@TranslationService["CoverSearch_Search"]" Icon="search" ButtonStyle="ButtonStyle.Primary" IsBusy="@_isSearchingCovers" class="cover-filter-button" />
@@ -119,14 +119,14 @@
             }
 
             <div class="mt-3">
-                <RadzenLabel Text="@TranslationService["CoverSearch_ManualUrl"]" Component="cover-url" />
+                <RadzenLabel Text="@TranslationService["CoverSearch_ManualUrl"]" Component="cover-url" class="qr-label d-block" />
                 <RadzenTextBox Name="cover-url" @bind-Value="_manualUrl" @oninput="OnManualUrlInput" class="w-100" Placeholder="https://…" />
             </div>
         </RadzenTabsItem>
     </Tabs>
 </RadzenTabs>
 
-<div class="mt-4 d-flex justify-content-end gap-2">
+<div class="qr-dialog-actions">
     <RadzenButton Text="@TranslationService["Button_Cancel"]" ButtonStyle="ButtonStyle.Light" Click="() => DialogService.Close(false)" />
     <RadzenButton Text="@TranslationService["Button_Save"]" ButtonStyle="ButtonStyle.Primary" Click="SaveAsync" IsBusy="@_isSaving" />
 </div>

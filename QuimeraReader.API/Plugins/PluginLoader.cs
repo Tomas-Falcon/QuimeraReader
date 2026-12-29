@@ -22,7 +22,7 @@ public sealed class PluginCatalog
     private readonly Dictionary<Assembly, string> _assemblies = new();
 
     /// <summary>Los oficiales primero; dentro de cada grupo, en el orden en que se cargaron.</summary>
-    public IReadOnlyList<PluginInfo> Plugins => _plugins.OrderByDescending(p => p.Official).ToList();
+    public IReadOnlyList<PluginInfo> Plugins { get { lock (_plugins) return _plugins.OrderByDescending(p => p.Official).ToList(); } }
 
     /// <summary>Plugins desactivados al arrancar (para saber si un cambio está pendiente de reinicio).</summary>
     public IReadOnlySet<string> DisabledAtStartup { get; internal set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -34,7 +34,22 @@ public sealed class PluginCatalog
     public IReadOnlyList<string> AppliedAtStartup { get; internal set; } = [];
 
     /// <summary>El id del plugin al que pertenece un tipo (un formato, un proveedor…), o null si es del núcleo.</summary>
-    public string? PluginOf(Type type) => _assemblies.GetValueOrDefault(type.Assembly);
+    public string? PluginOf(Type type) =>
+        _assemblies.GetValueOrDefault(type.Assembly)
+        // Un tipo de otra .dll del mismo plugin: comparte su contexto de carga
+        ?? (AssemblyLoadContext.GetLoadContext(type.Assembly) is { } context && context != AssemblyLoadContext.Default
+            ? _assemblies.FirstOrDefault(a => AssemblyLoadContext.GetLoadContext(a.Key) == context).Value : null);
+
+    /// <summary>Apunta un fallo de un plugin ya cargado (p. ej. un formato que no se pudo crear) para enseñarlo en Ajustes.</summary>
+    internal void ReportError(string id, string error)
+    {
+        lock (_plugins)
+        {
+            var i = _plugins.FindIndex(p => p.Loaded && p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0 && _plugins[i].Error?.Contains(error) != true)
+                _plugins[i] = _plugins[i] with { Error = _plugins[i].Error is { } old ? $"{old}; {error}" : error };
+        }
+    }
 
     internal void Add(PluginInfo info, Assembly? assembly = null)
     {
@@ -73,10 +88,11 @@ public static class PluginLoader
         {
             Directory = directory,
             DisabledAtStartup = disabled,
-            AppliedAtStartup = PluginStore.ApplyPending(directory),
+            AppliedAtStartup = Safely(() => PluginStore.ApplyPending(directory), ex => [$"no se pudieron aplicar los cambios pendientes: {ex.Message}"]),
         };
         var allowUnsigned = options.DevMode && ReadBool(dbPath, PluginOptions.AllowUnsignedSettingKey);
-        var external = options.Enabled ? ReadExternal(directory) : [];
+        // Una carpeta de plugins ilegible no impide arrancar
+        var external = options.Enabled ? Safely(() => ReadExternal(directory), ex => [new ExternalEntry(directory, null, ex.Message)]) : [];
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in BundledPlugins())
@@ -105,7 +121,7 @@ public static class PluginLoader
                 external.Remove(update);
                 if (IsNewer(update.Manifest!.Version, bundled.Version))
                 {
-                    var (info, assembly) = TryLoad(services, update, allowUnsigned);
+                    var (info, assembly) = TryLoad(services, update, allowUnsigned, catalog.ReportError);
                     if (info.Loaded)
                     {
                         catalog.Add(info with { Replaces = bundled.Version }, assembly);
@@ -119,7 +135,15 @@ public static class PluginLoader
                 }
             }
 
-            plugin.ConfigureServices(services);
+            try
+            {
+                PluginServices.Configure(services, plugin, catalog.ReportError);
+            }
+            catch (Exception ex)
+            {
+                catalog.Add(bundled with { Loaded = false, Error = ex.Message });
+                continue;
+            }
             catalog.Add(bundled, plugin.GetType().Assembly);
         }
 
@@ -129,7 +153,7 @@ public static class PluginLoader
             if (disabled.Contains(entry.Manifest.Id)) { catalog.Add(Info(entry.Manifest, false, null) with { Disabled = true }); continue; }
             if (ids.Contains(entry.Manifest.Id)) { catalog.Add(Info(entry.Manifest, false, "ya hay un plugin cargado con ese id")); continue; }
 
-            var (info, assembly) = TryLoad(services, entry, allowUnsigned);
+            var (info, assembly) = TryLoad(services, entry, allowUnsigned, catalog.ReportError);
             if (info.Loaded) ids.Add(entry.Manifest.Id);
             catalog.Add(info, assembly);
         }
@@ -149,6 +173,12 @@ public static class PluginLoader
             if (info.Loaded) loadedIds.Add(entry.Manifest.Id);
             yield return info;
         }
+    }
+
+    private static T Safely<T>(Func<T> action, Func<Exception, T> fallback)
+    {
+        try { return action(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return fallback(ex); }
     }
 
     /// <summary>Una carpeta de plugin externo: su manifiesto, o el motivo por el que no se pudo leer.</summary>
@@ -173,7 +203,7 @@ public static class PluginLoader
                 var errors = manifest.Validate();
                 entries.Add(errors.Count > 0 ? new ExternalEntry(folder, manifest, string.Join("; ", errors)) : new ExternalEntry(folder, manifest, null));
             }
-            catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 entries.Add(new ExternalEntry(folder, null, $"plugin.json no válido: {ex.Message}"));
             }
@@ -181,7 +211,8 @@ public static class PluginLoader
         return entries;
     }
 
-    private static (PluginInfo Info, Assembly? Assembly) TryLoad(IServiceCollection services, ExternalEntry entry, bool allowUnsigned)
+    private static (PluginInfo Info, Assembly? Assembly) TryLoad(IServiceCollection services, ExternalEntry entry, bool allowUnsigned,
+        Action<string, string>? onError = null)
     {
         var manifest = entry.Manifest!;
         if (entry.Error != null) return (Info(manifest, false, entry.Error), null);
@@ -190,7 +221,7 @@ public static class PluginLoader
         try
         {
             var plugin = Instantiate(Path.Combine(entry.Folder, manifest.Assembly), manifest.Id);
-            plugin.ConfigureServices(services);
+            PluginServices.Configure(services, plugin, onError);
             return (Info(manifest, true, null), plugin.GetType().Assembly);
         }
         catch (Exception ex)
@@ -226,8 +257,9 @@ public static class PluginLoader
     private static IQuimeraPlugin Instantiate(string assemblyPath, string expectedId)
     {
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException($"no existe {Path.GetFileName(assemblyPath)}");
+        assemblyPath = Path.GetFullPath(assemblyPath);
         var context = new PluginLoadContext(assemblyPath);
-        var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+        var assembly = context.LoadFromAssemblyPath(assemblyPath);
         var types = assembly.GetExportedTypes()
             .Where(t => typeof(IQuimeraPlugin).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
             .ToList();
@@ -273,7 +305,7 @@ public static class PluginLoader
 
         protected override Assembly? Load(AssemblyName name)
         {
-            if (IsShared(name.Name)) return null; // contexto por defecto: el del servidor
+            if (IsShared(name.Name) && InServer(name)) return null; // contexto por defecto: el del servidor
             var path = _resolver.ResolveAssemblyToPath(name);
             return path != null ? LoadFromAssemblyPath(path) : null;
         }
@@ -282,6 +314,14 @@ public static class PluginLoader
         {
             var path = _resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
             return path != null ? LoadUnmanagedDllFromPath(path) : IntPtr.Zero;
+        }
+
+        // Un Microsoft.Extensions.* que el servidor no trae lo pone el plugin
+        private static bool InServer(AssemblyName name)
+        {
+            if (name.Name == typeof(IQuimeraPlugin).Assembly.GetName().Name) return true;
+            try { return Default.LoadFromAssemblyName(name) != null; }
+            catch (Exception ex) when (ex is IOException or BadImageFormatException) { return false; }
         }
 
         private static bool IsShared(string? name) =>

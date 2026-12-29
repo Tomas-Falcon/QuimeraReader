@@ -5,10 +5,7 @@
 
 <AppPageTitle Text="@TranslationService["Nav_Library"]" />
 
-<div class="home-header mb-4 mt-2 d-none d-md-block">
-    <h1 class="qr-page-title">@TranslationService["Home_Title"]</h1>
-    <p class="text-muted">@TranslationService["Home_Subtitle"]</p>
-</div>
+<PageHeader Title="@TranslationService["Home_Title"]" Subtitle="@TranslationService["Home_Subtitle"]" Class="qr-home-header" />
 
 <BookList QueryParam="@Q" />
 

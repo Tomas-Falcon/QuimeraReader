@@ -21,12 +21,12 @@
 
 @if (ServerConfig.NeedsConfiguration || _changingServer)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
-        <div class="card p-4 qr-auth-card shadow-lg">
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Settings_WelcomeConfigTitle"]</h3>
-            <p class="text-center small text-muted mb-4">@TranslationService["Settings_WelcomeConfigDesc"]</p>
+    <div class="d-flex align-items-center justify-content-center qr-auth-screen p-3">
+        <div class="qr-card qr-auth-card">
+            <h1 class="qr-page-title justify-content-center">@TranslationService["Settings_WelcomeConfigTitle"]</h1>
+            <p class="text-center qr-muted mb-4">@TranslationService["Settings_WelcomeConfigDesc"]</p>
             <div class="mb-3">
-                <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" disabled="@_isTestingConfig" />
+                <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" aria-label="@TranslationService["Settings_ServerUrl"]" disabled="@_isTestingConfig" />
             </div>
             <button class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" @onclick="SaveConfig" disabled="@_isTestingConfig">
                 @if (_isTestingConfig)
@@ -139,6 +139,11 @@ else
             <RadzenSidebar @bind-Expanded="@_sidebarExpanded" class="qr-sidebar">
                 <NavMenu />
             </RadzenSidebar>
+            @if (_isMobile && _sidebarExpanded)
+            {
+                @* En el teléfono el menú se abre encima de la página: tocar fuera (o Atrás, host-bridge.js) lo cierra *@
+                <button type="button" class="qr-sidebar-backdrop d-md-none" aria-label="@TranslationService["Layout_ToggleMenu"]" @onclick="@(() => _sidebarExpanded = false)"></button>
+            }
         }
 
         <RadzenBody class="@(IsReadingMode ? "p-0" : "p-2 p-md-4 pb-mobile-nav")" style="overflow-y: auto; overflow-x: hidden;">
@@ -171,7 +176,7 @@ else
             }
             @* Siempre "Mi cuenta": antes cambiaba a "Ajustes" en cuanto el servidor confirmaba que eras admin y el botón
                desaparecía al arrancar. Los ajustes siguen en el menú lateral y en la propia página de la cuenta. *@
-            <a href="account" class="mobile-nav-item @(IsRouteActive("account") || IsRouteActive("settings") ? "active" : "")">
+            <a href="account" class="mobile-nav-item @(IsRouteActive("account") ? "active" : "")">
                 <i class="bi bi-person-circle"></i>
                 <span>@TranslationService["Nav_Account"]</span>
             </a>

@@ -33,11 +33,11 @@ on:
 
 # Un build de dev nuevo cancela el anterior que siga en curso (los de tags nunca se cancelan)
 concurrency:
-  group: build-clients-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
+  group: build-clients-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-android:
@@ -232,17 +232,38 @@ jobs:
           (cd "$OUT" && zip -r -9 "$GITHUB_WORKSPACE/dist/quimera.comics.zip" .)
           unzip -l ./dist/quimera.comics.zip
 
+      # plugins.json: la lista que los servidores enseñan en Ajustes → Plugins. Los oficiales salen de su plugin.json; los
+      # de la comunidad, de QuimeraReader.Plugins/catalog.json
+      - name: Write plugin catalogue
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then BASE=releases/download/dev-latest
+          elif [ "${{ github.event_name }}" = "push" ]; then BASE="releases/download/${GITHUB_REF_NAME}"
+          else BASE=releases/latest/download; fi
+          jq --slurpfile m QuimeraReader.Plugins/QuimeraReader.Plugins.Comics/plugin.json \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/${BASE}/quimera.comics.zip" \
+            --arg sha "$(sha256sum dist/quimera.comics.zip | cut -d' ' -f1)" \
+            --arg home "https://github.com/${GITHUB_REPOSITORY}/tree/main/QuimeraReader.Plugins/QuimeraReader.Plugins.Comics" \
+            '{plugins: ([$m[0] | {id, name, author, version, description, contract, downloadUrl: $url, sha256: $sha, homepage: $home, official: true}]
+              + [.plugins[] | .official = false])}' QuimeraReader.Plugins/catalog.json > dist/plugins.json
+          cat dist/plugins.json
+
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
           name: quimera-plugins
-          path: ./dist/*.zip
+          path: |
+            ./dist/*.zip
+            ./dist/plugins.json
 
   publish-release:
     name: Publish GitHub Release
     needs: [build-android, build-windows, build-linux, build-plugins]
     if: always() && (github.event_name == 'push' || inputs.create_release == true) && (needs.build-android.result == 'success' || needs.build-windows.result == 'success' || needs.build-linux.result == 'success')
     runs-on: ubuntu-latest
+    # Crea la release y su tag, y borra la dev-latest anterior
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Code
@@ -258,18 +279,19 @@ jobs:
         id: tag_name
         shell: bash
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then
+          if [ "${{ github.event_name }}" != "push" ]; then
+            # Manual, desde cualquier rama o tag: siempre pre-release, nunca "latest", y sin tocar dev-latest
+            TAG="client-build-$(date +'%Y%m%d-%H%M%S')"
+            echo "TAG=${TAG}" >> $GITHUB_OUTPUT
+            echo "NAME=Manual build ${TAG}" >> $GITHUB_OUTPUT
+            echo "PRERELEASE=true" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref }}" = "refs/heads/dev" ]; then
             echo "TAG=dev-latest" >> $GITHUB_OUTPUT
             echo "NAME=Dev build (${GITHUB_SHA::7})" >> $GITHUB_OUTPUT
             echo "PRERELEASE=true" >> $GITHUB_OUTPUT
-          elif [ "${{ github.event_name }}" = "push" ]; then
+          else
             echo "TAG=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
             echo "NAME=Release ${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
-            echo "PRERELEASE=false" >> $GITHUB_OUTPUT
-          else
-            TAG="client-build-$(date +'%Y%m%d-%H%M%S')"
-            echo "TAG=${TAG}" >> $GITHUB_OUTPUT
-            echo "NAME=Release ${TAG}" >> $GITHUB_OUTPUT
             echo "PRERELEASE=false" >> $GITHUB_OUTPUT
           fi
 
@@ -278,12 +300,12 @@ jobs:
       - name: Add version to asset names
         shell: bash
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/dev" ]; then
-            VERSION="dev-${GITHUB_SHA::7}"
-          elif [ "${{ github.event_name }}" = "push" ]; then
-            VERSION="${GITHUB_REF_NAME}"
-          else
+          if [ "${{ github.event_name }}" != "push" ]; then
             VERSION="build-${GITHUB_SHA::7}"
+          elif [ "${{ github.ref }}" = "refs/heads/dev" ]; then
+            VERSION="dev-${GITHUB_SHA::7}"
+          else
+            VERSION="${GITHUB_REF_NAME}"
           fi
           cd ./release-assets
           for f in QuimeraReader-*; do
@@ -293,8 +315,10 @@ jobs:
           ls -la
 
       # android-update.json, windows-update.json y linux-update.json: los leen las apps para avisar de una versión nueva
-      # y descargarla (releases/download/dev-latest/... para dev, releases/latest/download/... para la estable)
+      # y descargarla (releases/download/dev-latest/... para dev, releases/latest/download/... para la estable).
+      # Las builds manuales no llevan manifiesto: ninguna app instalada debe actualizarse a ellas
       - name: Write update manifests
+        if: github.event_name == 'push'
         shell: bash
         run: |
           cd ./release-assets
@@ -315,7 +339,7 @@ jobs:
 
       # dev-latest es una pre-release "rodante": se borra (con su tag) para recrearla apuntando al commit actual
       - name: Remove previous dev-latest pre-release
-        if: github.ref == 'refs/heads/dev'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         shell: bash
         run: gh release delete dev-latest --cleanup-tag --yes || true
         env:
@@ -327,7 +351,7 @@ jobs:
           tag_name: ${{ steps.tag_name.outputs.TAG }}
           target_commitish: ${{ github.sha }}
           name: ${{ steps.tag_name.outputs.NAME }}
-          body: ${{ github.ref == 'refs/heads/dev' && format('Build automático de la rama dev ({0}). Solo para pruebas.', github.sha) || '' }}
+          body: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('Build automático de la rama dev ({0}). Solo para pruebas.', github.sha) || '' }}
           draft: false
           prerelease: ${{ steps.tag_name.outputs.PRERELEASE }}
           make_latest: ${{ steps.tag_name.outputs.PRERELEASE == 'true' && 'false' || 'true' }}
