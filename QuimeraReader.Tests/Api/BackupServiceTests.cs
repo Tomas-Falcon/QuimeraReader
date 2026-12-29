@@ -114,4 +114,42 @@ public class BackupServiceTests : IAsyncLifetime
             again.AudioTracksAdded.Should().Be(0);
         }
     }
+
+    [Fact]
+    public async Task Json_OnlyReusesAudioFilesFromTheLibraryOrTheIncomingFolder()
+    {
+        var library = Path.Combine(_root, "biblioteca");
+        var incoming = Path.Combine(_root, "entrada");
+        var outside = Path.Combine(_root, "biblioteca-privada");
+        foreach (var dir in new[] { library, incoming, outside }) Directory.CreateDirectory(dir);
+        string Touch(string path) { File.WriteAllText(path, "x"); return path; }
+        var inLibrary = Touch(Path.Combine(library, "uno.mp3"));
+        var inIncoming = Touch(Path.Combine(incoming, "dos.m4b"));
+        var tracks = new[]
+        {
+            inLibrary, inIncoming,
+            Touch(Path.Combine(outside, "tres.mp3")),
+            Touch(Path.Combine(library, "secreto.db")),
+            Path.Combine(library, "..", "biblioteca-privada", "tres.mp3")
+        };
+
+        await using var db = await CreateAsync(_target);
+        db.SystemSettings.Add(new SystemSetting { Key = "LibraryRootPath", Value = library });
+        db.SystemSettings.Add(new SystemSetting { Key = "IncomingScanFolder", Value = incoming });
+        db.Books.Add(new Book { Title = "Libro", EpubFilePath = Path.Combine(library, "libro.epub"), ContentHash = "abc" });
+        await db.SaveChangesAsync();
+
+        var manifest = new BackupService.Manifest { Version = 1 };
+        manifest.Books.Add(new BackupService.BackupBook
+        {
+            Title = "Libro", Hash = "abc",
+            AudioTracks = tracks.Select((t, i) => new BackupService.BackupAudioTrack { TrackNumber = i + 1, OriginalPath = t }).ToList()
+        });
+        using var json = new MemoryStream(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(manifest, BackupService.JsonOptions));
+
+        var report = await Service(db).RestoreAsync(json, isZip: false);
+
+        report.Errors.Should().BeEmpty();
+        (await db.Set<BookAudioTrack>().Select(t => t.FilePath).ToListAsync()).Should().BeEquivalentTo(inLibrary, inIncoming);
+    }
 }

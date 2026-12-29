@@ -79,7 +79,7 @@ public class SettingsController : ControllerBase
                 catch (System.Exception ex)
                 {
                     _logger.LogWarning(ex, "No se pudo crear la carpeta de biblioteca: {Path}", setting.Value);
-                    return BadRequest(new { Error = $"No se pudo crear la carpeta: {ex.Message}" });
+                    return BadRequest(new { Error = QuimeraReader.Application.Common.FolderAccess.Explain(setting.Value) });
                 }
             }
         }

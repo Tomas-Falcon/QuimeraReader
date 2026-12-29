@@ -263,7 +263,7 @@ internal sealed class RazorTextScanner
         {
             if (!HasWords(literal.Text) || KeyShape.IsMatch(literal.Text)) continue;
             if (literal.Enclosing.Count > 0 && (literal.Enclosing[^1] == "[" || NonDisplayCalls.Contains(literal.Enclosing[^1]))) continue;
-            if (literal.Enclosing.Any(e => e.StartsWith("Log") || e.StartsWith("Write") || e.EndsWith("Exception"))) continue;
+            if (literal.Enclosing.Any(e => e.StartsWith("Log") || e.StartsWith("Write") || e == "Swallowed" || e.EndsWith("Exception"))) continue;
             if (IsCompared(literal, from, to)) continue;
 
             // Dentro de una lambda del aviso ya no es texto del aviso

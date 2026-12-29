@@ -187,6 +187,11 @@
                             </div>
                         }
 
+                        @foreach (var folder in _scanStatus?.UnavailableFolders ?? [])
+                        {
+                            <div class="alert alert-warning mb-3" role="alert">@TranslationService.Format("Settings_FolderUnavailable", folder)</div>
+                        }
+
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
                             <div>
                                 <h6 class="mb-1 fw-bold">@TranslationService["Settings_ScanBaseDirectory"]</h6>

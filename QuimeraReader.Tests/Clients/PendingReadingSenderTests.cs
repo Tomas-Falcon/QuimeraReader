@@ -125,4 +125,42 @@ public class PendingReadingSenderTests
         handler.Calls.Should().Be(1);
         pending.Positions(User).Should().ContainSingle();
     }
+
+    private sealed class WebConfig : IServerConfigService
+    {
+        public bool NeedsConfiguration => false;
+        public string? ServerUrl => "http://server/";
+        public void SaveServerUrl(string url) { }
+        public bool UsesBearerToken => false;
+        public string? AuthToken => null;
+        public void SaveAuthToken(string? token) { }
+        public bool UseNativeMediaProxy => false;
+        public string? CachedUserJson => null;
+    }
+
+    [Fact]
+    public async Task A_session_finished_after_the_login_expired_is_sent_when_the_user_comes_back()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var auth = new AuthStateService { User = new CurrentUser { Id = User } };
+        var pending = new PendingReading(null);
+        var answer = HttpStatusCode.Unauthorized;
+        var handler = new Handler((_, _) => Task.FromResult(answer));
+        var sender = new PendingReadingSender(new HttpClient(handler) { BaseAddress = new Uri("http://server/") }, pending, new Network(server), new WebConfig(), server,
+            new ServiceCollection().AddSingleton(auth).BuildServiceProvider(), NullLogger<PendingReadingSender>.Instance);
+        await sender.SavePositionAsync(15, Page(8), sendNow: true);
+        auth.User = null; // el 401 cierra la sesión en el cliente
+
+        var end = DateTime.UtcNow;
+        await sender.SaveSessionAsync(new ReadingSessionDto(15, end.AddMinutes(-5), end, 300, 900, 7, 8));
+        await sender.SavePositionAsync(15, Page(9), sendNow: true);
+        pending.Sessions(User).Should().ContainSingle();
+        pending.Positions(User).Single().Request.PercentageCompleted.Should().Be(9);
+
+        answer = HttpStatusCode.NoContent;
+        auth.User = new CurrentUser { Id = User };
+        await sender.FlushAsync();
+        pending.Sessions(User).Should().BeEmpty();
+        pending.Positions(User).Should().BeEmpty();
+    }
 }

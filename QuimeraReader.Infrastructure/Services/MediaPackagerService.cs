@@ -47,8 +47,25 @@ public class MediaPackagerService
             throw new FileNotFoundException("El archivo de audio no existe.");
         }
 
-        var memoryStream = new MemoryStream();
-        using (var archive = new ZipArchive(memoryStream, ZipArchiveMode.Create, true))
+        // En disco y no en memoria: un audiolibro pesa cientos de MB. El archivo se borra al cerrar el stream
+        var package = new FileStream(Path.Combine(Path.GetTempPath(), $"quimera-package-{Guid.NewGuid():N}.tmp"), FileMode.CreateNew,
+            FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        try
+        {
+            await WritePackageAsync(package, book, audioFilePath);
+            package.Position = 0;
+            return package;
+        }
+        catch
+        {
+            await package.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static async Task WritePackageAsync(Stream package, Book book, string audioFilePath)
+    {
+        using (var archive = new ZipArchive(package, ZipArchiveMode.Create, true))
         {
             // 1. Agregar el archivo de audio
             var audioEntryName = Path.GetFileName(audioFilePath);
@@ -80,12 +97,9 @@ public class MediaPackagerService
                 await JsonSerializer.SerializeAsync(entryStream, manifest, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
             }
         }
-
-        memoryStream.Position = 0;
-        return memoryStream;
     }
 
-    private string GetMimeType(string path)
+    private static string GetMimeType(string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         return ext switch

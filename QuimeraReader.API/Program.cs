@@ -51,6 +51,8 @@ builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IAppDbContext>(p
 
 // Registrar HttpClient general
 builder.Services.AddHttpClient();
+// Portadas externas: solo direcciones públicas
+builder.Services.AddHttpClient(RemoteImages.ClientName).ConfigurePrimaryHttpMessageHandler(RemoteImages.CreateHandler);
 
 // Inyectar Metadata Providers
 builder.Services.AddHttpClient<IMetadataProvider, GoogleBooksMetadataProvider>()
@@ -72,7 +74,8 @@ builder.Services.AddSingleton<QuimeraReader.API.Plugins.PluginRepository>();
 builder.Services.AddSingleton<BookFormatRegistry>();
 builder.Services.AddSingleton<LibraryScanState>();
 builder.Services.AddSingleton<AudioAlignmentQueue>();
-builder.Services.AddScoped<EpubScannerService>();
+builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<EpubScannerService>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(RemoteImages.ClientName)));
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<CoverRepairService>();
 builder.Services.AddScoped<CoverSearchService>();
@@ -155,12 +158,12 @@ app.UseRateLimiter();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    dbContext.Database.Migrate();
+    await BackupService.MigrateWithSnapshotAsync(dbContext, app.Logger);
     try
     {
         dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
     }
-    catch { }
+    catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo ajustar SQLite (WAL): habrá más esperas al leer y escribir a la vez"); }
 
     // Índices que faltaban sobre Books (138k filas): estados de lectura, offline, título (escáner), etc.
     string[] indexSql =
@@ -178,9 +181,9 @@ using (var scope = app.Services.CreateScope())
     };
     foreach (var sql in indexSql)
     {
-        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.WriteLine($"[Startup] No se pudo crear índice: {ex.Message}"); }
+        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo crear un índice: {Sql}", sql); }
     }
-    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch { }
+    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch (Exception ex) { app.Logger.LogDebug(ex, "PRAGMA optimize falló"); }
 }
 
 if (cliMode)
