@@ -294,14 +294,18 @@ code {
 
 /* Pantallas de conexión y de inicio de sesión */
 .qr-auth-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
     background: var(--qr-bg);
     color: var(--qr-text);
 }
 
-.qr-auth-card {
+.qr-card.qr-auth-card {
     max-width: 400px;
     width: 100%;
-    border-radius: var(--qr-radius-lg) !important;
+    padding: var(--qr-space-6);
+    border-radius: var(--qr-radius-lg);
+    box-shadow: var(--qr-shadow-3);
 }
 
 /* Idioma en la pantalla de acceso: arriba a la derecha, sin tapar el título */
@@ -316,7 +320,6 @@ code {
 
 .qr-auth-lang .form-select {
     width: auto;
-    min-height: 36px;
 }
 
 /* Bootstrap .card: solo variables, sin cambiar su caja */
@@ -463,27 +466,6 @@ code {
 /* =====================================================================================================
    Páginas de biblioteca
    ===================================================================================================== */
-.library-container {
-    padding: var(--qr-space-4) var(--qr-space-1);
-    background-color: var(--qr-bg);
-    min-height: 100vh;
-    color: var(--qr-text);
-}
-
-@media (min-width: 768px) {
-    .library-container {
-        padding: var(--qr-space-6) var(--qr-space-4);
-    }
-}
-
-.empty-state {
-    text-align: center;
-    padding: 80px 20px;
-    color: var(--qr-text-muted);
-    font-size: var(--qr-fs-lg);
-    font-weight: var(--qr-fw-medium);
-}
-
 .loading-state {
     display: flex;
     flex-direction: column;
@@ -979,12 +961,6 @@ body .book-card .book-title {
 body .rz-layout,
 body .rz-body {
     background-color: var(--bg-main);
-}
-
-/* "Toda la biblioteca" carga por bloques: el navegador no pinta las tarjetas que quedan fuera de pantalla */
-.all-books-grid > .col {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 360px;
 }
 
 /* El lector entero (cabecera, menú de ajustes, reproductor) sigue el tema de lectura elegido, no el de la app.
@@ -1483,6 +1459,44 @@ body .rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-disabled):i
 
 .qr-link-card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px); }
 
+/* Filas horizontales de portadas de la biblioteca */
+.netflix-row {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 0.85rem;
+    padding-bottom: 0.75rem;
+    padding-top: 0.25rem;
+}
+.netflix-item {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    width: 150px;
+}
+@media (min-width: 768px) {
+    .netflix-row {
+        gap: 1.35rem;
+    }
+    .netflix-item {
+        width: 200px;
+    }
+}
+.netflix-row::-webkit-scrollbar {
+    height: 6px;
+}
+.netflix-row::-webkit-scrollbar-thumb {
+    background-color: var(--qr-border-control);
+    border-radius: 4px;
+}
+.netflix-row::-webkit-scrollbar-track {
+    background-color: transparent;
+}
+
+.qr-collection-cover { aspect-ratio: 2 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--qr-surface-2); color: var(--qr-text-muted); }
+.qr-collection-cover img { width: 100%; height: 100%; object-fit: cover; }
+
 /* ---------- Estados: cargando, vacío, error ---------- */
 .qr-state,
 .empty-state {
@@ -1595,6 +1609,16 @@ body .rz-dialog { max-width: calc(100vw - 2 * var(--qr-space-3)); border: 1px so
 .alert-secondary { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-surface-2); --bs-alert-border-color: var(--qr-border); }
 .table { --bs-table-bg: transparent; --bs-table-color: var(--qr-text); --bs-table-border-color: var(--qr-border); }
 
+/* Tabla que en el teléfono se convierte en fichas: cada celda lleva su título en data-label */
+@media (max-width: 991.98px) {
+    .qr-stack-table, .qr-stack-table tbody { display: block; }
+    .qr-stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .qr-stack-table tr { display: block; margin-bottom: var(--qr-space-3); padding: var(--qr-space-3); background: var(--qr-surface); border: 1px solid var(--qr-border); border-radius: var(--qr-radius-md); }
+    .qr-stack-table td { display: flex; align-items: center; justify-content: space-between; gap: var(--qr-space-3); padding: var(--qr-space-1) 0; border: 0; overflow-wrap: anywhere; }
+    .qr-stack-table td[data-label]::before { content: attr(data-label); flex: 0 0 auto; font-size: var(--qr-fs-sm); color: var(--qr-text-muted); }
+    .qr-stack-table td > :is(select, input) { width: auto; max-width: 60%; }
+}
+
 /* ---------- Pantallas táctiles y estrechas: 44 px ---------- El lector tiene sus propias medidas */
 @media (max-width: 767.98px), (pointer: coarse) {
     .btn:not(.btn-close),
@@ -1615,5 +1639,6 @@ body .rz-dialog { max-width: calc(100vw - 2 * var(--qr-space-3)); border: 1px so
     .qr-page-header .qr-page-title { font-size: 1.5rem; }
     .qr-page-actions { width: 100%; }
     .qr-toolbar-grow { flex-basis: 100%; max-width: none; }
+    .qr-home-header .qr-page-subtitle { display: none; }
     .qr-section { margin-bottom: var(--qr-space-6); }
 }

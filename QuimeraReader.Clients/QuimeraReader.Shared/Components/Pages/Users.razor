@@ -11,8 +11,8 @@
 <AppPageTitle Text="@TranslationService["Nav_Users"]" />
 
 <AdminOnly>
-    <div class="m-2 m-md-4">
-        <h1 class="h3 fw-bold mb-4">@TranslationService["Users_Title"]</h1>
+    <div class="library-container">
+        <PageHeader Title="@TranslationService["Users_Title"]" Icon="bi-person-gear" Count="@(_users is { Count: > 0 } ? TranslationService.Count(_users.Count, "Count_Users") : null)" />
 
         @if (_createdPassword != null)
         {
@@ -21,26 +21,26 @@
                 <div class="fw-bold mb-1">@string.Format(TranslationService["Users_TempPasswordFor"], _createdFor)</div>
                 <code class="fs-5 user-select-all">@_createdPassword</code>
                 <div class="small mt-2">@TranslationService["Users_TempPasswordOnce"]</div>
-                <button type="button" class="btn btn-sm btn-outline-dark mt-2" @onclick="() => _createdPassword = null">@TranslationService["Users_Dismiss"]</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-2" @onclick="() => _createdPassword = null">@TranslationService["Users_Dismiss"]</button>
             </div>
         }
 
-        <RadzenCard class="mb-4">
-            <h2 class="h5 fw-bold mb-3">@TranslationService["Users_Create"]</h2>
+        <section class="qr-card qr-section">
+            <h2 class="qr-section-title">@TranslationService["Users_Create"]</h2>
             <form class="row g-2 align-items-end" @onsubmit="CreateAsync" @onsubmit:preventDefault>
                 <div class="col-12 col-md-4">
-                    <label class="form-label small fw-bold" for="qr-new-user">@TranslationService["Auth_UserName"]</label>
+                    <label class="qr-label" for="qr-new-user">@TranslationService["Auth_UserName"]</label>
                     <input id="qr-new-user" class="form-control" @bind="_newUserName" autocomplete="off" disabled="@_busy" />
                 </div>
                 <div class="col-6 col-md-3">
-                    <label class="form-label small fw-bold" for="qr-new-role">@TranslationService["Users_Role"]</label>
+                    <label class="qr-label" for="qr-new-role">@TranslationService["Users_Role"]</label>
                     <select id="qr-new-role" class="form-select" @bind="_newRole" disabled="@_busy">
                         <option value="Reader">@TranslationService["Users_RoleReader"]</option>
                         <option value="Admin">@TranslationService["Users_RoleAdmin"]</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <label class="form-label small fw-bold" for="qr-new-expiry">@TranslationService["Users_ExpiresAt"]</label>
+                    <label class="qr-label" for="qr-new-expiry">@TranslationService["Users_ExpiresAt"]</label>
                     <input id="qr-new-expiry" type="date" class="form-control" @bind="_newExpiry" disabled="@_busy" />
                 </div>
                 <div class="col-12 col-md-2">
@@ -48,16 +48,16 @@
                 </div>
             </form>
             <div class="form-text mt-2">@TranslationService["Users_ExpiresHint"]</div>
-        </RadzenCard>
+        </section>
 
         @if (_users == null)
         {
-            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+            <LoadingState />
         }
         else
         {
-            <div class="table-responsive">
-                <table class="table align-middle">
+            <div class="qr-users">
+                <table class="table align-middle qr-stack-table">
                     <thead>
                         <tr>
                             <th scope="col">@TranslationService["Auth_UserName"]</th>
@@ -74,26 +74,26 @@
                             var isSelf = u.Id == Auth.User?.Id;
                             <tr>
                                 <td class="fw-bold">@u.UserName @(isSelf ? $"({TranslationService["Users_You"]})" : "")</td>
-                                <td>
+                                <td data-label="@TranslationService["Users_Role"]">
                                     <select class="form-select form-select-sm" value="@u.Role" disabled="@(_busy || isSelf)" aria-label="@TranslationService["Users_Role"]"
                                             @onchange="e => UpdateAsync(u, role: e.Value?.ToString())">
                                         <option value="Reader">@TranslationService["Users_RoleReader"]</option>
                                         <option value="Admin">@TranslationService["Users_RoleAdmin"]</option>
                                     </select>
                                 </td>
-                                <td>
+                                <td data-label="@TranslationService["Users_ExpiresAt"]">
                                     <input type="date" class="form-control form-control-sm" value="@u.ExpiresAt?.ToLocalTime().ToString("yyyy-MM-dd")" disabled="@_busy"
                                            aria-label="@TranslationService["Users_ExpiresAt"]" @onchange="e => UpdateExpiryAsync(u, e.Value?.ToString())" />
                                 </td>
-                                <td class="small">@(u.LastLoginAt?.ToLocalTime().ToString("g") ?? "—")</td>
-                                <td class="small">@StatusText(u)</td>
+                                <td class="small" data-label="@TranslationService["Users_LastLogin"]">@(u.LastLoginAt?.ToLocalTime().ToString("g") ?? "—")</td>
+                                <td class="small" data-label="@TranslationService["Users_Status"]">@StatusText(u)</td>
                                 <td>
-                                    <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    <div class="d-flex flex-wrap gap-2 justify-content-end">
                                         <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="() => ResetPasswordAsync(u)">@TranslationService["Users_ResetPassword"]</button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="() => RevokeSessionsAsync(u)">@TranslationService["Users_RevokeSessions"] (@u.ActiveSessions)</button>
                                         @if (!isSelf)
                                         {
-                                            <button type="button" class="btn btn-sm btn-outline-warning" disabled="@_busy" @onclick="() => UpdateAsync(u, disabled: !u.IsDisabled)">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="() => UpdateAsync(u, disabled: !u.IsDisabled)">
                                                 @(u.IsDisabled ? TranslationService["Users_Enable"] : TranslationService["Users_Disable"])
                                             </button>
                                             <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => DeleteAsync(u)">@TranslationService["Users_Delete"]</button>

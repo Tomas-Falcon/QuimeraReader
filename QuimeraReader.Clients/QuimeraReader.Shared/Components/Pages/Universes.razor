@@ -8,37 +8,39 @@
 <AppPageTitle Text="@TranslationService["Nav_Universes"]" />
 
 <div class="library-container">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <h1 class="qr-page-title mb-0"><span class="bi bi-globe2 qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Nav_Universes"]</h1>
-        <div class="d-flex flex-wrap gap-2 align-items-center">
+    <PageHeader Title="@TranslationService["Nav_Universes"]" Icon="bi-globe2" Count="@(_universes is { Count: > 0 } ? TranslationService.Count(_universes.Count, "Count_Universes") : null)">
+        <SubtitleContent>
+            <p class="qr-page-subtitle">@((MarkupString)TranslationService.Format("Universes_Intro", "<em>Percy Jackson</em>", "<em>Magnus Chase</em>"))</p>
+        </SubtitleContent>
+        <Actions>
             @if (_selectionMode)
             {
-                <span class="text-primary fw-bold me-2">@TranslationService.Format("Bulk_Selected", _selectedIds.Count)</span>
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
+                <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedIds.Count)</span>
+                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
             }
-            else
+            else if (_universes?.Count > 0 && !IsOffline)
             {
-                @if (_universes?.Count > 0 && !IsOffline)
-                {
-                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
-                }
-                <div class="d-flex gap-2" style="flex: 1 1 280px; max-width: 420px;">
-                    <input class="form-control" placeholder="@TranslationService["Universes_NewNamePlaceholder"]" @bind="_newName" @bind:event="oninput" />
-                    <button class="btn btn-primary text-nowrap" disabled="@(IsOffline || string.IsNullOrWhiteSpace(_newName))" @onclick="@(() => CreateAsync(_newName, null))">
-                        <i class="bi bi-plus-lg me-1"></i> @TranslationService["Common_Create"]
-                    </button>
-                </div>
+                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
             }
-        </div>
-    </div>
-    <p class="collection-meta mb-4">
-        @((MarkupString)TranslationService.Format("Universes_Intro", "<em>Percy Jackson</em>", "<em>Magnus Chase</em>"))
-    </p>
+        </Actions>
+    </PageHeader>
+
+    @if (!_selectionMode)
+    {
+        <form class="qr-toolbar" @onsubmit="@(() => CreateAsync(_newName, null))" @onsubmit:preventDefault>
+            <div class="qr-toolbar-grow">
+                <input class="form-control" placeholder="@TranslationService["Universes_NewNamePlaceholder"]" aria-label="@TranslationService["Universes_NewNamePlaceholder"]" @bind="_newName" @bind:event="oninput" />
+            </div>
+            <button type="submit" class="btn btn-primary text-nowrap" disabled="@(IsOffline || string.IsNullOrWhiteSpace(_newName))">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> @TranslationService["Common_Create"]
+            </button>
+        </form>
+    }
 
     @if (_universes == null)
     {
-        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <LoadingState />
     }
     else
     {
@@ -49,33 +51,42 @@
         else if (_universes.Count == 0 && _loadFailed)
         {
             <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Universes_LoadError"]">
-                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+                <button type="button" class="btn btn-outline-primary" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
             </EmptyState>
         }
         else if (_universes.Count == 0)
         {
-            <div class="text-center py-4 collection-meta">@TranslationService["Universes_Empty"]</div>
+            <EmptyState Icon="bi-globe2" Message="@TranslationService["Universes_Empty"]" />
         }
         else
         {
-            <div class="collection-row mb-5">
+            <div class="qr-grid qr-section">
                 @foreach (var u in _universes)
                 {
                     var isSelected = _selectedIds.Contains(u.Id);
-                    <div class="collection-card position-relative @(isSelected ? "collection-card-selected" : "")" @key="u.Id" @onclick="@(() => HandleCardClick(u))">
+                    <div class="qr-link-card @(isSelected ? "is-selected" : "")" @key="u.Id" @onclick="@(() => HandleCardClick(u))">
                         @if (_selectionMode)
                         {
-                            <div class="collection-select" @onclick:stopPropagation="true">
-                                <RadzenCheckBox TValue="bool" Value="isSelected" Change="@(v => ToggleSelection(u.Id, v))" />
+                            <div class="qr-link-card-select" @onclick:stopPropagation="true">
+                                <RadzenCheckBox TValue="bool" Value="isSelected" Change="@(v => ToggleSelection(u.Id, v))" aria-label="@u.Name" />
                             </div>
                         }
-                        <div class="collection-cover">
-                            <SampleCover Url="@u.SampleCoverUrl" Alt="@u.Name" Icon="bi-globe2" />
+                        <div class="qr-collection-cover">
+                            <SampleCover Url="@u.SampleCoverUrl" Alt="" Icon="bi-globe2" />
                         </div>
-                        <div class="p-2">
-                            <div class="fw-semibold text-truncate" title="@u.Name">@u.Name</div>
-                            <div class="collection-meta">@TranslationService.Count(u.SeriesCount, "Count_Series") · @TranslationService.Count(u.BookCount, "Count_Books")</div>
-                            <div class="collection-meta text-truncate">@string.Join(", ", u.SeriesNames)</div>
+                        <div class="qr-link-card-body">
+                            <div class="qr-tile-name" title="@u.Name">
+                                @if (_selectionMode)
+                                {
+                                    @u.Name
+                                }
+                                else
+                                {
+                                    <a href="@($"universe/{u.Id}")" @onclick:stopPropagation="true">@u.Name</a>
+                                }
+                            </div>
+                            <div class="qr-muted">@TranslationService.Count(u.SeriesCount, "Count_Series") · @TranslationService.Count(u.BookCount, "Count_Books")</div>
+                            <div class="qr-muted text-truncate">@string.Join(", ", u.SeriesNames)</div>
                         </div>
                     </div>
                 }
@@ -84,19 +95,19 @@
 
         @if (_suggestions.Count > 0)
         {
-            <h2 class="qr-section-title mb-2">@TranslationService["Universes_Suggestions"]</h2>
-            <p class="collection-meta">@TranslationService["Universes_SuggestionsDesc"]</p>
+            <h2 class="qr-section-title">@TranslationService["Universes_Suggestions"]</h2>
+            <p class="qr-muted">@TranslationService["Universes_SuggestionsDesc"]</p>
             <div class="d-flex flex-column gap-2">
                 @foreach (var s in _suggestions)
                 {
-                    <div class="collection-card p-3" style="cursor: default;" @key="s.Author">
+                    <div class="qr-card" @key="s.Author">
                         <div class="d-flex flex-column flex-md-row justify-content-between gap-2 align-items-md-center">
                             <div style="min-width: 0;">
                                 <div class="fw-semibold">@s.Author</div>
-                                <div class="collection-meta">@string.Join(" · ", s.Series.Select(x => x.Name))</div>
+                                <div class="qr-muted">@string.Join(" · ", s.Series.Select(x => x.Name))</div>
                             </div>
-                            <button class="btn btn-sm btn-outline-primary text-nowrap" @onclick="@(() => CreateAsync(TranslationService.Format("Universes_SuggestedName", s.Author), s.Series.Select(x => x.Id)))">
-                                <i class="bi bi-plus-lg me-1"></i> @TranslationService["Universes_CreateFromSuggestion"]
+                            <button class="btn btn-outline-secondary text-nowrap" @onclick="@(() => CreateAsync(TranslationService.Format("Universes_SuggestedName", s.Author), s.Series.Select(x => x.Id)))">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> @TranslationService["Universes_CreateFromSuggestion"]
                             </button>
                         </div>
                     </div>

@@ -7,38 +7,26 @@
 
 <AppPageTitle Text="@TranslationService["Nav_OfflineLibrary"]" />
 
-<div class="p-4" style="background: var(--bg-body); min-height: 100vh; overflow-x: hidden; max-width: 100%; box-sizing: border-box;">
-    <div class="d-flex align-items-center mb-4 gap-3">
-        <RadzenButton Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Click="@(() => NavManager.NavigateTo(""))" />
-        <h2 class="mb-0" style="color: var(--text-color);">@TranslationService["OfflineLibrary_Title"]</h2>
-    </div>
+<div class="library-container">
+    <PageHeader Title="@TranslationService["OfflineLibrary_Title"]" Icon="bi-cloud-arrow-down-fill" Count="@(_isLoading || _books.Count == 0 ? null : TranslationService.Count(_books.Count, "Count_Books"))" />
 
     @if (_isLoading)
     {
-        <div class="text-center p-5">
-            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
-            <p class="mt-3 text-muted">@TranslationService["OfflineLibrary_Loading"]</p>
-        </div>
+        <LoadingState Text="@TranslationService["OfflineLibrary_Loading"]" />
     }
     else if (_error != null)
     {
-        <div class="text-center p-5">
-            <RadzenIcon Icon="error_outline" Style="font-size: 3rem; color: var(--rz-danger);" />
-            <p class="mt-2" style="color: var(--text-color);">@TranslationService["OfflineLibrary_Error"]</p>
-            <p class="text-muted small">@_error</p>
-            <RadzenButton Icon="refresh" Text="@TranslationService["OfflineLibrary_Retry"]" ButtonStyle="ButtonStyle.Primary" Click="LoadAsync" />
-        </div>
+        <EmptyState Icon="bi-exclamation-triangle" Title="@TranslationService["OfflineLibrary_Error"]" Message="@_error">
+            <button type="button" class="btn btn-primary" @onclick="LoadAsync"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @TranslationService["OfflineLibrary_Retry"]</button>
+        </EmptyState>
     }
     else if (_books.Count == 0)
     {
-        <div class="text-center p-5">
-            <RadzenIcon Icon="cloud_off" Style="font-size: 3rem; color: var(--rz-text-disabled-color);" />
-            <p class="text-muted mt-2">@TranslationService["OfflineLibrary_Empty"]</p>
-        </div>
+        <EmptyState Icon="bi-cloud-slash" Message="@TranslationService["OfflineLibrary_Empty"]" />
     }
     else
     {
-        <div class="row m-0 row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-4">
+        <div class="qr-grid">
             @foreach (var book in _books)
             {
                 <div class="col">

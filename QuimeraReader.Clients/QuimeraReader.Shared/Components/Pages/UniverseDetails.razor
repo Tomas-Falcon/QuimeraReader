@@ -9,81 +9,77 @@
 <AppPageTitle Text="@(_universe?.Name ?? TranslationService["Nav_Universes"])" />
 
 <div class="library-container">
-    <button class="btn btn-link px-0 mb-2" @onclick="@(() => NavManager.NavigateTo("/universes"))"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> @TranslationService["Nav_Universes"]</button>
-
     @if (_state == LoadState.Loading && _universe == null)
     {
-        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <LoadingState />
     }
     else if (_state == LoadState.NotFound)
     {
         <EmptyState Icon="bi-globe2" Title="@TranslationService["Universe_NotFoundTitle"]" Message="@TranslationService["Universe_NotFoundMessage"]">
-            <a href="universes" class="btn btn-outline-primary btn-sm">@TranslationService["Universe_BackToList"]</a>
+            <a href="universes" class="btn btn-outline-primary">@TranslationService["Universe_BackToList"]</a>
         </EmptyState>
     }
     else if (_universe == null)
     {
         <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Universe_LoadError"]">
-            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReloadAsync">@TranslationService["Common_Retry"]</button>
+            <button type="button" class="btn btn-outline-primary" @onclick="ReloadAsync">@TranslationService["Common_Retry"]</button>
         </EmptyState>
     }
     else
     {
-        <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
-            @if (_editing)
-            {
-                <div class="d-flex flex-column gap-2 flex-grow-1" style="max-width: 520px;">
-                    <input class="form-control" @bind="_editName" />
-                    <textarea class="form-control" rows="2" placeholder="@TranslationService["Universe_DescriptionPlaceholder"]" @bind="_editDescription"></textarea>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-primary" @onclick="SaveAsync">@TranslationService["Button_Save"]</button>
-                        <button class="btn btn-sm btn-link" @onclick="@(() => _editing = false)">@TranslationService["Button_Cancel"]</button>
-                    </div>
+        <PageHeader Title="@_universe.Name" Icon="bi-globe2" Subtitle="@_universe.Description" BackHref="universes" BackText="@TranslationService["Nav_Universes"]"
+                    Count="@($"{TranslationService.Count(_universe.Series.Count, "Count_Series")}, {TranslationService.Count(_universe.Series.Sum(s => s.Books.Count) + _universe.StandaloneBooks.Count, "Count_Books")}")">
+            <Actions>
+                @if (!_editing)
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="StartEditing"><i class="bi bi-pencil" aria-hidden="true"></i> @TranslationService["Common_Edit"]</button>
+                    <button type="button" class="btn btn-outline-danger" @onclick="DeleteAsync"><i class="bi bi-trash" aria-hidden="true"></i> @TranslationService["Common_DeleteShort"]</button>
+                }
+            </Actions>
+        </PageHeader>
+
+        @if (_editing)
+        {
+            <div class="qr-card qr-page-narrow qr-section">
+                <div class="qr-field">
+                    <input class="form-control" aria-label="@TranslationService["Universes_NewNamePlaceholder"]" @bind="_editName" />
                 </div>
-            }
-            else
-            {
-                <div>
-                    <h2 class="mb-1"><i class="bi bi-globe2 text-primary me-2"></i>@_universe.Name</h2>
-                    @if (!string.IsNullOrWhiteSpace(_universe.Description))
-                    {
-                        <p class="collection-meta mb-1">@_universe.Description</p>
-                    }
-                    <div class="collection-meta">@TranslationService.Count(_universe.Series.Count, "Count_Series") · @TranslationService.Count(_universe.Series.Sum(s => s.Books.Count) + _universe.StandaloneBooks.Count, "Count_Books")</div>
+                <div class="qr-field">
+                    <textarea class="form-control" rows="2" placeholder="@TranslationService["Universe_DescriptionPlaceholder"]" aria-label="@TranslationService["Universe_DescriptionPlaceholder"]" @bind="_editDescription"></textarea>
                 </div>
-                <div class="d-flex gap-2 align-items-start">
-                    <button class="btn btn-sm btn-outline-secondary" @onclick="StartEditing"><i class="bi bi-pencil me-1"></i> @TranslationService["Common_Edit"]</button>
-                    <button class="btn btn-sm btn-outline-danger" @onclick="DeleteAsync"><i class="bi bi-trash me-1"></i> @TranslationService["Common_DeleteShort"]</button>
+                <div class="qr-dialog-actions">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="@(() => _editing = false)">@TranslationService["Button_Cancel"]</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveAsync">@TranslationService["Button_Save"]</button>
                 </div>
-            }
-        </div>
+            </div>
+        }
 
         @foreach (var series in _universe.Series)
         {
-            <div class="mb-4" @key="series.Id">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h4 class="qr-section-title mb-0" style="cursor: pointer;" @onclick="@(() => NavManager.NavigateTo($"/series/{series.Id}"))">@series.Name</h4>
-                    <button class="btn btn-sm btn-link text-danger" @onclick="@(() => RemoveSeriesAsync(series.Id))"><i class="bi bi-x-lg me-1"></i> @TranslationService["Universe_RemoveSeries"]</button>
+            <section class="qr-section" @key="series.Id">
+                <div class="qr-section-header">
+                    <h2 class="qr-section-title"><a href="@($"series/{series.Id}")">@series.Name</a></h2>
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="@(() => RemoveSeriesAsync(series.Id))"><i class="bi bi-x-lg" aria-hidden="true"></i> @TranslationService["Universe_RemoveSeries"]</button>
                 </div>
-                <div class="collection-row">
+                <div class="qr-grid">
                     @foreach (var book in series.Books)
                     {
                         <CollectionBookTile Book="book" @key="book.Id" />
                     }
                 </div>
-            </div>
+            </section>
         }
 
         @if (_universe.StandaloneBooks.Count > 0)
         {
-            <h4 class="qr-section-title mb-2">@TranslationService["Universe_StandaloneBooks"]</h4>
-            <div class="collection-row mb-4">
+            <h2 class="qr-section-title">@TranslationService["Universe_StandaloneBooks"]</h2>
+            <div class="qr-grid qr-section">
                 @foreach (var book in _universe.StandaloneBooks)
                 {
                     <div class="position-relative" @key="book.Id">
                         <CollectionBookTile Book="book" ShowVolume="false" />
-                        <button class="btn btn-sm btn-danger position-absolute" style="top: 6px; right: 6px; z-index: 3;" title="@TranslationService["Universe_RemoveFromUniverse"]"
-                                @onclick="@(() => RemoveBookAsync(book.Id))" @onclick:stopPropagation="true"><i class="bi bi-x-lg"></i></button>
+                        <button type="button" class="qr-icon-btn qr-icon-btn-danger qr-icon-btn-overlay qr-link-card-select" title="@TranslationService["Universe_RemoveFromUniverse"]" aria-label="@TranslationService["Universe_RemoveFromUniverse"]"
+                                @onclick="@(() => RemoveBookAsync(book.Id))" @onclick:stopPropagation="true"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                     </div>
                 }
             </div>
@@ -92,27 +88,27 @@
         @* Añadir sagas (sin universo) y libros sueltos *@
         <div class="row g-3 mt-2">
             <div class="col-12 col-lg-6">
-                <div class="collection-card p-3" style="cursor: default;">
-                    <div class="fw-semibold mb-2"><i class="bi bi-collection me-1"></i> @TranslationService["Universe_AddSeries"]</div>
-                    <input class="form-control form-control-sm mb-2" placeholder="@TranslationService["Universe_SearchSeriesPlaceholder"]" value="@_seriesSearch" @oninput="@(e => SearchSeriesAsync(e.Value?.ToString() ?? ""))" />
+                <div class="qr-card">
+                    <h2 class="qr-section-title">@TranslationService["Universe_AddSeries"]</h2>
+                    <input class="form-control mb-2" placeholder="@TranslationService["Universe_SearchSeriesPlaceholder"]" aria-label="@TranslationService["Universe_SearchSeriesPlaceholder"]" value="@_seriesSearch" @oninput="@(e => SearchSeriesAsync(e.Value?.ToString() ?? ""))" />
                     @foreach (var s in _seriesResults)
                     {
-                        <div class="d-flex justify-content-between align-items-center py-1" @key="s.Id">
-                            <span class="text-truncate">@s.Name <span class="collection-meta">· @TranslationService.Count(s.BookCount, "Count_Books") ·@string.Join(", ", s.Authors)</span></span>
-                            <button class="btn btn-sm btn-outline-primary" @onclick="@(() => AddSeriesAsync(s.Id))">@TranslationService["Common_Add"]</button>
+                        <div class="d-flex justify-content-between align-items-center gap-2 py-1" @key="s.Id">
+                            <span class="text-truncate">@s.Name <span class="qr-muted">· @TranslationService.Count(s.BookCount, "Count_Books") ·@string.Join(", ", s.Authors)</span></span>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AddSeriesAsync(s.Id))">@TranslationService["Common_Add"]</button>
                         </div>
                     }
                 </div>
             </div>
             <div class="col-12 col-lg-6">
-                <div class="collection-card p-3" style="cursor: default;">
-                    <div class="fw-semibold mb-2"><i class="bi bi-book me-1"></i> @TranslationService["Universe_AddStandaloneBook"]</div>
-                    <input class="form-control form-control-sm mb-2" placeholder="@TranslationService["Universe_SearchBookPlaceholder"]" value="@_bookSearch" @oninput="@(e => SearchBooksAsync(e.Value?.ToString() ?? ""))" />
+                <div class="qr-card">
+                    <h2 class="qr-section-title">@TranslationService["Universe_AddStandaloneBook"]</h2>
+                    <input class="form-control mb-2" placeholder="@TranslationService["Universe_SearchBookPlaceholder"]" aria-label="@TranslationService["Universe_SearchBookPlaceholder"]" value="@_bookSearch" @oninput="@(e => SearchBooksAsync(e.Value?.ToString() ?? ""))" />
                     @foreach (var b in _bookResults)
                     {
-                        <div class="d-flex justify-content-between align-items-center py-1" @key="b.Id">
-                            <span class="text-truncate">@b.Title <span class="collection-meta">· @string.Join(", ", b.Authors)@(string.IsNullOrEmpty(b.Series) ? "" : " · " + TranslationService.Format("Universe_InSeries", b.Series))</span></span>
-                            <button class="btn btn-sm btn-outline-primary" @onclick="@(() => AddBookAsync(b.Id))">@TranslationService["Common_Add"]</button>
+                        <div class="d-flex justify-content-between align-items-center gap-2 py-1" @key="b.Id">
+                            <span class="text-truncate">@b.Title <span class="qr-muted">· @string.Join(", ", b.Authors)@(string.IsNullOrEmpty(b.Series) ? "" : " · " + TranslationService.Format("Universe_InSeries", b.Series))</span></span>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => AddBookAsync(b.Id))">@TranslationService["Common_Add"]</button>
                         </div>
                     }
                 </div>
