@@ -51,6 +51,8 @@ builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IAppDbContext>(p
 
 // Registrar HttpClient general
 builder.Services.AddHttpClient();
+// Portadas externas: solo direcciones públicas
+builder.Services.AddHttpClient(RemoteImages.ClientName).ConfigurePrimaryHttpMessageHandler(RemoteImages.CreateHandler);
 
 // Inyectar Metadata Providers
 builder.Services.AddHttpClient<IMetadataProvider, GoogleBooksMetadataProvider>()
@@ -71,7 +73,8 @@ var pluginCatalog = QuimeraReader.API.Plugins.PluginLoader.Register(builder.Serv
 builder.Services.AddSingleton<BookFormatRegistry>();
 builder.Services.AddSingleton<LibraryScanState>();
 builder.Services.AddSingleton<AudioAlignmentQueue>();
-builder.Services.AddScoped<EpubScannerService>();
+builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<EpubScannerService>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(RemoteImages.ClientName)));
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<CoverRepairService>();
 builder.Services.AddScoped<CoverSearchService>();

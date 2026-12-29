@@ -1000,14 +1000,35 @@ public class BooksController : ControllerBase
 
     [Authorize(Policy = Policies.Reader)]
     [HttpPost("{bookId}/epub-locations")]
+    [RequestSizeLimit(MaxEpubLocationsBytes)]
     public async Task<IActionResult> SaveEpubLocations(int bookId, [FromBody] string locationsJson)
     {
+        if (!IsEpubLocations(locationsJson)) return BadRequest("Se esperaba la lista de posiciones del EPUB.");
         var book = await _dbContext.Books.FindAsync(bookId);
         if (book == null) return NotFound();
-        
+        // Las comparten todos los lectores: el primero las calcula y solo un admin puede cambiarlas
+        if (!string.IsNullOrEmpty(book.EpubLocationsCache) && !User.IsAdmin()) return Ok();
+
         book.EpubLocationsCache = locationsJson;
         await _dbContext.SaveChangesAsync();
         return Ok();
+    }
+
+    private const int MaxEpubLocationsBytes = 2 * 1024 * 1024;
+
+    /// <summary>Lo que guarda epub.js (locations.save()): un array JSON de "epubcfi(...)".</summary>
+    private static bool IsEpubLocations(string? json)
+    {
+        if (string.IsNullOrEmpty(json) || json.Length > MaxEpubLocationsBytes) return false;
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array
+                && document.RootElement.GetArrayLength() > 0
+                && document.RootElement.EnumerateArray().All(e => e.ValueKind == System.Text.Json.JsonValueKind.String
+                    && e.GetString() is { } cfi && cfi.StartsWith("epubcfi(", StringComparison.Ordinal) && cfi.EndsWith(')'));
+        }
+        catch (System.Text.Json.JsonException) { return false; }
     }
 
     [Authorize(Policy = Policies.Reader)]
