@@ -10,7 +10,7 @@ public partial class PluginsPanel : ComponentBase, IDisposable
     private const long MaxPackage = 64L * 1024 * 1024;
 
     /// <summary>Un aviso para el usuario: el texto y si salió bien.</summary>
-    [Parameter] public Action<string, bool>? OnMessage { get; set; }
+    [Parameter] public Action<string, bool>? Notify { get; set; }
     [Parameter] public EventCallback OnRestart { get; set; }
 
     private PluginStatus? _status;
@@ -68,11 +68,11 @@ public partial class PluginsPanel : ComponentBase, IDisposable
         try
         {
             _status = await action() ?? _status;
-            OnMessage?.Invoke(TranslationService[successKey], true);
+            Notify?.Invoke(TranslationService[successKey], true);
         }
         catch (Exception ex)
         {
-            OnMessage?.Invoke(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
+            Notify?.Invoke(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -99,7 +99,7 @@ public partial class PluginsPanel : ComponentBase, IDisposable
     {
         if (!e.File.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
-            OnMessage?.Invoke(TranslationService["Settings_PluginInstallNotZip"], false);
+            Notify?.Invoke(TranslationService["Settings_PluginInstallNotZip"], false);
             return Task.CompletedTask;
         }
         return RunAsync(async () =>

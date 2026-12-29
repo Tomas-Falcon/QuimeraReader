@@ -86,7 +86,7 @@
                         {
                             <button type="button" class="btn btn-sm btn-outline-secondary" aria-expanded="@(open ? "true" : "false")" aria-controls="@settingsId"
                                     aria-label="@TranslationService.Format("Settings_PluginSettingsOpen", plugin.Name)" @onclick="@(() => _openSettings = open ? null : plugin.Id)">
-                                <i class="bi bi-gear" aria-hidden="true"></i> @TranslationService["Settings_PluginSettings"]
+                                <i class="bi bi-gear" aria-hidden="true"></i> @TranslationService["Nav_Settings"]
                             </button>
                         }
                         @if (pending != null)
