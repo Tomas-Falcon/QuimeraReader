@@ -155,7 +155,6 @@
   "BookDetails_DeleteAudio": "Borrar Audio",
   "BookDetails_MarkedOffline": "Libro marcado para leer sin conexión.",
   "BookDetails_UnmarkedOffline": "Libro eliminado de descargas automáticas.",
-  "BookDetails_OfflineError": "No se pudo cambiar la disponibilidad sin conexión: {0}",
   "BookDetails_ConfirmDeleteEpub": "¿Seguro que deseas borrar el archivo EPUB de este libro?",
   "BookDetails_EpubDeleted": "Archivo EPUB eliminado.",
   "BookDetails_ConfirmDeleteAudio": "¿Seguro que deseas borrar el Audiolibro de este libro?",

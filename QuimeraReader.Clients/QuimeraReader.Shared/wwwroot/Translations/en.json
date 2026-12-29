@@ -427,7 +427,6 @@
   "BookDetails_DeleteAudio": "Delete Audio",
   "BookDetails_MarkedOffline": "Book marked for offline reading.",
   "BookDetails_UnmarkedOffline": "Book removed from automatic downloads.",
-  "BookDetails_OfflineError": "Could not change offline availability: {0}",
   "BookDetails_ConfirmDeleteEpub": "Are you sure you want to delete the EPUB file for this book?",
   "BookDetails_EpubDeleted": "EPUB file deleted.",
   "BookDetails_ConfirmDeleteAudio": "Are you sure you want to delete the Audiobook for this book?",
