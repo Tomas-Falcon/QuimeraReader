@@ -122,6 +122,7 @@ export function seekAudio(audioElement, time) {
  */
 export async function seekInTrack(audioElement, src, time, play) {
     if (!audioElement) return;
+    stateOf(audioElement).seekTarget = Math.max(0, time); // desde ya: la pista nueva avisa con 0 al cargarse
     const until = Date.now() + 2000;
     while (src && audioElement.getAttribute('src') !== src && Date.now() < until) {
         await new Promise(ok => setTimeout(ok, 20));
