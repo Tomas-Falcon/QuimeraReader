@@ -57,6 +57,15 @@ public static class AppUpdatePolicy
     public static string ApkUrl(AppUpdateManifest manifest) =>
         $"https://github.com/{Repository}/releases/download/{Uri.EscapeDataString(manifest.Tag)}/{Uri.EscapeDataString(manifest.Apk)}";
 
+    /// <summary>¿El paquete descargado es el publicado? Sin sha256 en el manifiesto no se puede verificar: no vale.</summary>
+    public static async Task<bool> MatchesAsync(string path, string? sha256)
+    {
+        if (string.IsNullOrEmpty(sha256)) return false;
+        await using var file = File.OpenRead(path);
+        var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file));
+        return hash.Equals(sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool ShouldAutoCheck(DateTime? lastCheckUtc, DateTime nowUtc) =>
         lastCheckUtc is null || nowUtc - lastCheckUtc.Value >= AutoCheckInterval || lastCheckUtc.Value > nowUtc;
 
