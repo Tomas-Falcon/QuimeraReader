@@ -25,7 +25,8 @@
         <div class="pr-message" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
             <p>@_error</p>
-            <button type="button" class="btn btn-primary pr-ui" @onclick="GoBack">@TranslationService["Common_Back"]</button>
+            <button type="button" class="btn btn-primary pr-ui" @onclick="RetryLoadAsync">@TranslationService["Common_Retry"]</button>
+            <button type="button" class="btn btn-outline-light pr-ui" @onclick="GoBack">@TranslationService["Common_Back"]</button>
         </div>
     }
     else if (_manifest == null)
@@ -197,6 +198,42 @@
         : BookService.GetMediaUrl($"api/media/books/{Book.Id}/pages/{page}");
 
     protected override async Task OnInitializedAsync()
+    {
+        NetworkStateService.OnNetworkStateChanged += OnConnectionChanged;
+        await LoadAsync();
+    }
+
+    private void OnConnectionChanged()
+    {
+        if (!NetworkStateService.IsOffline) _ = InvokeAsync(ReconnectedAsync);
+    }
+
+    private async Task ReconnectedAsync()
+    {
+        if (_error != null) { await RetryLoadAsync(); return; }
+        if (_module == null) return;
+        try { await _module.InvokeVoidAsync("retryPages", _root); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+            Logger.LogDebug(ex, "[PageReader] No se pudieron volver a pedir las páginas");
+        }
+    }
+
+    private bool _retrying;
+
+    private async Task RetryLoadAsync()
+    {
+        if (_retrying || _manifest is { PageCount: > 0 }) return;
+        _retrying = true;
+        _error = null;
+        _manifest = null;
+        StateHasChanged();
+        try { await LoadAsync(); }
+        finally { _retrying = false; }
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
     {
         try { _offline = await OfflinePageStore.GetAsync(Book.Id); }
         catch (Exception ex) { Logger.LogWarning(ex, "[PageReader] No se pudo leer la copia sin conexión del libro {BookId}", Book.Id); }
@@ -519,7 +556,8 @@
     {
         if (!_savePending || _manifest == null || _spreads.Count == 0) return;
         _savePending = false;
-        var location = PageLocation.Format(CurrentFirstPage);
+        // La página ancla, no la primera del pliego: girar el teléfono a doble página no retrocede una
+        var location = PageLocation.Format(_anchorPage);
         var percentage = PageLocation.Percentage(CurrentLastPage, _manifest.PageCount);
         Book.CurrentEpubCfi = location;
         Book.PercentageCompleted = percentage;
@@ -599,6 +637,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        NetworkStateService.OnNetworkStateChanged -= OnConnectionChanged;
         _saveCts?.Cancel();
         await SaveProgressAsync();
         if (_module != null)
