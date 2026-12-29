@@ -197,7 +197,7 @@ public partial class SettingsPanel : ComponentBase
                 }
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el estado del escaneo"); }
     }
 
     public void Dispose()
@@ -560,7 +560,7 @@ public partial class SettingsPanel : ComponentBase
                 (blockers.Count > 0 ? "\n" + string.Join("\n", blockers) : "");
             _resetPlanReady = r.GetProperty("canRun").GetBoolean();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Plan de reinicio cancelado"); }
         catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
         finally
         {
@@ -588,7 +588,7 @@ public partial class SettingsPanel : ComponentBase
             _resetPlanReady = false;
             _resetConfirm = "";
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reinicio cancelado"); }
         catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
         finally
         {
@@ -626,7 +626,7 @@ public partial class SettingsPanel : ComponentBase
             int Get(string name) => r.GetProperty(name).GetInt32();
             _coversStatus = TranslationService.Format("Settings_RepairCoversDone", Get("fromEpub"), Get("fromOnline"), Get("notFound"), Get("alreadyOk"), Get("skippedMissingEpub"));
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reparar portadas cancelado"); }
         catch (Exception ex)
         {
             _coversStatus = TranslationService.Format("Common_Error", ex.Message);
@@ -667,7 +667,7 @@ public partial class SettingsPanel : ComponentBase
                 : TranslationService.Format("Settings_DedupAnalysis", same, missing, Get("transferredUserData"), Get("missingOrphans"), kept, Get("booksWithHash"), Get("totalBooks"));
             _dedupAnalyzed = !apply;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Duplicados cancelado"); }
         catch (Exception ex)
         {
             _dedupStatus = TranslationService.Format("Common_Error", ex.Message);

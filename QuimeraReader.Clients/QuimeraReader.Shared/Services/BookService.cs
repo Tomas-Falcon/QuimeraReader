@@ -449,7 +449,7 @@ public class BookService : IBookService
                     .ToList();
                 if (localCats.Count > 0) return localCats;
             }
-            catch { }
+            catch (Exception ignored) { ClientLog.Swallowed(ignored, "Categorías de los libros descargados"); }
         }
 
         return _categoriesCache ?? Enumerable.Empty<Category>();
@@ -498,7 +498,7 @@ public class BookService : IBookService
         // Sin servidor: los guardados y los de los libros descargados (con Id negativo, que no choca con los reales)
         var known = stored.Select(a => a.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         List<Book> downloaded = new();
-        try { if (DownloadsReady.IsCompleted && GetLocalRepo() is { } repo) downloaded = await repo.GetOfflineBooksAsync(); } catch { }
+        try { if (DownloadsReady.IsCompleted && GetLocalRepo() is { } repo) downloaded = await repo.GetOfflineBooksAsync(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Autores de los libros descargados"); }
         var local = downloaded.SelectMany(b => b.Authors, (b, name) => (Book: b, Name: name))
             .Where(x => !string.IsNullOrWhiteSpace(x.Name) && !known.Contains(x.Name))
             .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
@@ -548,7 +548,7 @@ public class BookService : IBookService
                         return localBook.SyncMapJson;
                     }
                 }
-                catch { }
+                catch (Exception ignored) { ClientLog.Swallowed(ignored, "Leer el mapa de sincronización local"); }
             }
             return string.Empty;
         }
@@ -599,7 +599,7 @@ public class BookService : IBookService
                 {
                     await localRepo.UpdateProgressAsync(bookId, epubCfi ?? "", audioPosition, percentage, audioTrackNumber);
                 }
-                catch { }
+                catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar el progreso en local"); }
             }
 
             var request = new UpdatePositionRequest { CurrentEpubCfi = epubCfi, CurrentAudioPosition = audioPosition, PercentageCompleted = percentage, CurrentAudioTrackNumber = audioTrackNumber, ReadAt = readAt };
@@ -780,7 +780,7 @@ public class BookService : IBookService
             var repo = GetLocalRepo();
             if (repo != null)
             {
-                try { await repo.SyncAnnotationsAsync(bookId, list); } catch { }
+                try { await repo.SyncAnnotationsAsync(bookId, list); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar en la base local"); }
             }
             return list;
         }
@@ -790,7 +790,7 @@ public class BookService : IBookService
             var localRepo = GetLocalRepo();
             if (localRepo != null) 
             {
-                try { return await localRepo.GetAnnotationsAsync(bookId); } catch { }
+                try { return await localRepo.GetAnnotationsAsync(bookId); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar en la base local"); }
             }
             return new();
         }
@@ -923,7 +923,7 @@ public class BookService : IBookService
                     await localRepo.SaveBookAsync(localBook);
                 }
             }
-            catch { }
+            catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar las posiciones del EPUB en local"); }
         }
 
         if (_networkState.IsOffline) return;

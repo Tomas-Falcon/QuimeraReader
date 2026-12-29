@@ -70,7 +70,7 @@
             var res = await BookService.GetBooksAsync(page: 1, pageSize: 20, search: _search);
             _books = res.Items.ToList();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Buscar libros para elegir"); }
         finally
         {
             _isLoading = false;

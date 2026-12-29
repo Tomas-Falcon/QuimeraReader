@@ -288,7 +288,7 @@
     {
         if (_module == null) return;
         try { await _module.InvokeVoidAsync("setMode", _root, IsCascade ? "cascade" : "paged", _anchorPage); }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { ClientLog.Swallowed(ex, "Cambiar el modo de lectura"); }
     }
 
     private sealed record ViewportSize(double Width, double Height);
@@ -343,7 +343,7 @@
         StateHasChanged();
         if (_module != null)
         {
-            try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException) { }
+            try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException ignored) { ClientLog.Swallowed(ignored, "Mover el visor de páginas"); }
         }
         ScheduleSave(TimeSpan.FromSeconds(1.5));
     }
@@ -354,7 +354,7 @@
         StateHasChanged();
         if (_module != null)
         {
-            try { await _module.InvokeVoidAsync("scrollToPage", _root, page); } catch (JSException) { }
+            try { await _module.InvokeVoidAsync("scrollToPage", _root, page); } catch (JSException ignored) { ClientLog.Swallowed(ignored, "Mover el visor de páginas"); }
         }
         ScheduleSave(TimeSpan.FromSeconds(1.5));
     }
@@ -482,19 +482,19 @@
         if (_module == null) return;
         // En cascada cambia el ancho de la columna: se vuelve a la página que se estaba leyendo
         if (IsCascade) _syncModeAfterRender = true;
-        else { try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException) { } }
+        else { try { await _module.InvokeVoidAsync("resetView", _root); } catch (JSException ignored) { ClientLog.Swallowed(ignored, "Ajustar el visor de páginas"); } }
     }
 
     private async Task ZoomAsync(double factor)
     {
         if (_module == null) return;
-        try { await _module.InvokeVoidAsync("zoomBy", _root, factor); } catch (JSException) { }
+        try { await _module.InvokeVoidAsync("zoomBy", _root, factor); } catch (JSException ignored) { ClientLog.Swallowed(ignored, "Cambiar el zoom"); }
     }
 
     private async Task SavePreferenceAsync(string key, string value)
     {
         if (_module == null) return;
-        try { await _module.InvokeVoidAsync("writePreference", key, value); } catch (JSException) { }
+        try { await _module.InvokeVoidAsync("writePreference", key, value); } catch (JSException ignored) { ClientLog.Swallowed(ignored, "Guardar una preferencia de lectura"); }
     }
 
     // El progreso se guarda al rato de dejar de pasar páginas (no en cada una) y siempre al salir
@@ -511,7 +511,7 @@
                 await Task.Delay(delay, token);
                 await InvokeAsync(SaveProgressAsync);
             }
-            catch (TaskCanceledException) { }
+            catch (TaskCanceledException ignored) { ClientLog.Swallowed(ignored, "Guardar el progreso con retraso"); }
         });
     }
 
@@ -608,13 +608,13 @@
                 await _module.InvokeVoidAsync("dispose", _root);
                 await _module.DisposeAsync();
             }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { ClientLog.Swallowed(ex, "Soltar el visor de páginas"); }
         }
         // Web: las páginas sin conexión son URL blob: que hay que liberar al salir
         if (_offline?.Urls.FirstOrDefault()?.StartsWith("blob:") == true)
         {
             try { await JS.InvokeVoidAsync("quimeraIndexedDb.releaseFileUrls", Book.Id); }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { ClientLog.Swallowed(ex, "Soltar las páginas guardadas"); }
         }
         _dotnet?.Dispose();
     }
