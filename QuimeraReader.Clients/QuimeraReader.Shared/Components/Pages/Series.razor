@@ -14,6 +14,8 @@
         </div>
     </div>
 
+    <SeriesMergeSuggestions OnMerged="LoadAsync" />
+
     @if (_series == null)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />

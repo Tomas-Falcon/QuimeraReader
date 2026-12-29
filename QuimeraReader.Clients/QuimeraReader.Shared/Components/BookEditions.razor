@@ -1,0 +1,116 @@
+@* Otras ediciones de la misma obra. Un administrador puede enlazarlas y soltarlas *@
+@inherits LocalizedComponentBase
+@inject CollectionsService Collections
+@inject IBookService BookService
+@inject ToastService ToastService
+@inject AuthStateService Auth
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+@if (_editions.Count > 0 || (Auth.IsAdmin && !IsOffline))
+{
+    <div class="mt-4">
+        @if (_editions.Count > 0)
+        {
+            <h6><i class="bi bi-journals me-2" aria-hidden="true"></i>@TranslationService["Editions_Title"]</h6>
+            <ul class="list-unstyled mb-2">
+                @foreach (var book in _editions)
+                {
+                    <li @key="book.Id"><a href="@($"book/{book.Id}")">@book.Title</a> <span class="text-muted">@string.Join(", ", book.Authors)</span></li>
+                }
+            </ul>
+        }
+        @if (Auth.IsAdmin && !IsOffline)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="@(() => _linking = !_linking)">@TranslationService["Editions_Link"]</button>
+                @if (_editions.Count > 0)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="@(() => RunAsync(() => Collections.UnlinkEditionAsync(BookId)))">@TranslationService["Editions_Unlink"]</button>
+                }
+            </div>
+            @if (_linking)
+            {
+                <input class="form-control form-control-sm mt-2" placeholder="@TranslationService["Editions_Search"]" aria-label="@TranslationService["Editions_Search"]" value="@_search" @oninput="SearchAsync" />
+                @foreach (var book in _results)
+                {
+                    <button type="button" class="btn btn-sm btn-link d-block text-start" disabled="@_busy" @key="book.Id" @onclick="@(() => LinkAsync(book.Id))">@book.Title · @string.Join(", ", book.Authors)</button>
+                }
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public int BookId { get; set; }
+
+    private List<SeriesBook> _editions = new();
+    private List<Book> _results = new();
+    private int _loadedId;
+    private bool _linking;
+    private bool _busy;
+    private string _search = "";
+    private CancellationTokenSource? _debounce;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == BookId) return;
+        _loadedId = BookId;
+        _editions = new();
+        ResetSearch();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var id = BookId;
+        List<SeriesBook> found;
+        try { found = await Collections.GetEditionsAsync(id); }
+        catch { return; } // Servidor anterior o sin conexión: la ficha se ve igual sin ellas
+        if (id == BookId) _editions = found;
+    }
+
+    private void ResetSearch()
+    {
+        _linking = false;
+        _search = "";
+        _results = new();
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? "";
+        _debounce?.Cancel();
+        var debounce = _debounce = new CancellationTokenSource();
+        try { await Task.Delay(300, debounce.Token); } catch (TaskCanceledException) { return; }
+        try
+        {
+            var found = string.IsNullOrWhiteSpace(_search) ? new() : (await BookService.GetBooksAsync(1, 8, _search.Trim())).Data.ToList();
+            if (!debounce.IsCancellationRequested) _results = found.Where(b => b.Id != BookId && _editions.All(o => o.Id != b.Id)).ToList();
+        }
+        catch { ToastService.ShowError(TranslationService["Common_LoadErrorTitle"]); }
+    }
+
+    private async Task LinkAsync(int otherId)
+    {
+        if (await RunAsync(() => Collections.LinkEditionAsync(BookId, otherId))) ResetSearch();
+    }
+
+    private async Task<bool> RunAsync(Func<Task> change)
+    {
+        _busy = true;
+        try
+        {
+            await change();
+            await LoadAsync();
+            return true;
+        }
+        catch
+        {
+            ToastService.ShowError(TranslationService["Common_SaveError"]);
+            return false;
+        }
+        finally { _busy = false; }
+    }
+
+    protected override void Dispose(bool disposing) => _debounce?.Cancel();
+}

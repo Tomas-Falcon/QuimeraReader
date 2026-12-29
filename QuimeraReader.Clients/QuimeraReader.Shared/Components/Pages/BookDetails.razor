@@ -246,6 +246,8 @@ else
                         }
                     </div>
 
+                    <BookEditions BookId="@_book.Id" />
+
                     <div class="mt-4 pt-4" style="border-top: 1px solid var(--qr-border);">
                         @if (_book.IsUnavailable || !_book.CanGoOffline)
                         {
