@@ -284,7 +284,7 @@ public sealed class SharedFileInbox
         {
             SharedFile? file = null;
             try { file = JsonSerializer.Deserialize<SharedFile>(File.ReadAllText(Path.Combine(folder, EntryName))); }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { /* sin ficha válida: se borra debajo */ }
 
             if (file != null && file.Id == Path.GetFileName(folder) && DateTime.UtcNow - file.ReceivedAt < MaxAge && File.Exists(PathOf(file)))
                 _files[file.Id] = file;

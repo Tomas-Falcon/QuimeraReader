@@ -171,12 +171,15 @@ else if (_items.Count > 0)
         try
         {
             foreach (var (name, reason) in _inbox!.TakeRejected())
-                ToastService.ShowError($"{name}: {TranslationService[reason switch
+            {
+                var text = reason switch
                 {
-                    ShareRejection.TooLarge => "Upload_TooLarge",
-                    ShareRejection.NoSpace => "Share_NoSpace",
-                    _ => "Share_Unreadable",
-                }]}");
+                    ShareRejection.TooLarge => TranslationService["Upload_TooLarge"],
+                    ShareRejection.NoSpace => TranslationService["Share_NoSpace"],
+                    _ => TranslationService["Share_Unreadable"],
+                };
+                ToastService.ShowError($"{name}: {text}");
+            }
 
             // Sin conexión vale el último usuario que se guardó en el dispositivo
             bool? isAdmin = Auth.Status is AuthStatus.LoggedIn or AuthStatus.Offline ? Auth.User?.IsAdmin : null;
