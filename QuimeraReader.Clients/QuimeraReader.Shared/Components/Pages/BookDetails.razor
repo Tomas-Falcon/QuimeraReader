@@ -339,6 +339,7 @@ else
         if (_loadedId == Id) return;
         _loadedId = Id;
         _book = null;
+        _isLoading = true;
         _menuOpen = false;
         await LoadBookAsync();
     }
@@ -366,7 +367,9 @@ else
             _isLoading = true;
         }
 
-        var freshBook = await BookService.GetBookAsync(Id);
+        var id = Id;
+        var freshBook = await BookService.GetBookAsync(id);
+        if (id != Id) return;
         if (freshBook != null)
         {
             _book = freshBook;
