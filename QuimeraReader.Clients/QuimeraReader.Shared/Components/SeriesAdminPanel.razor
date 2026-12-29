@@ -47,7 +47,7 @@
                 <div class="d-flex flex-column gap-1 mb-2" style="max-height: 240px; overflow-y: auto;">
                     @foreach (var book in _chapters)
                     {
-                        <label class="d-flex align-items-center gap-2" @key="book.Id">
+                        <label class="d-flex align-items-center gap-2 py-1" @key="book.Id">
                             <input type="checkbox" class="form-check-input mt-0" checked="@_selected.Contains(book.Id)" @onchange="@(e => Toggle(book.Id, e.Value is true))" />
                             <span class="text-truncate">@CollectionBookTile.NumberLabel(TranslationService, book) · @book.Title</span>
                         </label>

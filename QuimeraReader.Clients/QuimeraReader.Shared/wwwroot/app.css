@@ -1563,6 +1563,7 @@ body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-d
 }
 
 /* ---------- Formularios ---------- */
+.form-check-input:not(:checked) { border-color: var(--qr-border-control); }
 .form-control,
 .form-select {
     min-height: 40px;
