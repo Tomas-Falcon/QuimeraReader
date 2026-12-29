@@ -143,6 +143,7 @@ public record ScanStatus
     public int TotalFilesFound { get; set; }
     public int FilesProcessed { get; set; }
     public string CurrentFile { get; set; } = string.Empty;
+    public List<string> UnavailableFolders { get; set; } = new();
 }
 
 public class BulkStatusUpdateRequest

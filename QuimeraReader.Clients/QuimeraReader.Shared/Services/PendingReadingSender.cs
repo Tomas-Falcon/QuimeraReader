@@ -40,9 +40,21 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
     {
         get
         {
+            if (SessionOwner is { } owner) return owner;
+            // Lo hecho justo después de caducar la sesión sigue siendo de quien leía; se envía cuando vuelva a entrar
+            return http.BaseAddress?.AbsoluteUri is { } address ? pending.LastOwnerOn(address) : null;
+        }
+    }
+
+    private PendingOwner? SessionOwner
+    {
+        get
+        {
             if (http.BaseAddress?.AbsoluteUri is not { } address || UserId is not { } user) return null;
             pending.ClaimUnowned(address);
-            return new PendingOwner(address, user);
+            var owner = new PendingOwner(address, user);
+            pending.Remember(owner);
+            return owner;
         }
     }
 
@@ -149,7 +161,11 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
 
     public async Task FlushAsync()
     {
-        if (Owner is not { } user) return;
+        if (SessionOwner is not { } user)
+        {
+            if (Owner is { } away && pending.Count(away) > 0) pending.MarkWaiting();
+            return;
+        }
         if (network.IsOffline)
         {
             if (pending.Count(user) > 0) pending.MarkWaiting();

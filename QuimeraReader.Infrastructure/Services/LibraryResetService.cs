@@ -132,7 +132,7 @@ public class LibraryResetService
     public async Task<Result> RunAsync(Action<string> phase, Action<int> progress, CancellationToken cancellationToken = default)
     {
         var result = new Result { Plan = await PlanAsync(cancellationToken) };
-        if (!result.Plan.CanRun) throw new InvalidOperationException(string.Join(" ", result.Plan.Blockers));
+        if (!result.Plan.CanRun) throw new QuimeraReader.Application.Common.LibraryResetBlockedException(string.Join(" ", result.Plan.Blockers));
 
         _scanState.Paused = true;
         try
@@ -181,6 +181,9 @@ public class LibraryResetService
             {
                 result.Restore = await _backup.RestoreAsync(zipFile, isZip: true, cancellationToken);
             }
+            // Lo que ya volvió con el ZIP no queda pendiente: si no, la próxima pasada desharía lo que el usuario cambie
+            await BackupService.SavePendingRestoreAsync(_db, result.Restore.Remaining);
+            if (!File.Exists(result.PendingRestore)) result.PendingRestore = null;
 
             phase("Reimportando EPUB de la biblioteca");
             int done = 0;

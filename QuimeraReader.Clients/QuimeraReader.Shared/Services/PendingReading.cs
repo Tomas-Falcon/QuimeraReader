@@ -37,6 +37,15 @@ public sealed class PendingReading
         public List<Known> KnownReadAt { get; set; } = [];
     }
 
+    private readonly Dictionary<string, PendingOwner> _lastOwners = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Último usuario que entró en ese servidor: suyo es lo que se guarde justo después de caducar su sesión. Al entrar
+    /// otro lo sustituye, y nunca vale para un servidor distinto.
+    /// </summary>
+    public PendingOwner? LastOwnerOn(string server) { lock (_lock) return _lastOwners.TryGetValue(server.TrimEnd('/'), out var owner) ? owner : null; }
+    public void Remember(PendingOwner owner) { lock (_lock) _lastOwners[owner.Server.TrimEnd('/')] = owner; }
+
     private const int MaxSessions = 200;
     private readonly object _lock = new();
     private readonly Func<string?>? _read;

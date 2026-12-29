@@ -70,7 +70,7 @@ public class MaintenanceJobRunner
             }
             catch (Exception ex)
             {
-                error = ex.Message;
+                error = QuimeraReader.Application.Common.IUserFacingError.MessageFor(ex);
                 _logger.LogError(ex, "Error en el trabajo de mantenimiento {Job}", name);
             }
             finally

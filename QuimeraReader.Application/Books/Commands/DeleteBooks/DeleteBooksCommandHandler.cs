@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using QuimeraReader.Application.Common;
 using QuimeraReader.Application.Interfaces;
 using QuimeraReader.Domain.Entities;
 
@@ -15,8 +17,11 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 {
     private readonly IAppDbContext _dbContext;
 
-    public DeleteBooksCommandHandler(IAppDbContext dbContext)
+    private readonly ILogger<DeleteBooksCommandHandler>? _logger;
+
+    public DeleteBooksCommandHandler(IAppDbContext dbContext, ILogger<DeleteBooksCommandHandler>? logger = null)
     {
+        _logger = logger;
         _dbContext = dbContext;
     }
 
@@ -39,59 +44,74 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 
     private async Task DeleteBooksInternalAsync(List<Book> books, CancellationToken cancellationToken)
     {
-        var dirsToDelete = new HashSet<string>();
+        var settings = await _dbContext.SystemSettings
+            .Where(s => s.Key == "LibraryRootPath" || s.Key == "IncomingScanFolder" || s.Key == "IngestionMode")
+            .ToDictionaryAsync(s => s.Key, s => s.Value, cancellationToken);
+        var libraryRoot = settings.GetValueOrDefault("LibraryRootPath");
+        if (string.IsNullOrWhiteSpace(libraryRoot)) libraryRoot = LibraryPathUtils.DefaultLibraryRoot;
+        var incoming = settings.GetValueOrDefault("IncomingScanFolder");
+        bool leaveInPlace = settings.GetValueOrDefault("IngestionMode") == "LeaveInPlace";
 
-        foreach (var book in books)
+        // Todo lo que copia la app está en la biblioteca: lo de fuera son originales del usuario y no se toca
+        bool CanDelete(string path)
         {
-            if (!string.IsNullOrEmpty(book.SourceFilePath) && File.Exists(book.SourceFilePath))
-                try { File.Delete(book.SourceFilePath); } catch { }
-            
-            if (!string.IsNullOrEmpty(book.EpubFilePath) && File.Exists(book.EpubFilePath))
-                try { File.Delete(book.EpubFilePath); } catch { }
-            
-            if (!string.IsNullOrEmpty(book.CoverImagePath) && File.Exists(book.CoverImagePath))
-                try { File.Delete(book.CoverImagePath); } catch { }
-
-            if (book.AudioTracks != null)
-            {
-                foreach (var track in book.AudioTracks)
-                {
-                    if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
-                        try { File.Delete(track.FilePath); } catch { }
-                }
-            }
-
-            string? bookDir = null;
-            if (!string.IsNullOrEmpty(book.CoverImagePath)) bookDir = Path.GetDirectoryName(book.CoverImagePath);
-            else if (!string.IsNullOrEmpty(book.EpubFilePath)) bookDir = Path.GetDirectoryName(book.EpubFilePath);
-            else if (book.AudioTracks != null && book.AudioTracks.Any()) bookDir = Path.GetDirectoryName(book.AudioTracks.First().FilePath);
-            
-            if (!string.IsNullOrEmpty(bookDir)) dirsToDelete.Add(bookDir);
+            if (!LibraryPathUtils.IsStrictlyUnder(path, libraryRoot)) return false;
+            if (!leaveInPlace || string.IsNullOrWhiteSpace(incoming)) return true;
+            // Una carpeta de entrada dentro de la biblioteca (o la misma) también guarda originales
+            return LibraryPathUtils.IsStrictlyUnder(libraryRoot, incoming) || !LibraryPathUtils.IsStrictlyUnder(path, incoming);
         }
+
+        var files = books
+            .SelectMany(b => b.AudioTracks.Select(t => t.FilePath).Append(b.EpubFilePath).Append(b.CoverImagePath))
+            .OfType<string>()
+            .Where(p => p.Length > 0 && Path.IsPathRooted(p) && CanDelete(p))
+            .Distinct()
+            .ToList();
 
         _dbContext.Books.RemoveRange(books);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         await CleanupOrphansAsync(cancellationToken);
 
-        foreach (var dir in dirsToDelete)
+        // Los libros ya no están en la base de datos: lo que siga referenciado es de otro libro
+        var usedByOthers = new HashSet<string>();
+        foreach (var chunk in files.Chunk(500))
         {
-            if (Directory.Exists(dir))
+            usedByOthers.UnionWith(await _dbContext.Books.Where(b => chunk.Contains(b.EpubFilePath)).Select(b => b.EpubFilePath).ToListAsync(cancellationToken));
+            usedByOthers.UnionWith(await _dbContext.Books.Where(b => b.CoverImagePath != null && chunk.Contains(b.CoverImagePath)).Select(b => b.CoverImagePath!).ToListAsync(cancellationToken));
+            usedByOthers.UnionWith(await _dbContext.BookAudioTracks.Where(t => chunk.Contains(t.FilePath)).Select(t => t.FilePath).ToListAsync(cancellationToken));
+        }
+
+        foreach (var file in files.Where(f => !usedByOthers.Contains(f)))
+        {
+            TryDelete(file);
+        }
+
+        // Carpetas del libro, la saga y el autor: solo si quedaron vacías (así nunca se lleva lo de otro libro)
+        foreach (var file in files)
+        {
+            var dir = Path.GetDirectoryName(file);
+            for (int level = 0; level < 3 && dir != null && CanDelete(dir); level++, dir = Path.GetDirectoryName(dir))
             {
-                try 
+                try
                 {
-                    Directory.Delete(dir, true);
-                    var parentDir = Directory.GetParent(dir)?.FullName;
-                    if (parentDir != null && Directory.Exists(parentDir) && !Directory.EnumerateFileSystemEntries(parentDir).Any())
-                    {
-                        Directory.Delete(parentDir);
-                        var grandParentDir = Directory.GetParent(parentDir)?.FullName;
-                        if (grandParentDir != null && Directory.Exists(grandParentDir) && !Directory.EnumerateFileSystemEntries(grandParentDir).Any())
-                            Directory.Delete(grandParentDir);
-                    }
-                } catch { }
+                    if (!Directory.Exists(dir)) continue;
+                    if (Directory.EnumerateFileSystemEntries(dir).Any()) break;
+                    Directory.Delete(dir);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger?.LogWarning(ex, "No se pudo borrar la carpeta {Folder}", dir);
+                    break;
+                }
             }
         }
+    }
+
+    private void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger?.LogWarning(ex, "No se pudo borrar {File}", path); }
     }
 
     private async Task CleanupOrphansAsync(CancellationToken cancellationToken)
@@ -107,7 +127,7 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var orphanedUniverses = await _dbContext.Universes.Where(u => !u.Series.Any()).ToListAsync(cancellationToken);
+        var orphanedUniverses = await _dbContext.Universes.Where(u => !u.Series.Any() && !u.Books.Any()).ToListAsync(cancellationToken);
         if (orphanedUniverses.Any()) _dbContext.Universes.RemoveRange(orphanedUniverses);
 
         await _dbContext.SaveChangesAsync(cancellationToken);

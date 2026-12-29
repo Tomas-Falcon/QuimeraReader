@@ -23,6 +23,10 @@ public class LibraryScanBackgroundService : BackgroundService
     private readonly HashSet<string> _attemptedFiles = new();
     /// <summary>Lo que quedaba al cancelar: no se importa solo, espera a que se pida otro escaneo.</summary>
     private readonly HashSet<string> _cancelledFiles = new();
+    /// <summary>Un archivo tocado hace menos de esto puede estar copiándose todavía.</summary>
+    private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(30);
+    /// <summary>Tamaño con que se vio en la pasada anterior cada archivo que aún se estaba copiando.</summary>
+    private Dictionary<string, long> _unsettledFiles = new();
 
     public LibraryScanBackgroundService(IServiceProvider serviceProvider, ILogger<LibraryScanBackgroundService> logger, LibraryScanState scanState)
     {
@@ -53,7 +57,8 @@ public class LibraryScanBackgroundService : BackgroundService
             if (requested) _scanState.IsScanning = false;
 
             // Descansar 5 minutos antes de volver a comprobar si hay archivos nuevos
-            await _scanState.WaitForRequestAsync(TimeSpan.FromMinutes(5), stoppingToken);
+            // (o uno, si quedó alguno a medio copiar)
+            await _scanState.WaitForRequestAsync(TimeSpan.FromMinutes(_unsettledFiles.Count > 0 ? 1 : 5), stoppingToken);
         }
     }
 
@@ -65,6 +70,7 @@ public class LibraryScanBackgroundService : BackgroundService
         int batchSize;
         HashSet<string> processedSources;
         HashSet<string> processedAudios;
+        Dictionary<string, DateTime> failedSources;
 
         // Fase 1: Leer configuración y estado actual de la BD
         using (var scope = _serviceProvider.CreateScope())
@@ -72,9 +78,17 @@ public class LibraryScanBackgroundService : BackgroundService
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             
             var setting = await dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "IncomingScanFolder", stoppingToken);
-            if (setting == null || string.IsNullOrWhiteSpace(setting.Value) || !Directory.Exists(setting.Value))
+            if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
+            {
+                _scanState.UnavailableFolders = [];
                 return;
+            }
             scanFolder = setting.Value;
+            if (!FolderAccess.CanRead(scanFolder))
+            {
+                ReportUnavailable([scanFolder]);
+                return;
+            }
 
             var batchSizeSetting = await dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "ScanBatchSize", stoppingToken);
             batchSize = int.TryParse(batchSizeSetting?.Value, out int parsedSize) ? parsedSize : 100;
@@ -83,6 +97,7 @@ public class LibraryScanBackgroundService : BackgroundService
             processedSources = new HashSet<string>(sourcesList);
             // También los duplicados ignorados y los EPUB que fallaron: no volver a leerlos en cada escaneo
             processedSources.UnionWith(await dbContext.ScannedSourceFiles.Select(f => f.Path).ToListAsync(stoppingToken));
+            failedSources = await dbContext.ScannedSourceFiles.Where(f => f.Outcome == "Error").ToDictionaryAsync(f => f.Path, f => f.ScannedAt, stoppingToken);
             
             var audiosList = await dbContext.BookAudioTracks.Where(t => t.FilePath != null).Select(t => t.FilePath!).ToListAsync(stoppingToken);
             processedAudios = new HashSet<string>(audiosList);
@@ -94,12 +109,23 @@ public class LibraryScanBackgroundService : BackgroundService
         string[] epubExtensions = new[] { ".epub" }.Concat(formats?.Extensions ?? []).Select(e => e.ToLowerInvariant()).Distinct().ToArray();
         string[] audioExtensions = { ".mp3", ".m4b", ".m4a", ".wav" };
         
-        var rawFiles = Directory.GetFiles(scanFolder, "*.*", SearchOption.AllDirectories)
+        var unavailable = new List<string>();
+        var rawFiles = FolderAccess.ListFiles(scanFolder, unavailable)
                                 .Where(f => epubExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) || audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                                 .ToArray();
 
+        ReportUnavailable(unavailable);
+
+        // Un EPUB que falló se vuelve a intentar si el archivo ha cambiado desde entonces (p. ej. estaba a medio copiar)
+        foreach (var file in rawFiles.Where(f => failedSources.TryGetValue(f, out var scannedAt) && ChangedSince(f, scannedAt)))
+        {
+            processedSources.Remove(file);
+            _attemptedFiles.Remove(file);
+        }
+
         var pendingFiles = rawFiles.Where(f => !processedSources.Contains(f) && !processedAudios.Contains(f) && !_attemptedFiles.Contains(f) && !_cancelledFiles.Contains(f)).ToArray();
 
+        pendingFiles = WithoutUnsettled(pendingFiles);
         if (pendingFiles.Length == 0) return;
 
         // Con un escaneo pedido, una cancelación que llegue antes de empezar también vale; la de otra tarea, no
@@ -134,6 +160,49 @@ public class LibraryScanBackgroundService : BackgroundService
         }
     }
 
+    private void ReportUnavailable(IReadOnlyList<string> folders)
+    {
+        // Se comprueba cada 5 minutos: solo se registra cuando cambia
+        foreach (var folder in folders.Except(_scanState.UnavailableFolders))
+            _logger.LogWarning("No se puede leer la carpeta de entrada {Folder}. Sus libros se conservan; se volverá a intentar.", folder);
+        _scanState.UnavailableFolders = folders;
+    }
+
+    /// <summary>El archivo no se pudo leer ahora (disco desconectado, archivo en uso), que no es lo mismo que estar corrupto.</summary>
+    private static bool IsTemporaryFailure(Exception ex, string file) =>
+        !File.Exists(file) || (FolderAccess.IsAccessError(ex) && ex is not EndOfStreamException);
+
+    private static bool ChangedSince(string path, DateTime scannedAtUtc)
+    {
+        // Una fecha futura no cuenta: se reintentaría en cada pasada
+        var written = File.GetLastWriteTimeUtc(path);
+        return written > scannedAtUtc && written <= DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que cambiaron de tamaño desde la pasada anterior) y los
+    /// que se llaman igual que uno de ellos: importar el EPUB se llevaría su audio incompleto. Se miran en la próxima pasada.
+    /// </summary>
+    private string[] WithoutUnsettled(string[] files)
+    {
+        var now = DateTime.UtcNow;
+        var unsettled = new Dictionary<string, long>();
+        foreach (var file in files)
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists) continue;
+            if (info.LinkTarget != null && info.ResolveLinkTarget(returnFinalTarget: true) is FileInfo { Exists: true } target) info = target;
+            bool recent = (now - info.LastWriteTimeUtc).Duration() < SettleTime;
+            if (recent || (_unsettledFiles.TryGetValue(file, out var before) && before != info.Length)) unsettled[file] = info.Length;
+        }
+        _unsettledFiles = unsettled;
+        if (unsettled.Count == 0) return files;
+
+        _logger.LogInformation("{Count} archivos todavía se están copiando: se dejan para la próxima pasada", unsettled.Count);
+        var names = unsettled.Keys.Select(f => Path.ChangeExtension(f, null)).ToHashSet();
+        return files.Where(f => !names.Contains(Path.ChangeExtension(f, null)!)).ToArray();
+    }
+
     private async Task ProcessBatchFilesAsync(string[] files, string scanFolder, string[] epubExtensions, string[] audioExtensions, CancellationToken stoppingToken)
     {
         using var scope = _serviceProvider.CreateScope();
@@ -148,6 +217,11 @@ public class LibraryScanBackgroundService : BackgroundService
         foreach (var file in files)
         {
             if (stoppingToken.IsCancellationRequested || _scanState.Paused || _scanState.CancelRequested) break;
+            if (!FolderAccess.CanRead(scanFolder))
+            {
+                ReportUnavailable([scanFolder]);
+                break;
+            }
             _scanState.CurrentFile = Path.GetFileName(file);
             // Recordar el archivo durante la vida del proceso: duplicados y EPUB corruptos no se reintentan en bucle
             _attemptedFiles.Add(file);
@@ -247,12 +321,15 @@ public class LibraryScanBackgroundService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error escaneando el archivo {file}");
-                if (epubExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
+                _logger.LogError(ex, "Error escaneando el archivo {File}", file);
+                if (!File.Exists(file)) _attemptedFiles.Remove(file); // si vuelve su disco, se importa
+                if (IsTemporaryFailure(ex, file)) dbContext.ChangeTracker.Clear();
+                else if (epubExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
                 {
                     // Un EPUB corrupto no se reintenta en cada arranque
                     dbContext.ChangeTracker.Clear();
-                    try { await RecordScannedFileAsync(dbContext, file, null, null, "Error", stoppingToken); } catch { }
+                    try { await RecordScannedFileAsync(dbContext, file, null, null, "Error", stoppingToken); }
+                    catch (Exception recordEx) when (recordEx is not OperationCanceledException) { _logger.LogWarning(recordEx, "No se pudo anotar el fallo de {File}", file); }
                 }
             }
             finally
@@ -272,25 +349,14 @@ public class LibraryScanBackgroundService : BackgroundService
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var path = BackupService.PendingRestorePath(dbContext);
-            if (!File.Exists(path)) return;
-
-            var backup = scope.ServiceProvider.GetRequiredService<BackupService>();
-            BackupService.RestoreReport report;
-            await using (var stream = File.OpenRead(path))
-            {
-                report = await backup.RestoreAsync(stream, isZip: false, stoppingToken);
-            }
+            var report = await scope.ServiceProvider.GetRequiredService<BackupService>().ApplyPendingRestoreAsync(stoppingToken);
+            if (report == null) return;
 
             _logger.LogInformation("Restauración pendiente: {Found} de {Total} libros encontrados, {Pending} universos sin completar",
                 report.BooksInBackup - report.NotFound.Count, report.BooksInBackup, report.UniversesPending);
 
-            if (report.NotFound.Count == 0 && report.UniversesPending == 0)
-            {
-                File.Move(path, Path.Combine(Path.GetDirectoryName(path)!, $"pending-restore.applied-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"));
+            if (report.Remaining.Books.Count == 0 && report.Remaining.Universes.Count == 0)
                 _logger.LogInformation("Restauración pendiente completada.");
-            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

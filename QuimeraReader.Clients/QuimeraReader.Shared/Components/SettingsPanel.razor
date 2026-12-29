@@ -108,44 +108,7 @@
                         <h2 class="qr-section-title"><RadzenIcon Icon="smart_toy" /> @TranslationService["Settings_AIAndTranscription"]</h2>
                         <p class="text-muted small mb-4">@TranslationService["Settings_AIAndTranscriptionDesc"]</p>
 
-                        <div class="mb-4">
-                            <RadzenLabel Text="@TranslationService["Settings_WhisperExecutionMode"]" class="fw-bold mb-2 d-block" />
-                            <RadzenDropDown @bind-Value="_whisperMode" Data="@_whisperModes" TextProperty="Text" ValueProperty="Value" class="w-100 mb-3" />
-
-                            @if (_whisperMode == "LocalServer")
-                            {
-                                <div class="p-3 qr-surface-2 rounded mt-2">
-                                    <h6 class="fw-bold"><RadzenIcon Icon="dns" /> @TranslationService["Settings_LocalConfigWhisper"]</h6>
-                                    <p class="text-muted small">@TranslationService["Settings_LocalConfigWhisperDesc"]</p>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_BaseModelPath"]" class="small d-block mb-1" />
-                                        <div class="d-flex flex-column flex-sm-row gap-2">
-                                            <RadzenTextBox @bind-Value="_whisperModelPath" class="flex-grow-1" />
-                                            @if (_isWhisperDownloaded) {
-                                                <RadzenBadge BadgeStyle="Radzen.BadgeStyle.Success" Text="@TranslationService["Settings_ModelReady"]" class="py-2 px-3 align-self-start align-self-sm-center" />
-                                            } else {
-                                                <RadzenButton Text="@TranslationService["Settings_DownloadNow"]" Click="DownloadWhisperModelAsync" IsBusy="@_isDownloadingWhisper" ButtonStyle="Radzen.ButtonStyle.Primary" Variant="Radzen.Variant.Outlined" />
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="p-3 qr-surface-2 rounded mt-2">
-                                    <h6 class="fw-bold"><RadzenIcon Icon="cloud" /> @TranslationService["Settings_ExternalAPIConfig"]</h6>
-                                    <p class="text-muted small">@TranslationService["Settings_ExternalAPIConfigDesc"]</p>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_EndpointURL"]" class="small d-block mb-1" />
-                                        <RadzenTextBox @bind-Value="_openAiEndpoint" class="w-100" />
-                                    </div>
-                                    <div class="mb-3">
-                                        <RadzenLabel Text="@TranslationService["Settings_APIKey"]" class="small d-block mb-1" />
-                                        <RadzenPassword @bind-Value="_openAiKey" class="w-100" />
-                                    </div>
-                                </div>
-                            }
-                        </div>
+                        <WhisperSettings Values="_whisper" />
                     </RadzenCard>
 
                     <RadzenCard class="mb-4 qr-panel">
@@ -185,6 +148,11 @@
                                 <p class="mb-3 text-truncate small">@TranslationService["Settings_Processing"] <strong>@_scanStatus.CurrentFile</strong></p>
                                 <RadzenProgressBar Value="@progress" ShowValue="true" />
                             </div>
+                        }
+
+                        @foreach (var folder in _scanStatus?.UnavailableFolders ?? [])
+                        {
+                            <div class="alert alert-warning mb-3" role="alert">@TranslationService.Format("Settings_FolderUnavailable", folder)</div>
                         }
 
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom py-3">
