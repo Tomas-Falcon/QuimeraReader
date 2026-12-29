@@ -36,6 +36,7 @@ public sealed class ServerReachability : IDisposable
     private CancellationTokenSource _down = new();
     private bool _isDown;
     private long _lastSuccess = long.MinValue / 2;
+    private int _successes;
     private long _lastProbe = long.MinValue / 2;
     private Task<bool>? _checking;
 
@@ -62,6 +63,7 @@ public sealed class ServerReachability : IDisposable
         lock (_lock)
         {
             _lastSuccess = Environment.TickCount64;
+            _successes++;
             if (!_isDown) return;
             _isDown = false;
             _down = new CancellationTokenSource();
@@ -93,11 +95,11 @@ public sealed class ServerReachability : IDisposable
         {
             if (_checking is { IsCompleted: false }) return _checking;
             _lastProbe = Environment.TickCount64;
-            return _checking = RunCheckAsync(_lastProbe);
+            return _checking = RunCheckAsync(_successes);
         }
     }
 
-    private async Task<bool> RunCheckAsync(long startedAt)
+    private async Task<bool> RunCheckAsync(int successesBefore)
     {
         await Task.Yield(); // nunca avisar con el candado tomado
         bool alive;
@@ -107,8 +109,8 @@ public sealed class ServerReachability : IDisposable
 
         if (!alive)
         {
-            // Otra petición recibió respuesta mientras tanto: manda ella
-            lock (_lock) alive = _lastSuccess > startedAt;
+            // Otra petición recibió respuesta mientras tanto: manda ella (contadas: el reloj no distingue menos de ~15 ms)
+            lock (_lock) alive = _successes != successesBefore;
             if (!alive) MarkDown();
         }
         else ReportSuccess();
