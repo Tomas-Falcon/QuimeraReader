@@ -110,7 +110,7 @@ public sealed class AuthStateService
     private void SaveCachedUser(CurrentUser? user)
     {
         try { _config.SaveCachedUser(user == null ? null : JsonSerializer.Serialize(user)); }
-        catch { /* sin almacenamiento: no pasa nada, solo no habrá datos sin conexión */ }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar el usuario para usarlo sin conexión"); }
     }
 
     private void OnSessionExpired()
@@ -221,10 +221,7 @@ public sealed class AuthStateService
         {
             using var response = await _http.PostAsync(everywhere ? "api/auth/logout-all" : "api/auth/logout", null);
         }
-        catch
-        {
-            // Sin servidor: se cierra igualmente en local
-        }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cerrar la sesión en el servidor (en local se cierra igual)"); }
         if (_config.UsesBearerToken) _config.SaveAuthToken(null);
         ClearClientCaches();
         Set(AuthStatus.LoggedOut, null);

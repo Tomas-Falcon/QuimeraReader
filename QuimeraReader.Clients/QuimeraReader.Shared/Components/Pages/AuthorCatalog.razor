@@ -121,8 +121,9 @@
             Group(books);
             _state = LoadState.Loaded;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Libros del autor");
             if (author == AuthorName) _state = LoadState.Error;
         }
     }

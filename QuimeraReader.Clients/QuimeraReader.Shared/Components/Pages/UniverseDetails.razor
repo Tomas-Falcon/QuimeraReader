@@ -156,8 +156,9 @@
             _universe = null;
             _state = LoadState.NotFound;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle del universo");
             _state = LoadState.Error;
             // Con la página ya pintada, un fallo al refrescar se avisa sin tirar lo que había
             if (_universe != null) ToastService.ShowError(TranslationService["Universe_LoadError"]);
@@ -180,7 +181,7 @@
             await ReloadAsync();
         }
         catch (InvalidOperationException ex) { ToastService.ShowError(ex.Message); }
-        catch { ToastService.ShowError(TranslationService["Common_SaveError"]); }
+        catch (Exception failure) { ClientLog.Swallowed(failure, "Detalle del universo"); ToastService.ShowError(TranslationService["Common_SaveError"]); }
     }
 
     private async Task DeleteAsync()

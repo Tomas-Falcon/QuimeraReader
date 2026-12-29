@@ -378,7 +378,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Library_UpdateError", ex.Message));
+            ToastService.ShowError(TranslationService.Format("Library_UpdateError", TranslationService.ReportError(ex)));
         }
     }
 
@@ -421,7 +421,7 @@
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(TranslationService.Format("Library_DeleteError", ex.Message));
+                ToastService.ShowError(TranslationService.Format("Library_DeleteError", TranslationService.ReportError(ex)));
             }
         }
     }
@@ -439,7 +439,7 @@
             else await LoadSecondarySectionsAsync();
             StateHasChanged();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Recargar la lista"); }
     });
 
     // Abierta sin conexión, la lista guardada sale antes de que se puedan consultar las descargas: se suman al estar listas
@@ -453,13 +453,13 @@
             if (!IsCatalogPage) await LoadSecondarySectionsAsync();
             StateHasChanged();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Sumar las descargas a la lista"); }
     }
 
     // Una tanda de subidas terminó (aunque se haya subido desde otra página): la lista se recarga si está a la vista
     private void OnUploadsCompleted(int uploaded) => _ = InvokeAsync(async () =>
     {
-        try { await ReloadAllBooksAsync(); } catch { }
+        try { await ReloadAllBooksAsync(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Recargar la lista tras una subida"); }
     });
 
     private IEnumerable<QuimeraReader.Shared.Models.Category> _availableCategories = Array.Empty<QuimeraReader.Shared.Models.Category>();
@@ -544,7 +544,7 @@
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar las categorías"); }
     }
 
     private async Task LoadSecondarySectionsAsync()
@@ -578,7 +578,7 @@
 
             if (changed) await InvokeAsync(StateHasChanged);
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar las secciones de la biblioteca"); }
     }
 
     private static bool SameIds(IEnumerable<Book>? a, IEnumerable<Book>? b)
@@ -651,7 +651,7 @@
                 _allScrollInitialized = true;
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Preparar el scroll infinito"); }
     }
 
     [JSInvokable]
@@ -667,7 +667,7 @@
             _hasMoreReading = result.Data.Length >= 20;
             _readingScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Leyendo"); }
         finally { _isLoadingReading = false; StateHasChanged(); }
     }
 
@@ -684,7 +684,7 @@
             _hasMoreNextToRead = result.Data.Length >= 20;
             _nextToReadScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Siguientes"); }
         finally { _isLoadingNextToRead = false; StateHasChanged(); }
     }
 
@@ -701,7 +701,7 @@
             _hasMoreRead = result.Data.Length >= 20;
             _readScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Leídos"); }
         finally { _isLoadingRead = false; StateHasChanged(); }
     }
 
@@ -712,7 +712,7 @@
         Network.OnNetworkStateChanged -= OnConnectionChanged;
         _debounceTimer?.Stop();
         _debounceTimer?.Dispose();
-        try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch { }
+        try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Soltar el módulo JS de la lista"); }
         _objRef?.Dispose();
     }
 }

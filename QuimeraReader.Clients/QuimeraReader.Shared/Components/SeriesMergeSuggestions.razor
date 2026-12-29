@@ -1,0 +1,62 @@
+@* Sagas que parecen la misma. Solo se proponen: unir pide siempre confirmación *@
+@inherits LocalizedComponentBase
+@inject CollectionsService Collections
+@inject ToastService ToastService
+@inject Radzen.DialogService DialogService
+@inject AuthStateService Auth
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+@if (_suggestions.Count > 0)
+{
+    <details class="card mb-4">
+        <summary class="card-body"><i class="bi bi-intersect me-2" aria-hidden="true"></i>@TranslationService.Format("Series_SuggestionsTitle", _suggestions.Count)</summary>
+        <div class="card-body pt-0 d-flex flex-column gap-2">
+            @foreach (var s in _suggestions)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span>
+                        @s.Series[0].Name <span class="qr-muted">(@s.Series[0].BookCount)</span> + @s.Series[1].Name <span class="qr-muted">(@s.Series[1].BookCount) · @s.Author</span>
+                    </span>
+                    <span class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[0], s.Series[1]))">@TranslationService.Format("Series_KeepName", s.Series[0].Name)</button>
+                        <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[1], s.Series[0]))">@TranslationService.Format("Series_KeepName", s.Series[1].Name)</button>
+                    </span>
+                </div>
+            }
+        </div>
+    </details>
+}
+
+@code {
+    [Parameter] public EventCallback OnMerged { get; set; }
+
+    private List<UniverseSuggestion> _suggestions = new();
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (!Auth.IsAdmin || IsOffline) return;
+        try { _suggestions = (await Collections.GetMergeSuggestionsAsync()).Where(s => s.Series.Count == 2).ToList(); }
+        catch { _suggestions = new(); } // Un extra de la página: sin ellas la lista sigue sirviendo
+    }
+
+    private async Task MergeAsync(SeriesSummary keep, SeriesSummary other)
+    {
+        var confirmed = await DialogService.Confirm(
+            TranslationService.Format("Series_MergeConfirm", other.Name, keep.Name),
+            TranslationService["Series_Merge"],
+            new Radzen.ConfirmOptions { OkButtonText = TranslationService["Series_MergeAction"], CancelButtonText = TranslationService["Button_Cancel"] });
+        if (confirmed != true) return;
+        _busy = true;
+        try
+        {
+            await Collections.MergeSeriesAsync(keep.Id, other.Id);
+            await LoadAsync();
+            await OnMerged.InvokeAsync();
+        }
+        catch { ToastService.ShowError(TranslationService["Common_SaveError"]); }
+        finally { _busy = false; }
+    }
+}

@@ -56,6 +56,6 @@ public sealed class WebOfflinePageStore(IJSRuntime js) : IOfflinePageStore
     public async Task DeleteAsync(int bookId)
     {
         try { await js.InvokeAsync<bool>("window.quimeraIndexedDb.deletePages", bookId); }
-        catch (JSException) { }
+        catch (JSException ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar las páginas guardadas"); }
     }
 }

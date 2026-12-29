@@ -54,6 +54,16 @@
         {
             <LoadingState />
         }
+        else if (_loadFailed && IsOffline)
+        {
+            <OfflineNotice />
+        }
+        else if (_loadFailed)
+        {
+            <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Users_LoadError"]">
+                <button type="button" class="btn btn-outline-primary" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+            </EmptyState>
+        }
         else
         {
             <div class="qr-users">
@@ -131,6 +141,10 @@
 
     private List<UserRow>? _users;
     private bool _busy;
+    private bool _loadFailed;
+
+    protected override Task OnConnectionChangedAsync() => _loadFailed && !IsOffline ? LoadAsync() : Task.CompletedTask;
+
     private string _newUserName = string.Empty;
     private string _newRole = "Reader";
     private DateTime? _newExpiry;
@@ -147,11 +161,13 @@
         try
         {
             _users = await Http.GetFromJsonAsync<List<UserRow>>("api/users") ?? new();
+            _loadFailed = false;
         }
-        catch
+        catch (Exception ex)
         {
             _users = new();
-            ToastService.ShowError(TranslationService["Auth_ServerUnreachable"]);
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Cargar los usuarios");
         }
     }
 
@@ -177,15 +193,16 @@
             if (!response.IsSuccessStatusCode)
             {
                 string? error = null;
-                try { error = (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>())?.GetValueOrDefault("error")?.ToString(); } catch { }
+                try { error = (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>())?.GetValueOrDefault("error")?.ToString(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Leer el error del servidor"); }
                 ToastService.ShowError(error ?? TranslationService["Auth_Error"]);
                 return false;
             }
             if (successKey != null) ToastService.ShowSuccess(TranslationService[successKey]);
             return true;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Gestión de usuarios");
             ToastService.ShowError(TranslationService["Auth_ServerUnreachable"]);
             return false;
         }
@@ -205,7 +222,7 @@
             if (!response.IsSuccessStatusCode)
             {
                 string? error = null;
-                try { error = (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>())?.GetValueOrDefault("error")?.ToString(); } catch { }
+                try { error = (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>())?.GetValueOrDefault("error")?.ToString(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Leer el error del servidor"); }
                 ToastService.ShowError(error ?? TranslationService["Auth_Error"]);
                 return;
             }
@@ -216,8 +233,9 @@
             _newExpiry = null;
             _newRole = "Reader";
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Gestión de usuarios");
             ToastService.ShowError(TranslationService["Auth_ServerUnreachable"]);
         }
         finally
@@ -262,8 +280,9 @@
                 ToastService.ShowError(TranslationService["Auth_Error"]);
             }
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Gestión de usuarios");
             ToastService.ShowError(TranslationService["Auth_ServerUnreachable"]);
         }
         finally

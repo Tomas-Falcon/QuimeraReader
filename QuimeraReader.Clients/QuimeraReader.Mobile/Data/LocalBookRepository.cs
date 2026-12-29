@@ -55,7 +55,7 @@ public class LocalBookRepository : ILocalBookRepository
     private async Task InitializeSchemaAsync()
     {
         if (_schemaInitialized) return;
-        try { await _dbContext.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"); } catch { }
+        try { await _dbContext.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Modo WAL de la base local"); }
         var added = await QuimeraReader.Clients.Common.LocalSchemaSync.EnsureSchemaAsync(_dbContext);
         if (added.Count > 0) System.Diagnostics.Debug.WriteLine($"[LocalDb] Columnas añadidas: {string.Join(", ", added)}");
         _schemaInitialized = true;

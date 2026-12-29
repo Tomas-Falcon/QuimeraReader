@@ -45,6 +45,17 @@ public class Book
     /// <summary>Qué cuenta SeriesVolume: "volume", "issue" o "chapter"; null si no se sabe (un EPUB, un nombre ambiguo).</summary>
     public string? SeriesNumberUnit { get; set; }
 
+    // [NotMapped]: solo existen en el servidor (AppDbContext las mapea); las BD locales de los clientes comparten el modelo.
+    /// <summary>La saga se corrigió a mano (aunque sea para quitarla): ni el escáner ni el relleno la vuelven a poner.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool SeriesEditedByUser { get; set; }
+    /// <summary>Tomo en el que el usuario agrupó este capítulo suelto. El capítulo conserva su número y su archivo.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public double? GroupedInVolume { get; set; }
+    /// <summary>Libros con el mismo valor son ediciones de una misma obra (otra traducción, otra editorial).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? EditionGroup { get; set; }
+
     // Universo de un libro suelto (sin saga) p. ej. "Animales fantásticos" en el mundo de Harry Potter.
     // Los libros de una saga heredan el universo de la saga (Series.UniverseId).
     public int? UniverseId { get; set; }

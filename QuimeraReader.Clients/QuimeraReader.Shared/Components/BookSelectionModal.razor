@@ -7,8 +7,8 @@
 @inject IBookService BookService
 @inject Radzen.DialogService DialogService
 
-<div class="mb-3">
-    <RadzenLabel Text="@TranslationService["BookSelection_SearchLabel"]" />
+<div class="qr-field">
+    <RadzenLabel Text="@TranslationService["BookSelection_SearchLabel"]" class="qr-label d-block" />
     <RadzenTextBox @bind-Value="_search" class="w-100 mb-2" Placeholder="@TranslationService["BookSelection_SearchPlaceholder"]" @oninput="OnSearchInput" />
 </div>
 
@@ -28,13 +28,19 @@
             </Items>
         </RadzenRadioButtonList>
     }
+    else if (_loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadBooksAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else
     {
-        <p class="text-muted">@TranslationService["BookSelection_NotFound"]</p>
+        <p class="qr-muted">@TranslationService["BookSelection_NotFound"]</p>
     }
 </div>
 
-<div class="d-flex justify-content-end gap-2">
+<div class="qr-dialog-actions">
     <RadzenButton Text="@TranslationService["Button_Cancel"]" ButtonStyle="ButtonStyle.Light" Click="() => DialogService.Close((int?)null)" />
     <RadzenButton Text="@TranslationService["Button_Select"]" ButtonStyle="ButtonStyle.Primary" Click="ConfirmSelection" Disabled="@(!_selectedBookId.HasValue)" />
 </div>
@@ -44,6 +50,7 @@
     private List<Book> _books = new();
     private int? _selectedBookId;
     private bool _isLoading = false;
+    private bool _loadFailed;
     private System.Timers.Timer _debounceTimer;
 
     protected override async Task OnInitializedAsync()
@@ -69,8 +76,14 @@
         {
             var res = await BookService.GetBooksAsync(page: 1, pageSize: 20, search: _search);
             _books = res.Items.ToList();
+            _loadFailed = false;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _books = new();
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Buscar libros para elegir");
+        }
         finally
         {
             _isLoading = false;

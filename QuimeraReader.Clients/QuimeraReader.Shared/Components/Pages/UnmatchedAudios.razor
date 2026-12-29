@@ -28,6 +28,16 @@
     {
         <LoadingState />
     }
+    else if (_audios.Count == 0 && _loadFailed && IsOffline)
+    {
+        <OfflineNotice />
+    }
+    else if (_audios.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["AudioManagement_LoadFailed"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadAudios">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (!_filteredAudios.Any())
     {
         <EmptyState Icon="bi-music-note-list" Message="@TranslationService["AudioManagement_NoAudios"]" />

@@ -173,11 +173,11 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
         catch (Exception ex)
         {
             Console.WriteLine($"[LocalMediaServer] Error sirviendo {context.Request.Url}: {ex.Message}");
-            try { response.StatusCode = 500; } catch { }
+            try { response.StatusCode = 500; } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Responder 500 en el servidor de medios"); }
         }
         finally
         {
-            try { response.Close(); } catch { }
+            try { response.Close(); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Cerrar la respuesta de medios"); }
         }
     }
 
@@ -248,6 +248,6 @@ public sealed class DesktopLocalMediaServer : ILocalMediaServer, IDisposable
 
     public void Dispose()
     {
-        try { _listener?.Close(); } catch { }
+        try { _listener?.Close(); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Parar el servidor de medios"); }
     }
 }

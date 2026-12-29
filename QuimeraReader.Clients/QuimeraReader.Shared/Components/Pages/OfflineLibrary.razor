@@ -14,10 +14,10 @@
     {
         <LoadingState Text="@TranslationService["OfflineLibrary_Loading"]" />
     }
-    else if (_error != null)
+    else if (_loadFailed)
     {
-        <EmptyState Icon="bi-exclamation-triangle" Title="@TranslationService["OfflineLibrary_Error"]" Message="@_error">
-            <button type="button" class="btn btn-primary" @onclick="LoadAsync"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @TranslationService["OfflineLibrary_Retry"]</button>
+        <EmptyState Icon="bi-exclamation-circle" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["OfflineLibrary_Error"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
         </EmptyState>
     }
     else if (_books.Count == 0)
@@ -40,14 +40,14 @@
 @code {
     private List<Book> _books = new();
     private bool _isLoading = true;
-    private string? _error;
+    private bool _loadFailed;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         _isLoading = true;
-        _error = null;
+        _loadFailed = false;
         try
         {
             var localRepo = ServiceProvider.GetService(typeof(ILocalBookRepository)) as ILocalBookRepository;
@@ -62,7 +62,8 @@
         {
             // Un fallo de la base de datos local no es un libro: se muestra como error con opción de reintentar
             _books = new List<Book>();
-            _error = ex.Message;
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Leer los libros descargados");
         }
         finally
         {

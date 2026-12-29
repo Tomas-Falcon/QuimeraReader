@@ -18,6 +18,12 @@
     {
         <OfflineNotice />
     }
+    else if (_books.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (_books.Count == 0)
     {
         <EmptyState Icon="bi-check2-all" Message="@TranslationService["ReadBooks_Empty"]" />
@@ -38,6 +44,7 @@
 @code {
     private List<Book> _books = new();
     private bool _isLoading = true;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -56,13 +63,25 @@
 
     private async Task LoadAsync()
     {
-        // STRICT CONDITION: Only fetch books explicitly marked as 'Read'
-        var result = await BookService.GetBooksAsync(1, QuimeraReader.Shared.Services.BookService.FullStatusPageSize, readingStatus: "Read");
-        if (result != null && result.Data != null)
+        _loadFailed = false;
+        if (_books.Count == 0) _isLoading = true;
+        try
         {
-            _books = result.Data.ToList();
+            // STRICT CONDITION: Only fetch books explicitly marked as 'Read'
+            var result = await BookService.GetBooksAsync(1, QuimeraReader.Shared.Services.BookService.FullStatusPageSize, readingStatus: "Read");
+            if (result != null && result.Data != null)
+            {
+                _books = result.Data.ToList();
+            }
         }
-        
-        _isLoading = false;
+        catch (Exception ex)
+        {
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Cargar los libros leídos");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 }

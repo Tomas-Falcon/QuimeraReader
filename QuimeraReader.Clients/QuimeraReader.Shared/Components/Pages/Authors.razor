@@ -41,6 +41,12 @@
     {
         <OfflineNotice />
     }
+    else if (_loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Authors_LoadError"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadDataAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (!FilteredAuthors.Any())
     {
         <EmptyState Icon="bi-person-x" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Authors_NoResults"]" />
@@ -96,6 +102,7 @@
     private string _searchQuery = "";
     private bool _hasMore = false;
     private bool _isLoadingMore = false;
+    private bool _loadFailed;
     private int _searchVersion = 0;
     private CancellationTokenSource? _searchDebounce;
 
@@ -120,10 +127,14 @@
             if (version != _searchVersion) return; // llegó la respuesta de una búsqueda anterior
             authors = result;
             _hasMore = result.Count == PageSize;
+            _loadFailed = false;
         }
-        catch
+        catch (Exception ex)
         {
-            if (version == _searchVersion) authors = new List<Author>();
+            ClientLog.Swallowed(ex, "Cargar los autores");
+            if (version != _searchVersion) return;
+            authors = new List<Author>();
+            _loadFailed = true;
         }
     }
 

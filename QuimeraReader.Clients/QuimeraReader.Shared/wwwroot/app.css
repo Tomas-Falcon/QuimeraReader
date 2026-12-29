@@ -1554,6 +1554,11 @@ body .rz-textbox, body .rz-dropdown { min-height: 40px; }
 .qr-hint, .form-text { font-size: var(--qr-fs-sm); color: var(--qr-text-muted); }
 .qr-field-error { font-size: var(--qr-fs-sm); color: var(--qr-danger); }
 
+.qr-setting-title { margin: 0 0 var(--qr-space-1); font-size: var(--qr-fs-md); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
+.alert-primary { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-accent-soft); --bs-alert-border-color: var(--qr-accent); }
+/* Las pestañas de Radzen pasan a otra línea en vez de salirse de la pantalla */
+.rz-tabview-nav { flex-wrap: wrap !important; }
+
 /* ---------- Pestañas y filtros ---------- */
 .qr-tabs {
     display: flex;
