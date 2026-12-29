@@ -1,0 +1,65 @@
+@* Estado de la alineación de un libro (en cola, en marcha o por qué falló) con su reintento. Solo para administradores. *@
+@namespace QuimeraReader.Shared.Components
+@inherits LocalizedComponentBase
+@inject QuimeraReader.Shared.Interfaces.ITranslationService Translation
+@inject ISettingsService SettingsService
+@inject ToastService ToastService
+
+@if (_status?.Status == "ERROR")
+{
+    <div class="alert alert-warning d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4" role="status">
+        <div>
+            <strong><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @Translation["Whisper_Status_Failed"]</strong>
+            <div class="small">@Reason(Translation, _status)</div>
+        </div>
+        <RadzenButton Text="@Translation["Common_Retry"]" Click="RetryAsync" IsBusy="@_retrying" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" />
+    </div>
+}
+else if (_status != null)
+{
+    <p class="text-muted small mb-4" role="status">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i> @Translation[_status.Status == "PROCESSING" ? "Whisper_Status_Processing" : "Whisper_Status_Pending"]
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public int BookId { get; set; }
+
+    private AlignmentStatus? _status;
+    private int _loadedId;
+    private bool _retrying;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == BookId) return;
+        _loadedId = BookId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _status = (await SettingsService.GetAlignmentStatusAsync(BookId))?.FirstOrDefault();
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        try
+        {
+            await SettingsService.RetryAlignmentAsync(BookId);
+            ToastService.ShowSuccess(Translation["Whisper_RetryQueued"]);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            ToastService.ShowError(Translation.Format("Common_Error", ex.Message));
+        }
+        finally { _retrying = false; }
+    }
+
+    /// <summary>El motivo traducido y, detrás, lo que dijo el servidor. Sin motivo guardado (fallos de versiones anteriores), el genérico.</summary>
+    public static string Reason(QuimeraReader.Shared.Interfaces.ITranslationService translation, AlignmentStatus status)
+    {
+        var key = $"Whisper_Error_{status.Code}";
+        var text = string.IsNullOrEmpty(status.Code) ? "" : translation[key];
+        if (text.Length == 0 || text == key) text = translation["Whisper_Error_other"];
+        return string.IsNullOrWhiteSpace(status.Message) ? text : $"{text} ({status.Message})";
+    }
+}
