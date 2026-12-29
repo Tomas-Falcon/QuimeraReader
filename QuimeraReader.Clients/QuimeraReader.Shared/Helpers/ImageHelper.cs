@@ -8,6 +8,12 @@ namespace QuimeraReader.Shared.Helpers
     {
         private static readonly ConcurrentDictionary<string, (DateTime LastWriteUtc, string DataUrl)> _localCoverCache = new();
 
+        /// <summary>Ruta de una imagen guardada en este dispositivo.</summary>
+        public static bool IsLocalImage(string url) =>
+            (url.StartsWith('/') || url.Contains(":\\"))
+            && Path.GetExtension(url).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"
+            && File.Exists(url);
+
         public static string GetImageSource(string? coverUrl, string baseAddress)
         {
             if (string.IsNullOrEmpty(coverUrl)) return "";

@@ -34,6 +34,7 @@
     <!-- Esquema de la BD local de los clientes: un único archivo compartido entre Mobile, Desktop y los tests -->
     <Compile Include="..\QuimeraReader.Clients\Common\LocalSchemaSync.cs" Link="Data\LocalSchemaSync.cs" />
     <!-- Rangos HTTP de los servidores de medios de los clientes (Shared es una librería Razor: se enlaza solo este archivo) -->
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\MediaProxy.cs" Link="Clients\MediaProxy.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\LocalMediaFile.cs" Link="Clients\LocalMediaFile.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\ClientLog.cs" Link="Clients\ClientLog.cs" />
     <!-- Cómics sin conexión en las apps nativas -->

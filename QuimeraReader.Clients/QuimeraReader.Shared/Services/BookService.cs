@@ -110,6 +110,8 @@ public class BookService : IBookService
     public string GetMediaUrl(string? url)
     {
         if (string.IsNullOrEmpty(url)) return string.Empty;
+        // Portada de un libro descargado: es una ruta del disco, no del servidor
+        if (Helpers.ImageHelper.IsLocalImage(url)) return Helpers.ImageHelper.GetImageSource(url, BaseAddress);
 
         var baseAddress = BaseAddress.TrimEnd('/');
         bool isAbsolute = url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || url.StartsWith("data:") || url.StartsWith("blob:");
