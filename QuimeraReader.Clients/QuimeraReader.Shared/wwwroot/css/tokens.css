@@ -102,6 +102,7 @@
     --qr-surface-hover: #332e25;
     --qr-border: #38332a;
     --qr-border-strong: #4d473b;
+    --qr-border-control: #857c6b;  /* borde de campos y botones: 3:1 o más sobre bg y surface */
     --qr-text: #ece6da;
     --qr-text-muted: #a89f8f;
     --qr-text-subtle: #8a8274;      /* solo decorativo / deshabilitado, no para texto que haya que leer */
@@ -143,6 +144,7 @@
     --qr-surface-hover: #e3e1dc;
     --qr-border: #d9d7d0;
     --qr-border-strong: #b4afa4;
+    --qr-border-control: #7d776a;
     --qr-text: #1d1b17;
     --qr-text-muted: #5f5a50;
     --qr-text-subtle: #8a8477;
@@ -323,7 +325,7 @@
 .btn-outline-secondary {
     --bs-btn-color: var(--qr-text);
     --bs-btn-bg: transparent;
-    --bs-btn-border-color: var(--qr-border-strong);
+    --bs-btn-border-color: var(--qr-border-control);
     --bs-btn-hover-color: var(--qr-text);
     --bs-btn-hover-bg: var(--qr-surface-2);
     --bs-btn-hover-border-color: var(--qr-border-strong);
@@ -459,10 +461,10 @@
     --rz-sidebar-color: var(--qr-text);
     --rz-sidebar-border-inline-end: 1px solid var(--qr-border);
 
-    --rz-input-background-color: var(--qr-bg);
+    --rz-input-background-color: var(--qr-surface);
     --rz-input-value-color: var(--qr-text);
-    --rz-input-border: 1px solid var(--qr-border-strong);
-    --rz-input-border-block-end: 1px solid var(--qr-border-strong);
+    --rz-input-border: 1px solid var(--qr-border-control);
+    --rz-input-border-block-end: 1px solid var(--qr-border-control);
     --rz-input-placeholder-color: var(--qr-text-muted);
     --rz-dropdown-background-color: var(--qr-surface);
     --rz-dropdown-item-color: var(--qr-text);
@@ -471,7 +473,7 @@
     --rz-dropdown-item-selected-background-color: var(--qr-accent-soft);
     --rz-dropdown-item-selected-color: var(--qr-text);
 
-    --rz-switch-background-color: var(--qr-border-strong);
+    --rz-switch-background-color: var(--qr-border-control);
     --rz-switch-checked-background-color: var(--qr-accent);
     --rz-tabs-tab-color: var(--qr-text-muted);
     --rz-tabs-tab-selected-color: var(--qr-text);

@@ -1238,3 +1238,382 @@ body:has(.rz-dialog-wrapper) .mobile-bottom-nav { display: none !important; }
     from { opacity: 0; transform: translate(-50%, -8px); }
     to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* =====================================================================================================
+   Sistema común de páginas (cabecera, botones, grillas, estados, formularios, filtros, diálogos).
+   Va al final para ganar a las reglas antiguas de la misma especificidad.
+   ===================================================================================================== */
+
+/* ---------- Página ---------- El margen exterior ya lo pone el layout: aquí no se suma otro */
+.qr-page,
+.library-container {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    padding: var(--qr-space-1) 0 var(--qr-space-6);
+    overflow-x: clip;
+    background: transparent;
+    color: var(--qr-text);
+}
+
+.qr-page-narrow { max-width: 720px; }
+
+.qr-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--qr-space-3) var(--qr-space-4);
+    margin-bottom: var(--qr-space-6);
+}
+
+.qr-page-header-main { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+
+.qr-page-header .qr-page-title {
+    flex-wrap: wrap;
+    gap: var(--qr-space-1) var(--qr-space-3);
+    margin: 0;
+}
+
+.qr-page-title-text { min-width: 0; overflow-wrap: anywhere; }
+
+.qr-page-count {
+    font-family: var(--qr-font-ui);
+    font-size: var(--qr-fs-sm);
+    font-weight: var(--qr-fw-regular);
+    letter-spacing: 0;
+    color: var(--qr-text-muted);
+}
+
+.qr-page-subtitle {
+    max-width: 70ch;
+    margin: var(--qr-space-1) 0 0;
+    font-size: var(--qr-fs-sm);
+    color: var(--qr-text-muted);
+}
+
+.qr-page-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--qr-space-2);
+    min-height: 32px;
+    margin-bottom: var(--qr-space-1);
+    font-size: var(--qr-fs-sm);
+    font-weight: var(--qr-fw-medium);
+    color: var(--qr-accent-text);
+    text-decoration: none;
+}
+
+.qr-page-back:hover { color: var(--qr-accent-text); text-decoration: underline; }
+
+.qr-page-actions,
+.qr-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--qr-space-2);
+    min-width: 0;
+}
+
+.qr-toolbar { margin-bottom: var(--qr-space-5); }
+.qr-toolbar-grow { flex: 1 1 260px; min-width: 0; max-width: 500px; }
+.qr-selected-count { font-size: var(--qr-fs-sm); font-weight: var(--qr-fw-semibold); color: var(--qr-accent-text); }
+
+.qr-section { margin-bottom: var(--qr-space-8); }
+
+.qr-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--qr-space-2) var(--qr-space-3);
+    margin-bottom: var(--qr-space-3);
+}
+
+.qr-section-header .qr-section-title { margin: 0; }
+.qr-section-title a { color: inherit; text-decoration: none; }
+.qr-section-title a:hover { text-decoration: underline; }
+.qr-muted { color: var(--qr-text-muted); font-size: var(--qr-fs-sm); }
+
+/* ---------- Botones ----------
+   Una sola altura y radio. Bootstrap (.btn) y Radzen (.rz-button) comparten medidas y colores:
+     principal    .btn.btn-primary            ButtonStyle.Primary
+     secundario   .btn.btn-outline-secondary  ButtonStyle.Light / Secondary
+     peligro      .btn.btn-outline-danger     ButtonStyle.Danger */
+.btn {
+    --bs-btn-border-radius: var(--qr-radius-sm);
+    --bs-btn-font-weight: var(--qr-fw-medium);
+    --bs-btn-disabled-opacity: 0.6;
+}
+
+.btn:not(.btn-link):not(.btn-close) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--qr-space-2);
+    min-height: 40px;
+}
+
+.btn.btn-sm:not(.btn-link) { min-height: 32px; }
+
+.btn > .bi { margin-inline: 0 !important; }
+/* El lector tiene sus propias medidas */
+.reader-container .btn:not(.btn-link):not(.btn-close) { min-height: 0; }
+
+.btn-link { --bs-btn-color: var(--qr-accent-text); --bs-btn-hover-color: var(--qr-accent-text); --bs-btn-active-color: var(--qr-accent-text); }
+
+.btn-outline-danger {
+    --bs-btn-color: var(--qr-danger);
+    --bs-btn-border-color: var(--qr-danger);
+    --bs-btn-hover-color: var(--qr-on-danger);
+    --bs-btn-hover-bg: var(--qr-danger);
+    --bs-btn-hover-border-color: var(--qr-danger);
+    --bs-btn-active-color: var(--qr-on-danger);
+    --bs-btn-active-bg: var(--qr-danger);
+    --bs-btn-active-border-color: var(--qr-danger);
+    --bs-btn-disabled-color: var(--qr-danger);
+    --bs-btn-disabled-border-color: var(--qr-danger);
+}
+
+.btn-outline-warning {
+    --bs-btn-color: var(--qr-warning);
+    --bs-btn-border-color: var(--qr-warning);
+    --bs-btn-hover-color: var(--qr-on-warning);
+    --bs-btn-hover-bg: var(--qr-warning);
+    --bs-btn-hover-border-color: var(--qr-warning);
+    --bs-btn-active-color: var(--qr-on-warning);
+    --bs-btn-active-bg: var(--qr-warning);
+    --bs-btn-active-border-color: var(--qr-warning);
+    --bs-btn-disabled-color: var(--qr-warning);
+    --bs-btn-disabled-border-color: var(--qr-warning);
+}
+
+body .rz-button { border-radius: var(--qr-radius-sm); }
+body .rz-button.rz-button-md { min-height: 40px; }
+body .rz-button.rz-button-sm { min-height: 32px; }
+
+/* "Light", "Base" y "Secondary" de Radzen son el botón secundario: en tema claro quedaban casi del color del fondo */
+body .rz-button:is(.rz-light, .rz-secondary, .rz-base):is(.rz-variant-filled, .rz-variant-flat, .rz-variant-outlined) {
+    background-color: transparent;
+    color: var(--qr-text);
+    border: 1px solid var(--qr-border-control);
+    box-shadow: none;
+}
+
+body .rz-button:is(.rz-light, .rz-secondary, .rz-base).rz-variant-text { color: var(--qr-text); }
+
+body .rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-disabled):is(:hover, :active) {
+    background-color: var(--qr-surface-hover);
+    color: var(--qr-text);
+}
+
+/* Botón de solo icono */
+.qr-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--qr-radius-sm);
+    background: transparent;
+    color: var(--qr-text);
+    cursor: pointer;
+}
+
+.qr-icon-btn:hover { background: var(--qr-surface-hover); }
+.qr-icon-btn-danger { color: var(--qr-danger); }
+/* Encima de una portada: fondo propio para leerse sobre cualquier imagen */
+.qr-icon-btn-overlay { background: var(--qr-surface); border-color: var(--qr-border-control); }
+
+/* ---------- Grillas y tarjetas ---------- */
+.qr-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--qr-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.qr-grid > * { min-width: 0; }
+
+@media (min-width: 576px) { .qr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--qr-space-4); } }
+@media (min-width: 768px) { .qr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--qr-space-6); } }
+@media (min-width: 1200px) { .qr-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.all-books-grid > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 360px;
+}
+
+.qr-card {
+    padding: var(--qr-space-4);
+    background: var(--qr-surface);
+    color: var(--qr-text);
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius-md);
+}
+
+/* Tarjeta navegable (autor, género, saga, universo): el enlace del nombre ocupa toda la tarjeta */
+.qr-link-card {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    background: var(--qr-surface);
+    color: var(--qr-text);
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius-md);
+    cursor: pointer;
+    transition: transform var(--qr-dur) var(--qr-ease), box-shadow var(--qr-dur) var(--qr-ease);
+}
+
+.qr-link-card:hover { transform: translateY(-4px); box-shadow: var(--qr-shadow-2); }
+.qr-link-card.is-selected { border-color: var(--qr-accent); box-shadow: 0 0 0 2px var(--qr-accent); }
+.qr-link-card a { color: inherit; text-decoration: none; }
+.qr-link-card a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.qr-link-card:has(a:focus-visible) { outline: 2px solid var(--qr-accent); outline-offset: 2px; }
+.qr-link-card a:focus-visible { outline: none; }
+.qr-link-card-select { position: absolute; top: var(--qr-space-2); right: var(--qr-space-2); z-index: var(--qr-z-raised); }
+.qr-link-card-body { padding: var(--qr-space-3); }
+.qr-link-card-body.is-centered { text-align: center; }
+.qr-link-card-cover { position: relative; aspect-ratio: 1; background: var(--qr-surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.qr-link-card-cover .qr-avatar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: var(--qr-fw-bold); }
+
+.qr-link-card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px); }
+
+/* ---------- Estados: cargando, vacío, error ---------- */
+.qr-state,
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--qr-space-12) var(--qr-space-4);
+    text-align: center;
+    color: var(--qr-text-muted);
+    font-size: var(--qr-fs-md);
+    font-weight: var(--qr-fw-regular);
+}
+
+.qr-state-icon { font-size: 2.5rem; line-height: 1; color: var(--qr-text-muted); }
+.qr-state-title { margin: var(--qr-space-4) 0 var(--qr-space-1); font-size: var(--qr-fs-xl); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
+.qr-state-text { max-width: 56ch; margin: var(--qr-space-2) 0 0; color: var(--qr-text-muted); overflow-wrap: anywhere; }
+.qr-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--qr-space-2); margin-top: var(--qr-space-4); }
+.qr-state-actions:empty { display: none; }
+
+.qr-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--qr-border);
+    border-top-color: var(--qr-accent);
+    border-radius: 50%;
+    animation: qr-spin 0.9s linear infinite;
+}
+
+/* ---------- Formularios ---------- */
+.form-control,
+.form-select {
+    min-height: 40px;
+    background-color: var(--qr-surface);
+    color: var(--qr-text);
+    border-color: var(--qr-border-control);
+    border-radius: var(--qr-radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus { background-color: var(--qr-surface); color: var(--qr-text); }
+
+.form-control:disabled,
+.form-select:disabled { background-color: var(--qr-surface-2); color: var(--qr-text-muted); }
+
+.form-control-sm, .form-select-sm { min-height: 32px; }
+
+.qr-field { margin-bottom: var(--qr-space-4); }
+.qr-label, .form-label { margin-bottom: var(--qr-space-1); font-size: var(--qr-fs-sm); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
+.qr-hint, .form-text { font-size: var(--qr-fs-sm); color: var(--qr-text-muted); }
+.qr-field-error { font-size: var(--qr-fs-sm); color: var(--qr-danger); }
+
+/* ---------- Pestañas y filtros ---------- */
+.qr-tabs {
+    display: flex;
+    gap: var(--qr-space-1);
+    margin-bottom: var(--qr-space-5);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--qr-border);
+}
+
+.qr-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 var(--qr-space-4);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--qr-text-muted);
+    font-size: var(--qr-fs-sm);
+    font-weight: var(--qr-fw-medium);
+}
+
+.qr-tab:hover { color: var(--qr-text); }
+.qr-tab:focus-visible { outline-offset: -2px; }
+.qr-tab.is-active, .qr-tab[aria-selected="true"] { color: var(--qr-text); font-weight: var(--qr-fw-semibold); border-bottom-color: var(--qr-accent); }
+
+.qr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--qr-space-1);
+    min-height: 32px;
+    padding: 0 var(--qr-space-3);
+    border: 1px solid var(--qr-border-control);
+    border-radius: var(--qr-radius-pill);
+    background: transparent;
+    color: var(--qr-text);
+    font-size: var(--qr-fs-sm);
+    text-decoration: none;
+}
+
+.qr-chip:hover { background: var(--qr-surface-hover); color: var(--qr-text); }
+.qr-chip.is-active, .qr-chip[aria-pressed="true"] { background: var(--qr-accent); border-color: var(--qr-accent); color: var(--qr-on-accent); }
+
+/* ---------- Diálogos ---------- */
+body .rz-dialog { max-width: calc(100vw - 2 * var(--qr-space-3)); border: 1px solid var(--qr-border); border-radius: var(--qr-radius-lg); }
+.qr-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--qr-space-2);
+    margin-top: var(--qr-space-5);
+}
+
+/* ---------- Avisos y etiquetas ---------- Bootstrap los pinta con su paleta clara también en oscuro */
+.alert { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-surface-2); --bs-alert-border-color: var(--qr-border); --bs-alert-border-radius: var(--qr-radius-md); }
+.alert-warning { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-warning-soft); --bs-alert-border-color: var(--qr-warning); }
+.alert-danger { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-danger-soft); --bs-alert-border-color: var(--qr-danger); }
+.alert-info { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-info-soft); --bs-alert-border-color: var(--qr-info); }
+.alert-success { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-success-soft); --bs-alert-border-color: var(--qr-success); }
+.alert-secondary { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-surface-2); --bs-alert-border-color: var(--qr-border); }
+.table { --bs-table-bg: transparent; --bs-table-color: var(--qr-text); --bs-table-border-color: var(--qr-border); }
+
+/* ---------- Pantallas táctiles y estrechas: 44 px ---------- El lector tiene sus propias medidas */
+@media (max-width: 767.98px), (pointer: coarse) {
+    .btn:not(.btn-close),
+    .btn.btn-sm:not(.btn-link),
+    body .rz-button.rz-button-md,
+    body .rz-button.rz-button-sm,
+    .form-control, .form-control-sm,
+    .form-select, .form-select-sm,
+    body .rz-textbox, body .rz-dropdown,
+    .qr-page-back, .qr-chip { min-height: 44px; }
+
+    body .rz-button.rz-button-icon-only { min-width: 44px; }
+    .qr-icon-btn { width: 44px; height: 44px; }
+}
+
+@media (max-width: 575.98px) {
+    .qr-page-header { align-items: stretch; margin-bottom: var(--qr-space-4); }
+    .qr-page-header .qr-page-title { font-size: 1.5rem; }
+    .qr-page-actions { width: 100%; }
+    .qr-toolbar-grow { flex-basis: 100%; max-width: none; }
+    .qr-section { margin-bottom: var(--qr-space-6); }
+}

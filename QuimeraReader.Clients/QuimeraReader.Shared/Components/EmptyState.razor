@@ -1,14 +1,20 @@
 @namespace QuimeraReader.Shared.Components
-@* Estado vacío compartido (mismo marcado que el de Autores): búsquedas sin resultados, saga/universo/autor inexistente, errores de carga *@
+@* Estado vacío o de error compartido: búsquedas sin resultados, saga/universo/autor inexistente, errores de carga *@
 
-<div class="empty-state text-center py-5" role="status">
-    <i class="bi @Icon" style="font-size: 4rem; color: var(--text-muted);" aria-hidden="true"></i>
-    <h3 class="mt-3">@Title</h3>
+<div class="qr-state" role="status">
+    <i class="bi @Icon qr-state-icon" aria-hidden="true"></i>
+    @if (!string.IsNullOrWhiteSpace(Title))
+    {
+        <h2 class="qr-state-title">@Title</h2>
+    }
     @if (!string.IsNullOrWhiteSpace(Message))
     {
-        <p class="text-muted">@Message</p>
+        <p class="qr-state-text">@Message</p>
     }
-    @ChildContent
+    @if (ChildContent != null)
+    {
+        <div class="qr-state-actions">@ChildContent</div>
+    }
 </div>
 
 @code {

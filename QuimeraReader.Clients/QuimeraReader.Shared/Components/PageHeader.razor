@@ -1,0 +1,45 @@
+@namespace QuimeraReader.Shared.Components
+@* Cabecera única de página: volver (opcional), título, recuento y acciones. En el móvil las acciones bajan a otra línea *@
+
+<header class="qr-page-header @Class">
+    <div class="qr-page-header-main">
+        @if (!string.IsNullOrWhiteSpace(BackHref))
+        {
+            <a class="qr-page-back" href="@BackHref"><i class="bi bi-arrow-left" aria-hidden="true"></i>@BackText</a>
+        }
+        <h1 class="qr-page-title">
+            @if (!string.IsNullOrWhiteSpace(Icon))
+            {
+                <span class="bi @Icon qr-page-title-icon" aria-hidden="true"></span>
+            }
+            <span class="qr-page-title-text">@Title</span>
+            @if (!string.IsNullOrWhiteSpace(Count))
+            {
+                <span class="qr-page-count">@Count</span>
+            }
+        </h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p class="qr-page-subtitle">@Subtitle</p>
+        }
+        @SubtitleContent
+    </div>
+    @if (Actions != null)
+    {
+        <div class="qr-page-actions">@Actions</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>Clase de Bootstrap Icons, p. ej. "bi-people-fill".</summary>
+    [Parameter] public string? Icon { get; set; }
+    /// <summary>Recuento ya traducido ("12 libros").</summary>
+    [Parameter] public string? Count { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? SubtitleContent { get; set; }
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public string? BackText { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public string? Class { get; set; }
+}
