@@ -60,7 +60,10 @@ public static class BookDeduplicator
         /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión, sesiones de lectura) en este libro.</summary>
         public bool HasUserState { get; set; }
 
-        public bool HasUserData => HasUserState || IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
+        /// <summary>Saga, tomo o edición puestos a mano.</summary>
+        public bool HasCorrections { get; set; }
+
+        public bool HasUserData => HasUserState || HasCorrections || IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
                                    || (PercentageCompleted ?? 0) > 0 || (CurrentAudioPosition ?? 0) > 0
                                    || (!string.IsNullOrEmpty(ReadingStatus) && ReadingStatus != "Unread");
 
@@ -76,7 +79,8 @@ public static class BookDeduplicator
             {
                 Id = b.Id, Title = b.Title, EpubFilePath = b.EpubFilePath, ContentHash = b.ContentHash,
                 ReadingStatus = b.ReadingStatus, LastReadAt = b.LastReadAt, PercentageCompleted = b.PercentageCompleted,
-                CurrentAudioPosition = b.CurrentAudioPosition, IsAvailableOffline = b.IsAvailableOffline
+                CurrentAudioPosition = b.CurrentAudioPosition, IsAvailableOffline = b.IsAvailableOffline,
+                HasCorrections = b.SeriesEditedByUser || b.GroupedInVolume != null || b.EditionGroup != null
             })
             .ToListAsync(cancellationToken);
         report.TotalBooks = rows.Count;
@@ -205,8 +209,21 @@ public static class BookDeduplicator
                 keeper.ReadingStatus = dup.ReadingStatus;
             keeper.IsAvailableOffline |= dup.IsAvailableOffline;
             keeper.IsReadInHardcover |= dup.IsReadInHardcover;
-            keeper.SeriesId ??= dup.SeriesId;
-            if (keeper.SeriesVolume == null) (keeper.SeriesVolume, keeper.SeriesNumberUnit) = (dup.SeriesVolume, dup.SeriesNumberUnit);
+            if (dup.SeriesEditedByUser && !keeper.SeriesEditedByUser)
+            {
+                // La saga puesta a mano (o quitada a mano) gana a la que leyó el escáner
+                (keeper.SeriesId, keeper.SeriesVolume, keeper.SeriesNumberUnit) = (dup.SeriesId, dup.SeriesVolume, dup.SeriesNumberUnit);
+                keeper.GroupedInVolume = dup.GroupedInVolume;
+                keeper.SeriesEditedByUser = true;
+            }
+            else if (!keeper.SeriesEditedByUser)
+            {
+                keeper.SeriesId ??= dup.SeriesId;
+                if (keeper.SeriesVolume == null) (keeper.SeriesVolume, keeper.SeriesNumberUnit) = (dup.SeriesVolume, dup.SeriesNumberUnit);
+            }
+            if (keeper.SeriesId == dup.SeriesId && keeper.SeriesNumberUnit is "chapter" or "issue") keeper.GroupedInVolume ??= dup.GroupedInVolume;
+            await EditionGroups.JoinAsync(db, keeper, dup.EditionGroup, cancellationToken);
+            foreach (var series in await db.Series.Where(s => s.CoverBookId == dup.Id).ToListAsync(cancellationToken)) series.CoverBookId = keeper.Id;
             keeper.UniverseId ??= dup.UniverseId;
             keeper.ContentHash ??= dup.ContentHash;
             if (string.IsNullOrEmpty(keeper.CoverImagePath)) keeper.CoverImagePath = dup.CoverImagePath;

@@ -47,6 +47,40 @@ public class BackupService
         public bool IncludesFiles { get; set; }
         public List<BackupBook> Books { get; set; } = new();
         public List<BackupUniverse> Universes { get; set; } = new();
+        /// <summary>Correcciones a mano, de cualquier libro (aunque no tenga estado ni archivos en la copia). Las copias anteriores no las traen.</summary>
+        public List<BackupCorrection> Corrections { get; set; } = new();
+        public List<BackupSeries> Series { get; set; } = new();
+
+        [JsonIgnore] public bool IsEmpty => Books.Count == 0 && Universes.Count == 0 && Corrections.Count == 0 && Series.Count == 0;
+    }
+
+    /// <summary>Lo justo para volver a encontrar un libro.</summary>
+    public class BackupBookRef
+    {
+        public string? Hash { get; set; }
+        public string? Isbn { get; set; }
+        public string Title { get; set; } = "";
+        public List<string> Authors { get; set; } = new();
+    }
+
+    public class BackupCorrection
+    {
+        public BackupBookRef Book { get; set; } = new();
+        public bool SeriesEditedByUser { get; set; }
+        /// <summary>Con SeriesEditedByUser, null = el usuario dejó el libro sin saga.</summary>
+        public string? SeriesName { get; set; }
+        public double? SeriesVolume { get; set; }
+        public string? SeriesNumberUnit { get; set; }
+        public double? GroupedInVolume { get; set; }
+        public string? EditionGroup { get; set; }
+    }
+
+    /// <summary>Saga con nombres unidos o portada elegida.</summary>
+    public class BackupSeries
+    {
+        public string Name { get; set; } = "";
+        public List<string> Aliases { get; set; } = new();
+        public BackupBookRef? Cover { get; set; }
     }
 
     public class BackupUniverse
@@ -153,6 +187,9 @@ public class BackupService
         public int UniversesApplied { get; set; }
         /// <summary>Universos a los que aún les falta alguna saga o libro por importar.</summary>
         public int UniversesPending { get; set; }
+        public int CorrectionsApplied { get; set; }
+        /// <summary>Correcciones a mano (o portadas de saga) cuyo libro aún no se ha importado.</summary>
+        public int CorrectionsPending { get; set; }
         /// <summary>Lo que no se pudo restaurar: libros sin encontrar o con error, y las sagas y libros que faltan en cada universo.</summary>
         [JsonIgnore] public Manifest Remaining { get; set; } = new();
     }
@@ -248,8 +285,35 @@ public class BackupService
             Books = standalone.Where(b => b.UniverseName == u.Name).Select(b => new BackupUniverseBook { Title = b.Title, Author = b.Author }).ToList()
         }).ToList();
 
+        var corrected = await _db.Books.AsNoTracking().Include(b => b.Authors).ThenInclude(ba => ba.Author).Include(b => b.Series)
+            .Where(b => b.SeriesEditedByUser || b.GroupedInVolume != null || b.EditionGroup != null)
+            .AsSplitQuery().OrderBy(b => b.Id).ToListAsync(cancellationToken);
+        manifest.Corrections = corrected.Select(b => new BackupCorrection
+        {
+            Book = RefTo(b), SeriesEditedByUser = b.SeriesEditedByUser,
+            SeriesName = b.Series?.Name, SeriesVolume = b.SeriesVolume, SeriesNumberUnit = b.SeriesNumberUnit,
+            GroupedInVolume = b.GroupedInVolume, EditionGroup = b.EditionGroup
+        }).ToList();
+
+        var series = await _db.Series.AsNoTracking().Where(s => s.Aliases != null || s.CoverBookId != null).OrderBy(s => s.Id).ToListAsync(cancellationToken);
+        var coverIds = series.Select(s => s.CoverBookId).OfType<int>().ToList();
+        var covers = await _db.Books.AsNoTracking().Include(b => b.Authors).ThenInclude(ba => ba.Author)
+            .Where(b => coverIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
+        manifest.Series = series.Select(s => new BackupSeries
+        {
+            Name = s.Name,
+            Aliases = SeriesMaintenance.SplitAliases(s.Aliases).ToList(),
+            Cover = s.CoverBookId is { } id && covers.TryGetValue(id, out var cover) ? RefTo(cover) : null
+        }).ToList();
+
         return manifest;
     }
+
+    private static BackupBookRef RefTo(Book book) => new()
+    {
+        Hash = book.ContentHash, Isbn = book.Isbn, Title = book.Title,
+        Authors = book.Authors.Where(a => a.Author != null).Select(a => a.Author.Name).ToList()
+    };
 
     /// <summary>Escribe el ZIP (manifest.json + archivos de cada libro) en <paramref name="output"/>, que debe admitir escritura síncrona.</summary>
     public async Task WriteZipAsync(Stream output, CancellationToken cancellationToken = default)
@@ -342,6 +406,9 @@ public class BackupService
             .ToDictionaryAsync(u => u.UserName!, u => u.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
         _ownerId = await Identity.LegacyDataClaimer.FirstAdminIdAsync(_db, cancellationToken);
 
+        // Antes que los libros: los que vengan con un nombre viejo entran ya en la saga unida
+        var missingNames = await RestoreSeriesNamesAsync(manifest.Series, cancellationToken);
+
         foreach (var item in manifest.Books)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -373,9 +440,83 @@ public class BackupService
             }
         }
 
+        await RestoreCorrectionsAsync(manifest, report, cancellationToken);
+        // Las que solo han aparecido con los libros de esta misma copia; el resto queda pendiente
+        foreach (var item in await RestoreSeriesNamesAsync(missingNames, cancellationToken))
+        {
+            var pending = report.Remaining.Series.FirstOrDefault(s => s.Name == item.Name);
+            if (pending == null) report.Remaining.Series.Add(new BackupSeries { Name = item.Name, Aliases = item.Aliases });
+            else pending.Aliases = item.Aliases;
+        }
         await RestoreUniversesAsync(manifest.Universes, report, cancellationToken);
         return report;
     }
+
+    /// <returns>Las que aún no tienen ningún libro. No se crean vacías: la limpieza de sagas huérfanas las borraría con sus nombres.</returns>
+    private async Task<List<BackupSeries>> RestoreSeriesNamesAsync(List<BackupSeries> saved, CancellationToken cancellationToken)
+    {
+        var missing = new List<BackupSeries>();
+        foreach (var item in saved.Where(s => s.Aliases.Count > 0 && !string.IsNullOrWhiteSpace(s.Name)))
+        {
+            bool exists = false;
+            foreach (var name in item.Aliases.Prepend(item.Name))
+                exists = exists || await _db.Series.AnyAsync(s => s.Books.Any() && EF.Functions.Collate(s.Name, "NOCASE") == name, cancellationToken);
+            if (!exists) { missing.Add(item); continue; }
+
+            var series = await SeriesAssigner.FindOrCreateAsync(_db, item.Name, cancellationToken);
+            SeriesMaintenance.AddAliases(series, item.Aliases);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            // El escáner pudo volver a crear las que el usuario había unido
+            var split = new List<int>();
+            foreach (var alias in item.Aliases)
+                split.AddRange(await _db.Series.Where(s => s.Id != series.Id && EF.Functions.Collate(s.Name, "NOCASE") == alias).Select(s => s.Id).ToListAsync(cancellationToken));
+            if (split.Count == 0) continue;
+            await SeriesMaintenance.MergeAsync(_db, series, split, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        return missing;
+    }
+
+    /// <summary>
+    /// Vuelve a aplicar lo corregido a mano, sin pisar lo que el usuario haya corregido después. Lo de los libros que
+    /// aún no están queda pendiente.
+    /// </summary>
+    private async Task RestoreCorrectionsAsync(Manifest manifest, RestoreReport report, CancellationToken cancellationToken)
+    {
+        foreach (var item in manifest.Corrections)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var book = await FindAsync(item.Book, cancellationToken);
+            if (book == null) { report.CorrectionsPending++; report.Remaining.Corrections.Add(item); continue; }
+
+            if (item.SeriesEditedByUser && !book.SeriesEditedByUser)
+            {
+                var series = string.IsNullOrWhiteSpace(item.SeriesName) ? null : await SeriesAssigner.FindOrCreateAsync(_db, item.SeriesName, cancellationToken);
+                if (series?.Id == 0) await _db.SaveChangesAsync(cancellationToken);
+                book.SeriesId = series?.Id;
+                (book.SeriesVolume, book.SeriesNumberUnit) = series == null ? (null, null) : (item.SeriesVolume, item.SeriesNumberUnit);
+                book.SeriesEditedByUser = true;
+            }
+            if (book.SeriesNumberUnit is "chapter" or "issue") book.GroupedInVolume ??= item.GroupedInVolume;
+            await EditionGroups.JoinAsync(_db, book, item.EditionGroup, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            report.CorrectionsApplied++;
+        }
+
+        foreach (var item in manifest.Series.Where(s => s.Cover != null))
+        {
+            var cover = await FindAsync(item.Cover!, cancellationToken);
+            if (cover == null) { report.CorrectionsPending++; report.Remaining.Series.Add(new BackupSeries { Name = item.Name, Cover = item.Cover }); continue; }
+            var series = await _db.Series.FirstOrDefaultAsync(s => s.Id == cover.SeriesId, cancellationToken);
+            if (series == null || !(SeriesMaintenance.SplitAliases(series.Aliases).Append(series.Name)).Contains(item.Name, StringComparer.OrdinalIgnoreCase)) continue;
+            series.CoverBookId ??= cover.Id;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private Task<Book?> FindAsync(BackupBookRef book, CancellationToken cancellationToken) =>
+        FindAsync(new BackupBook { Hash = book.Hash, Isbn = book.Isbn, Title = book.Title, Authors = book.Authors }, new RestoreReport(), cancellationToken);
 
     /// <summary>
     /// Recrea los universos y les vuelve a asignar sus sagas y libros sueltos (por nombre). Idempotente: lo que aún
@@ -445,7 +586,7 @@ public class BackupService
     public static async Task SavePendingRestoreAsync(AppDbContext db, Manifest remaining)
     {
         var path = PendingRestorePath(db);
-        if (remaining.Books.Count == 0 && remaining.Universes.Count == 0)
+        if (remaining.IsEmpty)
         {
             if (File.Exists(path)) File.Move(path, Path.Combine(BackupsDir(db), $"pending-restore.applied-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"), overwrite: true);
             return;
@@ -542,7 +683,7 @@ public class BackupService
         book.IsReadInHardcover |= item.IsReadInHardcover;
         book.ContentHash ??= item.Hash;
 
-        if (book.SeriesId == null && !string.IsNullOrWhiteSpace(item.SeriesName))
+        if (book.SeriesId == null && !book.SeriesEditedByUser && !string.IsNullOrWhiteSpace(item.SeriesName))
         {
             book.Series = await SeriesAssigner.FindOrCreateAsync(_db, item.SeriesName, cancellationToken);
             if (book.SeriesVolume == null) (book.SeriesVolume, book.SeriesNumberUnit) = (item.SeriesVolume, item.SeriesNumberUnit);

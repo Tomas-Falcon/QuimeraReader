@@ -325,7 +325,7 @@ public class LibraryScanBackgroundService : BackgroundService
             _logger.LogInformation("Restauración pendiente: {Found} de {Total} libros encontrados, {Pending} universos sin completar",
                 report.BooksInBackup - report.NotFound.Count, report.BooksInBackup, report.UniversesPending);
 
-            if (report.Remaining.Books.Count == 0 && report.Remaining.Universes.Count == 0)
+            if (report.Remaining.IsEmpty)
                 _logger.LogInformation("Restauración pendiente completada.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
