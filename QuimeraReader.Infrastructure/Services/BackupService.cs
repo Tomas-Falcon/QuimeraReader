@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -152,6 +153,8 @@ public class BackupService
         public int UniversesApplied { get; set; }
         /// <summary>Universos a los que aún les falta alguna saga o libro por importar.</summary>
         public int UniversesPending { get; set; }
+        /// <summary>Lo que no se pudo restaurar: libros sin encontrar o con error, y las sagas y libros que faltan en cada universo.</summary>
+        [JsonIgnore] public Manifest Remaining { get; set; } = new();
     }
 
     private async Task<string?> GetLibraryRootAsync(CancellationToken cancellationToken) =>
@@ -354,6 +357,7 @@ public class BackupService
                 if (book == null)
                 {
                     report.NotFound.Add(label);
+                    report.Remaining.Books.Add(item);
                     continue;
                 }
 
@@ -364,6 +368,7 @@ public class BackupService
             {
                 _logger.LogWarning(ex, "No se pudo restaurar {Book}", label);
                 report.Errors.Add($"{label}: {ex.Message}");
+                report.Remaining.Books.Add(item);
                 _db.ChangeTracker.Clear();
             }
         }
@@ -388,11 +393,11 @@ public class BackupService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            bool complete = true;
+            var missing = new BackupUniverse { Name = item.Name, Description = item.Description };
             foreach (var seriesName in item.Series)
             {
                 var series = await _db.Series.FirstOrDefaultAsync(s => EF.Functions.Collate(s.Name, "NOCASE") == seriesName, cancellationToken);
-                if (series == null) { complete = false; continue; }
+                if (series == null) { missing.Series.Add(seriesName); continue; }
                 series.UniverseId ??= universe.Id;
             }
             foreach (var standalone in item.Books)
@@ -403,14 +408,51 @@ public class BackupService
                     .Where(b => EF.Functions.Collate(b.Title, "NOCASE") == standalone.Title).ToListAsync(cancellationToken);
                 var book = candidates.FirstOrDefault(b => TextNormalizer.Fold(b.Title) == title
                     && (author.Length == 0 || b.Authors.Any(a => a.Author != null && TextNormalizer.Fold(a.Author.Name) == author)));
-                if (book == null) { complete = false; continue; }
+                if (book == null) { missing.Books.Add(standalone); continue; }
                 book.UniverseId ??= universe.Id;
             }
             await _db.SaveChangesAsync(cancellationToken);
 
-            if (complete) report.UniversesApplied++;
-            else report.UniversesPending++;
+            if (missing.Series.Count == 0 && missing.Books.Count == 0) report.UniversesApplied++;
+            else
+            {
+                report.UniversesPending++;
+                report.Remaining.Universes.Add(missing);
+            }
         }
+    }
+
+    /// <summary>
+    /// Aplica la restauración pendiente y deja en el archivo solo lo que falta: lo ya restaurado no se vuelve a aplicar
+    /// (reaparecían las notas que el usuario borraba después). null si no hay nada pendiente.
+    /// </summary>
+    public async Task<RestoreReport?> ApplyPendingRestoreAsync(CancellationToken cancellationToken = default)
+    {
+        var path = PendingRestorePath(_db);
+        if (!File.Exists(path)) return null;
+
+        RestoreReport report;
+        await using (var stream = File.OpenRead(path))
+        {
+            report = await RestoreAsync(stream, isZip: false, cancellationToken);
+        }
+        // Lo restaurado ya está guardado: aunque el servidor se esté parando, hay que anotarlo
+        await SavePendingRestoreAsync(_db, report.Remaining);
+        return report;
+    }
+
+    /// <summary>Guarda lo que queda por restaurar; si no queda nada, retira el archivo.</summary>
+    public static async Task SavePendingRestoreAsync(AppDbContext db, Manifest remaining)
+    {
+        var path = PendingRestorePath(db);
+        if (remaining.Books.Count == 0 && remaining.Universes.Count == 0)
+        {
+            if (File.Exists(path)) File.Move(path, Path.Combine(BackupsDir(db), $"pending-restore.applied-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"), overwrite: true);
+            return;
+        }
+        var temp = path + ".tmp";
+        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(remaining, JsonOptions));
+        File.Move(temp, path, overwrite: true);
     }
 
     /// <summary>Restauración que se reaplica tras cada pasada del escáner después de vaciar la biblioteca.</summary>

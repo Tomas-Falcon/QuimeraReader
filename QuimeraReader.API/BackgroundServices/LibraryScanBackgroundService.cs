@@ -319,25 +319,14 @@ public class LibraryScanBackgroundService : BackgroundService
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var path = BackupService.PendingRestorePath(dbContext);
-            if (!File.Exists(path)) return;
-
-            var backup = scope.ServiceProvider.GetRequiredService<BackupService>();
-            BackupService.RestoreReport report;
-            await using (var stream = File.OpenRead(path))
-            {
-                report = await backup.RestoreAsync(stream, isZip: false, stoppingToken);
-            }
+            var report = await scope.ServiceProvider.GetRequiredService<BackupService>().ApplyPendingRestoreAsync(stoppingToken);
+            if (report == null) return;
 
             _logger.LogInformation("Restauración pendiente: {Found} de {Total} libros encontrados, {Pending} universos sin completar",
                 report.BooksInBackup - report.NotFound.Count, report.BooksInBackup, report.UniversesPending);
 
-            if (report.NotFound.Count == 0 && report.UniversesPending == 0)
-            {
-                File.Move(path, Path.Combine(Path.GetDirectoryName(path)!, $"pending-restore.applied-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json"));
+            if (report.Remaining.Books.Count == 0 && report.Remaining.Universes.Count == 0)
                 _logger.LogInformation("Restauración pendiente completada.");
-            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
