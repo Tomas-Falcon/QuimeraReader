@@ -101,6 +101,15 @@ public class AuthController : ControllerBase
             return Unauthorized(new { error = GenericLoginError });
         }
 
+        // Por el túnel público el admin no existe. Se rechaza antes de mirar la contraseña: así un desconocido no puede
+        // bloquearle la cuenta a base de fallos, y la respuesta es la misma que la de un usuario que no existe
+        if (PublicTunnel.IsPublic(Request) && await _users.IsInRoleAsync(user, AppRoles.Admin))
+        {
+            new PasswordHasher<AppUser>().VerifyHashedPassword(user, DummyHash.Value, request.Password ?? string.Empty);
+            _logger.LogWarning("Login de administrador {User} rechazado: llegó por el túnel público", user.UserName);
+            return Unauthorized(new { error = GenericLoginError });
+        }
+
         if (await _users.IsLockedOutAsync(user))
         {
             new PasswordHasher<AppUser>().VerifyHashedPassword(user, DummyHash.Value, request.Password ?? string.Empty);
@@ -124,11 +133,6 @@ public class AuthController : ControllerBase
 
         var role = (await _users.GetRolesAsync(user)).FirstOrDefault();
         if (!AppRoles.IsValid(role)) return Unauthorized(new { error = GenericLoginError });
-        if (role == AppRoles.Admin && PublicTunnel.IsPublic(Request))
-        {
-            _logger.LogWarning("Login de administrador {User} rechazado: llegó por el túnel público", user.UserName);
-            return Unauthorized(new { error = GenericLoginError });
-        }
 
         await _users.ResetAccessFailedCountAsync(user);
         user.LastLoginAt = now;
