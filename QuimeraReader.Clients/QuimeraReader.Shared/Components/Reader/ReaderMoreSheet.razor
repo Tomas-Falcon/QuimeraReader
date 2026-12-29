@@ -1,0 +1,37 @@
+@namespace QuimeraReader.Shared.Components.Reader
+@inject QuimeraReader.Shared.Interfaces.ITranslationService T
+
+@* En el teléfono, las acciones que no caben en la barra, con su nombre completo *@
+<div class="rd-sheet-backdrop" @onclick="OnClose"></div>
+<section class="rd-more" role="dialog" aria-modal="false" aria-label="@T["Reader_MoreOptions"]">
+    @if (HasParts)
+    {
+        <button type="button" class="rd-more-item" @onclick="() => RunAsync(OnShowParts)"><i class="bi bi-music-note-list" aria-hidden="true"></i> @T["Audio_Parts"]</button>
+    }
+    @if (CanSyncAudio)
+    {
+        <button type="button" class="rd-more-item" @onclick="() => RunAsync(OnSyncAudio)"><i class="bi bi-soundwave" aria-hidden="true"></i> @T["Audio_SyncToPage"]</button>
+    }
+    <button type="button" class="rd-more-item" aria-pressed="@(NavigationLocked ? "true" : "false")" @onclick="() => RunAsync(OnToggleLock)">
+        <i class="bi @(NavigationLocked ? "bi-lock-fill" : "bi-unlock")" aria-hidden="true"></i> @T[NavigationLocked ? "Reader_UnlockTouch" : "Reader_LockTouch"]
+    </button>
+    <button type="button" class="rd-more-item" @onclick="() => RunAsync(OnImmersive)"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> @T["Reader_ImmersiveEnter"]</button>
+    <button type="button" class="rd-more-item is-close" @onclick="OnClose"><i class="bi bi-x-lg" aria-hidden="true"></i> @T["Reader_Close"]</button>
+</section>
+
+@code {
+    [Parameter] public bool NavigationLocked { get; set; }
+    [Parameter] public bool CanSyncAudio { get; set; }
+    [Parameter] public bool HasParts { get; set; }
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+    [Parameter] public EventCallback OnSyncAudio { get; set; }
+    [Parameter] public EventCallback OnShowParts { get; set; }
+    [Parameter] public EventCallback OnImmersive { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task RunAsync(EventCallback action)
+    {
+        await OnClose.InvokeAsync();
+        await action.InvokeAsync();
+    }
+}

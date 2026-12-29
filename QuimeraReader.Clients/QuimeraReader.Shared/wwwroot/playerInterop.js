@@ -10,7 +10,7 @@ const players = new WeakMap();
 function stateOf(audioElement) {
     let state = players.get(audioElement);
     if (!state) {
-        state = { dotNet: null, listeners: [], keyboard: false, keyHandlers: null, lastPositionState: 0 };
+        state = { dotNet: null, listeners: [], keyboard: false, keyHandlers: null, lastPositionState: 0, seekTarget: null };
         players.set(audioElement, state);
     }
     return state;
@@ -39,7 +39,17 @@ export function initializePlayer(audioElement, dotNetReference) {
         notifyDuration();
     }
 
+    listen(state, audioElement, 'loadedmetadata', () => {
+        if (state.seekTarget !== null) moveTo(audioElement, state, state.seekTarget);
+    });
+    listen(state, audioElement, 'seeked', () => {
+        if (audioElement.readyState >= 1 && !audioElement.seeking) state.seekTarget = null;
+    });
+
     listen(state, audioElement, 'timeupdate', () => {
+        // Hasta llegar al punto pedido (otra pista recién cargada empieza en 0) no es una posición real: mandarla
+        // llevaba el resaltado y la página al principio de la pista
+        if (state.seekTarget !== null) return;
         dotNetReference.invokeMethodAsync('OnTimeUpdate', audioElement.currentTime).catch(() => {});
         updatePositionState(audioElement, false);
     });
@@ -94,17 +104,30 @@ export function setPlaybackRate(audioElement, rate) {
     audioElement.defaultPlaybackRate = rate;
 }
 
+function moveTo(audioElement, state, time) {
+    if (Math.abs(audioElement.currentTime - time) < 0.05) { state.seekTarget = null; return; }
+    audioElement.currentTime = time; // 'seeked' da el salto por terminado
+}
+
 export function seekAudio(audioElement, time) {
     if (!audioElement) return;
-    if (audioElement.readyState >= 1) {
-        audioElement.currentTime = time;
-    } else {
-        const onLoaded = () => {
-            audioElement.currentTime = time;
-            audioElement.removeEventListener('loadedmetadata', onLoaded);
-        };
-        audioElement.addEventListener('loadedmetadata', onLoaded);
+    const state = stateOf(audioElement);
+    state.seekTarget = Math.max(0, time);
+    if (audioElement.readyState >= 1) moveTo(audioElement, state, state.seekTarget);
+}
+
+/**
+ * Coloca el audio en <time> de la pista <src> y, si se pide, lo reproduce. Blazor cambia el src al redibujar: se espera a
+ * que sea el de la pista pedida, porque si no el salto se hacía en la pista anterior y la nueva empezaba en 0.
+ */
+export async function seekInTrack(audioElement, src, time, play) {
+    if (!audioElement) return;
+    const until = Date.now() + 2000;
+    while (src && audioElement.getAttribute('src') !== src && Date.now() < until) {
+        await new Promise(ok => setTimeout(ok, 20));
     }
+    seekAudio(audioElement, time);
+    if (play) playAudio(audioElement);
 }
 
 export function skipAudio(audioElement, offsetSeconds) {

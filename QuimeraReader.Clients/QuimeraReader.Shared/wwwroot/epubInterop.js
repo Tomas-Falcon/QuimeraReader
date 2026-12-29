@@ -43,9 +43,9 @@ export async function initializeEpub(elementId, epubUrl, dotNetRef, lastCfi, epu
         var book = ePub(arrayBuffer);
         initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs);
     } catch (err) {
+        // Pasar la URL a epub.js volvía a pedir el mismo archivo y, sin conexión, la pantalla de carga no terminaba nunca
         console.error("Error al inicializar EPUB desde URL:", err);
-        var book = ePub(epubUrl);
-        initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocationsCache, initialPercentage, initialTheme, initialFontSize, layoutPrefs);
+        if (dotNetRef) dotNetRef.invokeMethodAsync("OnEpubLoadFailed", (err && err.message) || String(err)).catch(e => {});
     }
 }
 
@@ -126,6 +126,8 @@ function findSegmentInIndex(index, searchStr, preferFrom) {
     }
 
     return {
+        start: start,
+        end: end,
         startNode: index.nodes[start],
         startOffset: index.offsets[start],
         endNode: index.nodes[end - 1],
@@ -290,11 +292,43 @@ function getCurrentStartCfi() {
     try {
         var r = window.epubRendition;
         if (!r) return null;
+        // El punto que se está leyendo, no el principio de la página que haya quedado tras recolocar el texto: si no,
+        // cada giro del teléfono retrocedía un poco más
+        if (window._epubHold && window._epubHold.cfi) return window._epubHold.cfi;
+        if (window._epubStableCfi) return window._epubStableCfi;
         var loc = r.currentLocation();
         if (loc && loc.start && loc.start.cfi) return loc.start.cfi;
         if (r.location && r.location.start) return r.location.start.cfi;
     } catch (e) {}
     return null;
+}
+
+// Mientras cambia el tamaño (girar el teléfono, abrir el reproductor) epub.js recoloca el texto varias veces y a menudo
+// se queda una página antes. Se fija el punto que se leía, se ignoran las posiciones intermedias (no son del usuario ni
+// deben guardarse) y, cuando la maquetación se asienta, se vuelve exactamente a él.
+const HOLD_SETTLE_MS = 700;
+
+function holdPosition(cfi) {
+    var hold = window._epubHold;
+    if (!hold) hold = window._epubHold = { cfi: cfi || getCurrentStartCfi(), timer: null };
+    else if (cfi) hold.cfi = cfi;
+    clearTimeout(hold.timer);
+    hold.timer = setTimeout(async function () {
+        var released = function () { return window._epubHold !== hold; };
+        var r = window.epubRendition;
+        if (released() || !r) return;
+        try { if (hold.cfi) await displayExactCfi(r, hold.cfi, released); } catch (e) {}
+        if (released()) return;
+        window._epubHold = null;
+        window._epubStableCfi = hold.cfi || null;
+        if (window._epubReportHeld) window._epubReportHeld(hold.cfi);
+    }, HOLD_SETTLE_MS);
+}
+
+// El usuario (o el audio) va a otro sitio: ya no se vuelve al punto anterior
+function releaseHold() {
+    if (window._epubHold) clearTimeout(window._epubHold.timer);
+    window._epubHold = null;
 }
 
 // Recalcula la maquetación. Con force se vuelve a pintar aunque el tamaño no cambie (otro margen, dos páginas o letra)
@@ -304,6 +338,7 @@ function applyLayout(force, cfi) {
     var layout = computeLayout();
     if (!r || !layout) return;
     var anchor = cfi || getCurrentStartCfi() || undefined;
+    if (r.location) holdPosition(anchor);
     applyHostWidth(layout);
     try {
         if (typeof layout.gap === "number") {
@@ -370,15 +405,17 @@ function turnWholePages(manager) {
     };
 }
 
-async function displayExactCfi(r, cfi) {
+async function displayExactCfi(r, cfi, cancelled) {
+    var next = r._qrNext || r.next.bind(r), prev = r._qrPrev || r.prev.bind(r);
     await r.display(cfi);
     for (var attempt = 0; attempt < 5; attempt++) {
         await waitForLayout(r);
+        if (cancelled && cancelled()) return;
         var where = cfiPlacement(r, cfi);
         if (where === 0 || where === null) return;
         if (attempt < 2) await r.display(cfi);
-        else if (where > 0) await r.next();
-        else await r.prev();
+        else if (where > 0) await next();
+        else await prev();
     }
 }
 
@@ -516,6 +553,9 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     // Abrir no es leer: hasta que el usuario pase de página (o el karaoke lo haga al sonar el audio) las
     // reubicaciones son solo de posicionamiento y no deben guardarse como progreso
     window._epubUserNavigated = false;
+    releaseHold();
+    window._epubStableCfi = null;
+    window._karaokeAt = null;
     window._epubCurrentTheme = initialTheme || "dark";
     window._epubAnnotationsList = [];
     window._lastMarkClickedTime = 0;
@@ -599,6 +639,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     const layoutResizeHandler = () => {
         var layout = computeLayout();
         if (!layout) return;
+        if (rendition.location) holdPosition();
         applyHostWidth(layout);
         // Umbral de dos páginas para el nuevo tamaño (lo usa epub.js al recalcular, sin repintar aquí)
         try {
@@ -608,6 +649,11 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     };
     window.addEventListener("resize", layoutResizeHandler);
     window._epubLayoutResizeHandler = layoutResizeHandler;
+
+    // Archivo dañado o que no es un EPUB: sin este aviso la pantalla de carga no terminaba
+    book.on("openFailed", err => {
+        if (dotNetRef) dotNetRef.invokeMethodAsync("OnEpubLoadFailed", (err && err.message) || String(err)).catch(e => {});
+    });
 
     book.ready.then(function () {
         if (epubLocationsCache && epubLocationsCache.length > 10) {
@@ -640,6 +686,7 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         if (!hasValidInitialCfi && typeof initialPercentage === "number" && initialPercentage > 0 && book.locations && book.locations.total > 0) {
             var restoredCfi = book.locations.cfiFromPercentage(Math.min(1.0, Math.max(0.0, initialPercentage / 100.0)));
             if (restoredCfi) {
+                releaseHold();
                 rendition.display(restoredCfi);
                 return;
             }
@@ -712,7 +759,16 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
         });
     });
 
+    window._epubReportHeld = function (cfi) {
+        var location = rendition.location;
+        if (!location || !location.start) return;
+        if (cfi) location = Object.assign({}, location, { start: Object.assign({}, location.start, { cfi: cfi }) });
+        reportPercentage(location, dotNetRef, book);
+    };
+
     rendition.on("relocated", function (location) {
+        if (window._epubHold) return; // recolocación por cambio de tamaño: se avisa al terminar
+        window._epubStableCfi = (location && location.start && location.start.cfi) || null;
         reportPercentage(location, dotNetRef, book);
     });
 
@@ -965,8 +1021,10 @@ function initializeEpubCommon(elementId, book, dotNetRef, lastCfi, epubLocations
     // a partir de la primera, lo que se reubica ya es lectura y se guarda
     var originalNext = rendition.next.bind(rendition);
     var originalPrev = rendition.prev.bind(rendition);
-    rendition.next = function () { window._epubUserNavigated = true; return originalNext(); };
-    rendition.prev = function () { window._epubUserNavigated = true; return originalPrev(); };
+    rendition._qrNext = originalNext;
+    rendition._qrPrev = originalPrev;
+    rendition.next = function () { window._epubUserNavigated = true; releaseHold(); return originalNext(); };
+    rendition.prev = function () { window._epubUserNavigated = true; releaseHold(); return originalPrev(); };
 
     window.epubBook = book;
     window.epubRendition = rendition;
@@ -1102,6 +1160,7 @@ export async function displayHref(href, spineIndex) {
     var r = window.epubRendition;
     if (!r) return false;
     window._epubUserNavigated = true;
+    releaseHold();
     try {
         await r.display(href);
         return true;
@@ -1118,6 +1177,7 @@ export async function displayCfi(cfi) {
     var r = window.epubRendition;
     if (!r || !cfi) return false;
     window._epubUserNavigated = true;
+    releaseHold();
     try {
         await displayExactCfi(r, cfi);
         return true;
@@ -1195,12 +1255,14 @@ export async function navigateToSegmentText(text, fallbackPercentage, spineIndex
 
     if (typeof spineIndex === "number" && spineIndex >= 0 && spineIndex !== currentSpineIndex) {
         try {
+            releaseHold();
             await window.epubRendition.display(spineIndex);
             var chapterCfi = highlightKaraokePhrase(text, true);
             if (chapterCfi) return chapterCfi;
         } catch (e) {}
     } else if (chapterHref && typeof chapterHref === "string" && chapterHref.length > 0) {
         try {
+            releaseHold();
             await window.epubRendition.display(chapterHref);
             var hrefCfi = highlightKaraokePhrase(text, true);
             if (hrefCfi) return hrefCfi;
@@ -1211,6 +1273,7 @@ export async function navigateToSegmentText(text, fallbackPercentage, spineIndex
     if (typeof fallbackPercentage === "number" && fallbackPercentage >= 0 && window.epubBook.locations && window.epubBook.locations.total > 0) {
         var approxCfi = window.epubBook.locations.cfiFromPercentage(Math.min(1.0, Math.max(0.0, fallbackPercentage)));
         if (approxCfi) {
+            releaseHold();
             await window.epubRendition.display(approxCfi);
             var afterMoveCfi = highlightKaraokePhrase(text, true);
             if (afterMoveCfi) return afterMoveCfi;
@@ -1324,6 +1387,10 @@ export function setTheme(themeName) {
 export function destroyEpub() {
     try {
         window.navigationLocked = false;
+        releaseHold();
+        window._epubStableCfi = null;
+        window._epubReportHeld = null;
+        window._karaokeAt = null;
         window._epubLocationsReady = false;
         window.lastKaraokeCfi = null;
         window.currentAudioBookmarkCfi = null;
@@ -1382,6 +1449,7 @@ export function goToPercentage(pct) {
         if (cfi && window.epubRendition) {
             // Mover la barra de progreso es una decisión del usuario: cuenta como lectura
             window._epubUserNavigated = true;
+            releaseHold();
             window.epubRendition.display(cfi);
             return true;
         }
@@ -1455,7 +1523,24 @@ export function applyAllAnnotations(annotationsJson) {
     } catch (e) { console.error("Error applying annotations:", e); }
 }
 
-export function highlightKaraokePhrase(text, autoNavigatePage = true) {
+// Con el audio avanzando frase a frase, la siguiente se busca a partir de la anterior. Buscarla desde el principio de la
+// página encontraba antes otra igual ya leída (frases cortas repetidas) y el resaltado saltaba atrás.
+const KARAOKE_OVERLAP = 12;      // la frase anterior puede haberse alargado de más si la transcripción no coincide
+const KARAOKE_SHORT = 20;        // una frase corta que solo aparece mucho más adelante no es esta
+const KARAOKE_MAX_AHEAD = 3000;
+const KARAOKE_MAX_MISSES = 3;
+
+function findNextPhrase(index, searchStr, at) {
+    var match = findSegmentInIndex(index, searchStr, Math.max(at.start + 1, at.end - KARAOKE_OVERLAP));
+    var wrong = !match || match.start <= at.start
+        || (searchStr.length < KARAOKE_SHORT && match.start > at.end + KARAOKE_MAX_AHEAD);
+    if (!wrong) return match;
+    // Varias seguidas sin encontrar: se perdió el hilo, la próxima se busca desde la página visible
+    if (++at.misses >= KARAOKE_MAX_MISSES) window._karaokeAt = null;
+    return null;
+}
+
+export function highlightKaraokePhrase(text, autoNavigatePage = true, advancing = false) {
     if (!window.epubRendition) return null;
 
     var contents = window.epubRendition.getContents();
@@ -1485,9 +1570,13 @@ export function highlightKaraokePhrase(text, autoNavigatePage = true) {
     if (searchStr.length < 4) return null;
 
     var index = buildComparableIndex(doc);
-    var match = findSegmentInIndex(index, searchStr, getVisibleStartIndex(content, index));
+    var at = window._karaokeAt;
+    var match = advancing && at && at.doc === doc
+        ? findNextPhrase(index, searchStr, at)
+        : findSegmentInIndex(index, searchStr, getVisibleStartIndex(content, index));
 
     if (match) {
+        window._karaokeAt = { doc: doc, start: match.start, end: match.end, misses: 0 };
         var computedCfi = null;
         var range = null;
         try {
@@ -1508,6 +1597,7 @@ export function highlightKaraokePhrase(text, autoNavigatePage = true) {
             } catch (e) {}
 
             // En lugar de scrollIntoView (que rompe las columnas de epub.js), usar rendition.display si está fuera de la página visible
+            if (autoNavigatePage && window._epubHold) window._epubHold.cfi = computedCfi;
             if (autoNavigatePage && !isRangeStartVisible(content, range)) {
                 try {
                     window.epubRendition.display(computedCfi);

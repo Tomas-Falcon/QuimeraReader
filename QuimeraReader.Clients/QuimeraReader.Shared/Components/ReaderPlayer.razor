@@ -37,7 +37,7 @@
             {
                 <div class="rd-skel rd-skel-title"></div>
             }
-            <div class="rd-skel rd-skel-line"></div>
+            <div class="rd-loading-bar" aria-hidden="true"><span></span></div>
             <p class="rd-loading-hint">@TranslationService["Reader_PreparingBook"]</p>
         </div>
     }
@@ -57,38 +57,41 @@
                     @if (Book.HasEpub && !_showAudiobookMode)
                     {
                         <button type="button" class="rd-btn rd-icon @(_showToc ? "is-active" : "")" @onclick="ToggleTocAsync" aria-label="@TranslationService["Reader_TocAndNotes"]" title="@TranslationService["Reader_TocAndNotes"]" aria-expanded="@(_showToc ? "true" : "false")">
-                            <i class="bi bi-list-ul" aria-hidden="true"></i>
+                            <i class="bi bi-list-ul" aria-hidden="true"></i><span class="rd-btn-label">@TranslationService["Reader_Toc"]</span>
                         </button>
                     }
-                    <button type="button" class="rd-btn rd-icon @(_isNavigationLocked ? "is-danger" : "")" @onclick="ToggleNavigationLock" aria-pressed="@(_isNavigationLocked ? "true" : "false")" aria-label="Bloquear navegación táctil para seleccionar texto" title="Bloquear navegación táctil para seleccionar texto">
+                    <button type="button" class="rd-btn rd-icon rd-hide-xs @(_isNavigationLocked ? "is-danger" : "")" @onclick="ToggleNavigationLock" aria-pressed="@(_isNavigationLocked ? "true" : "false")" aria-label="@TranslationService["Reader_LockTouch"]" title="@TranslationService["Reader_LockTouch"]">
                         <i class="bi @(_isNavigationLocked ? "bi-lock-fill" : "bi-unlock")" aria-hidden="true"></i>
                     </button>
                     @if (Book.HasEpub && Book.HasAudio && _segments != null && _segments.Any())
                     {
-                        <button type="button" class="rd-btn rd-icon rd-hide-xs" @onclick="SyncAudioToCurrentPageAsync" aria-label="@TranslationService["Audio_SyncToPage"]" title="@TranslationService["Audio_SyncToPage"]">
+                        <button type="button" class="rd-btn rd-icon rd-hide-xs" @onclick="SyncAudioFromButtonAsync" aria-label="@TranslationService["Audio_SyncToPage"]" title="@TranslationService["Audio_SyncToPage"]">
                             <i class="bi bi-soundwave" aria-hidden="true"></i>
                         </button>
                     }
                     @if (Book.HasEpub)
                     {
                         <button type="button" class="rd-btn rd-icon @(_showAppearanceMenu ? "is-active" : "")" @onclick="ToggleAppearanceMenu" aria-label="@TranslationService["Reader_Appearance"]" title="@TranslationService["Reader_Appearance"]" aria-expanded="@(_showAppearanceMenu ? "true" : "false")">
-                            <i class="bi bi-type" aria-hidden="true"></i>
+                            <i class="bi bi-type" aria-hidden="true"></i><span class="rd-btn-label">@TranslationService["Reader_AppearanceShort"]</span>
                         </button>
                     }
                     @if (Book.HasEpub && Book.HasAudio)
                     {
                         <button type="button" class="rd-btn rd-icon @(_showAudiobookMode ? "is-warning" : "")" @onclick="ToggleAudiobookModeAsync" aria-pressed="@(_showAudiobookMode ? "true" : "false")" aria-label="@(_showAudiobookMode ? TranslationService["Audio_ToggleToText"] : TranslationService["Audio_ToggleToAudio"])" title="@(_showAudiobookMode ? TranslationService["Audio_ToggleToText"] : TranslationService["Audio_ToggleToAudio"])">
-                            <i class="bi @(_showAudiobookMode ? "bi-book" : "bi-headphones")" aria-hidden="true"></i>
+                            <i class="bi @(_showAudiobookMode ? "bi-book" : "bi-headphones")" aria-hidden="true"></i><span class="rd-btn-label">@TranslationService[_showAudiobookMode ? "Reader_ViewText" : "Reader_ViewAudio"]</span>
                         </button>
                     }
                     @if (Book.HasAudio && HasTrackChoices)
                     {
-                        <button type="button" class="rd-btn rd-icon @(_showPlaylist ? "is-active" : "")" @onclick="TogglePlaylist" aria-label="@TranslationService["Audio_Parts"]" title="@TranslationService["Audio_Parts"]" aria-expanded="@(_showPlaylist ? "true" : "false")">
+                        <button type="button" class="rd-btn rd-icon rd-hide-xs @(_showPlaylist ? "is-active" : "")" @onclick="TogglePlaylist" aria-label="@TranslationService["Audio_Parts"]" title="@TranslationService["Audio_Parts"]" aria-expanded="@(_showPlaylist ? "true" : "false")">
                             <i class="bi bi-music-note-list" aria-hidden="true"></i>
                         </button>
                     }
-                    <button type="button" class="rd-btn rd-icon" @onclick="ToggleImmersiveModeAsync" aria-label="@TranslationService["Reader_ImmersiveEnter"]" title="@TranslationService["Reader_ImmersiveEnter"]">
+                    <button type="button" class="rd-btn rd-icon rd-hide-xs" @onclick="ToggleImmersiveModeAsync" aria-label="@TranslationService["Reader_ImmersiveEnter"]" title="@TranslationService["Reader_ImmersiveEnter"]">
                         <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="rd-btn rd-icon rd-only-xs @(_showMore ? "is-active" : "")" @onclick="ToggleMore" aria-label="@TranslationService["Reader_MoreOptions"]" title="@TranslationService["Reader_MoreOptions"]" aria-expanded="@(_showMore ? "true" : "false")">
+                        <i class="bi bi-three-dots" aria-hidden="true"></i><span class="rd-btn-label">@TranslationService["Reader_More"]</span>
                     </button>
                 </div>
             </header>
@@ -143,6 +146,18 @@
                                  OnNavigateToc="NavigateToTocEntryAsync"
                                  OnNavigateAnnotation="NavigateToAnnotationAsync"
                                  OnClose="CloseToc" />
+            }
+
+            @if (_showMore)
+            {
+                <ReaderMoreSheet NavigationLocked="@_isNavigationLocked"
+                                 CanSyncAudio="@(Book.HasEpub && Book.HasAudio && !_showAudiobookMode && _segments.Any())"
+                                 HasParts="@(Book.HasAudio && HasTrackChoices)"
+                                 OnToggleLock="ToggleNavigationLock"
+                                 OnSyncAudio="SyncAudioFromButtonAsync"
+                                 OnShowParts="TogglePlaylist"
+                                 OnImmersive="ToggleImmersiveModeAsync"
+                                 OnClose="ToggleMore" />
             }
 
             @if (_showPlaylist && Book.AudioTracks != null)
@@ -215,11 +230,12 @@
                                 @if (string.IsNullOrEmpty(_epubLoadError))
                                 {
                                     <div class="rd-loading-bar" aria-hidden="true"><span></span></div>
-                                    <p class="rd-loading-hint">@TranslationService["Reader_DownloadingBook"]</p>
+                                    <p class="rd-loading-hint">@TranslationService[_epubDownloading ? "Reader_DownloadingBook" : "Reader_PreparingBook"]</p>
                                 }
                                 else
                                 {
-                                    <p class="rd-loading-error"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @TranslationService["Reader_LoadFailed"]</p>
+                                    <p class="rd-loading-error"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @TranslationService[_epubNeedsConnection ? "Reader_NeedsConnection" : "Reader_LoadFailed"]</p>
+                                    <button type="button" class="rd-btn rd-retry" @onclick="RetryEpubAsync"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @TranslationService["Common_Retry"]</button>
                                 }
                             </div>
                         }
@@ -228,7 +244,7 @@
                     <!-- Progress Footer -->
                     @if (!_isImmersiveMode)
                     {
-                    <div class="reading-progress rd-footer">
+                    <div class="reading-progress rd-footer @(Book.HasAudio && !PlayerCompact ? "has-player" : "")">
                         <div class="rd-footer-meta">
                             <span class="rd-footer-chapter">@CurrentChapterTitle</span>
                             <span class="rd-footer-pos">@FooterPosition</span>
@@ -366,10 +382,10 @@
                         @* Leyendo sin audio: una sola fila pequeña en vez de dos barras y cinco botones (más texto en pantalla) *@
                         <div class="rd-player-row is-compact">
                             <button type="button" class="rd-play is-small" @onclick="ToggleAudioPlayPauseAsync" aria-label="@PlayPauseLabel" title="@PlayPauseLabel">
-                                <i class="bi bi-play-fill is-play" aria-hidden="true"></i>
+                                <i class="bi @(_isPlaying ? "bi-pause-fill" : "bi-play-fill is-play")" aria-hidden="true"></i>
                             </button>
-                            <button type="button" class="rd-compact-label" @onclick="ExpandPlayer" aria-label="@TranslationService["Audio_ShowPlayer"]">
-                                <span>@TranslationService["Audio_ListenFromHere"]</span>
+                            <button type="button" class="rd-compact-label" @onclick="OnCompactLabelAsync">
+                                <span>@TranslationService[CompactPlaysFromHere ? "Audio_ListenFromHere" : "Audio_Player"]</span>
                                 <span class="rd-time">@FormatTime(DisplayedTime) / @FormatTime(_audioDuration)</span>
                             </button>
                             <button type="button" class="rd-btn rd-icon" @onclick="ExpandPlayer" aria-label="@TranslationService["Audio_ShowPlayer"]" title="@TranslationService["Audio_ShowPlayer"]">
@@ -426,7 +442,13 @@
                             {
                                 <button type="button" class="rd-btn rd-parts-btn @(_showPlaylist ? "is-active" : "")" @onclick="TogglePlaylist"
                                         aria-label="@string.Format(TranslationService["Audio_PartOf"], CurrentPartNumber, _trackGroups.Count)" title="@TranslationService["Audio_Parts"]">
-                                    <i class="bi bi-music-note-list" aria-hidden="true"></i> @CurrentPartNumber/@_trackGroups.Count
+                                    <i class="bi bi-music-note-list" aria-hidden="true"></i> <span>@CurrentPartNumber/@_trackGroups.Count</span>
+                                </button>
+                            }
+                            @if (!_showAudiobookMode)
+                            {
+                                <button type="button" class="rd-btn rd-icon" @onclick="CollapsePlayer" aria-label="@TranslationService["Audio_HidePlayer"]" title="@TranslationService["Audio_HidePlayer"]">
+                                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
                                 </button>
                             }
                         </div>
@@ -470,8 +492,19 @@
     // Posición guardada al abrir el lector, para poder deshacer una relectura iniciada sin querer
     private (string? Cfi, double? Percentage, double? Audio, int? Track) _positionAtOpen;
 
+    private bool _leaving;
+    private IDisposable? _backRegistration;
+
+    /// <summary>Atrás (del teléfono o del navegador) con algo abierto lo cierra en vez de salir del libro.</summary>
+    private async ValueTask OnLocationChangingAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        if (_leaving || context.IsNavigationIntercepted) return;
+        if (await CloseTopOverlayAsync()) context.PreventNavigation();
+    }
+
     private void GoBack()
     {
+        _leaving = true;
         NavManager.NavigateTo($"/book/{BookId}");
     }
 
@@ -527,9 +560,9 @@
             CloseToc();
             return true;
         }
-        if (_showAppearanceMenu)
+        if (_showAppearanceMenu || _showPlaylist || _showMore)
         {
-            _showAppearanceMenu = false;
+            _showAppearanceMenu = _showPlaylist = _showMore = false;
             StateHasChanged();
             return true;
         }
@@ -687,11 +720,12 @@
         }
     }
 
-    private async Task SyncAudioToCurrentPageAsync() => await SyncAudioToCurrentPageAsync(false);
+    private async Task SyncAudioFromButtonAsync() => await SyncAudioToCurrentPageAsync(false);
 
-    private async Task SyncAudioToCurrentPageAsync(bool silentIfNotFound)
+    /// <summary>Lleva el audio al principio de la página visible. false si no se encontró a qué frase corresponde.</summary>
+    private async Task<bool> SyncAudioToCurrentPageAsync(bool silentIfNotFound)
     {
-        if (_epubJsModule == null || _segments == null || !_segments.Any()) return;
+        if (_epubJsModule == null || _segments == null || !_segments.Any()) return false;
 
         try
         {
@@ -700,7 +734,19 @@
 
             if (!string.IsNullOrWhiteSpace(visibleText))
             {
-                matchedSegment = FindBestMatchingSegment(visibleText, _displayPercentage);
+                // El audio ya está en esta página: no se rebobina a su principio
+                if (silentIfNotFound && _currentTime > 0 && FindSegmentAtTime(_currentTime, _currentTrackNumber) is { } playing)
+                {
+                    var playingText = AudioTextMatcher.Normalize(playing.Text);
+                    if (playingText.Length >= 14 && AudioTextMatcher.Normalize(visibleText).Contains(playingText))
+                    {
+                        _pageMovedSinceAudioSync = false;
+                        return true;
+                    }
+                }
+                // Por el comienzo de la página: con el texto entero ganaba la frase más larga, a mitad de página
+                matchedSegment = await FindSegmentAtPageStartAsync()
+                                 ?? AudioTextMatcher.FindBest(_segments, visibleText, _displayPercentage, _currentSpineIndex);
             }
 
             // Fallback por porcentaje si la página tiene solo imágenes o texto muy corto
@@ -709,9 +755,8 @@
                 var trackSegs = GetCurrentTrackSegments();
                 if (trackSegs.Count > 0)
                 {
-                    double totalAudioDur = trackSegs.Max(s => s.End);
-                    double targetTime = totalAudioDur * (_displayPercentage / 100.0);
-                    matchedSegment = FindSegmentAtTime(targetTime, _currentTrackNumber);
+                    // Sobre todas las partes: el porcentaje es del libro entero, no de la parte que suena
+                    matchedSegment = _segments[Math.Clamp((int)(_segments.Count * _displayPercentage / 100.0), 0, _segments.Count - 1)];
                 }
             }
 
@@ -733,30 +778,70 @@
 
                 if (_jsModule != null)
                 {
-                    await _jsModule.InvokeVoidAsync("seekAudio", _audioElement, _currentTime);
+                    await SeekAudioAsync(_currentTime);
                 }
 
                 await _epubJsModule.InvokeVoidAsync("highlightKaraokePhrase", matchedSegment.Text, false);
-                _ = BookService.UpdatePositionAsync(BookId, epubCfi: Book?.CurrentEpubCfi, audioPosition: _currentTime, percentage: _displayPercentage, audioTrackNumber: _currentTrackNumber);
+                _ = SavePositionAsync(_currentTime, _displayPercentage);
 
                 if (!silentIfNotFound)
                 {
                     ToastService.ShowSuccess(TranslationService["Audio_Synced"]);
                 }
                 StateHasChanged();
+                return true;
             }
             else if (!silentIfNotFound)
             {
                 ToastService.ShowError(TranslationService["Audio_SyncNotFound"]);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            LogReaderError(ex);
             if (!silentIfNotFound)
             {
                 ToastService.ShowError(TranslationService["Audio_SyncFailed"]);
             }
         }
+        return false;
+    }
+
+    /// <summary>Coloca el audio en la pista actual (espera a que el reproductor ya la tenga) y, si se pide, lo reproduce.</summary>
+    private async Task SeekAudioAsync(double time, bool play = false)
+    {
+        if (_jsModule != null) await _jsModule.InvokeVoidAsync("seekInTrack", _audioElement, GetCurrentTrackUrl(), time, play);
+    }
+
+    /// <summary>"Escuchar desde aquí": reproduce desde la página que se está leyendo.</summary>
+    private async Task PlayFromCurrentPageAsync()
+    {
+        if (Book?.HasEpub == true && !_showAudiobookMode && _segments.Any())
+        {
+            if (!await SyncAudioToCurrentPageAsync(silentIfNotFound: true))
+            {
+                ToastService.ShowError(TranslationService["Audio_SyncNotFound"]);
+                return;
+            }
+        }
+        _playerExpanded = true;
+        if (_jsModule != null) await _jsModule.InvokeVoidAsync("playAudio", _audioElement);
+    }
+
+    /// <summary>Fallo que no corta la lectura: queda en el registro. Al cerrar la página o salir, los de JS son normales.</summary>
+    private void LogReaderError(Exception ex, [System.Runtime.CompilerServices.CallerMemberName] string operation = "")
+    {
+        var expected = ex is JSDisconnectedException or OperationCanceledException or ObjectDisposedException;
+        Logger.Log(expected ? LogLevel.Debug : LogLevel.Warning, ex, "[Reader] {Operation} falló en el libro {BookId}", operation, BookId);
+    }
+
+    private async Task SavePositionAsync(double? audioPosition, double? percentage)
+    {
+        try
+        {
+            await BookService.UpdatePositionAsync(BookId, epubCfi: Book?.CurrentEpubCfi, audioPosition: audioPosition, percentage: percentage, audioTrackNumber: _currentTrackNumber);
+        }
+        catch (Exception ex) { LogReaderError(ex); }
     }
 
     // Frases de la pista que suena. Se guarda la lista (misma referencia mientras no cambie la pista): el texto
@@ -830,103 +915,6 @@
             return Math.Clamp(((trackNumber - 1) + trackFraction) / totalTracks, 0.0, 1.0);
         }
         return trackFraction;
-    }
-
-    private static string NormalizeForMatch(string input)
-    {
-        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
-        var normalized = input.Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(normalized.Length);
-        foreach (var c in normalized)
-        {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(c);
-            if (cat != UnicodeCategory.NonSpacingMark && char.IsLetterOrDigit(c))
-            {
-                sb.Append(char.ToLowerInvariant(c));
-            }
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Busca el mejor segmento de audio que coincida con un texto seleccionado o visible en la página,
-    /// evitando el falso positivo de palabras sueltas ("Sí", "No", "El") en el Capítulo 1.
-    /// </summary>
-    private SyncSegment? FindBestMatchingSegment(string rawTargetText, double hintPercentage = -1)
-    {
-        if (_segments == null || !_segments.Any() || string.IsNullOrWhiteSpace(rawTargetText))
-            return null;
-
-        var searchNorm = NormalizeForMatch(rawTargetText);
-        if (searchNorm.Length < 3) return null;
-
-        double maxAudioTime = _segments.Max(s => s.End);
-        SyncSegment? bestCandidate = null;
-        double bestScore = 0;
-
-        for (int i = 0; i < _segments.Count; i++)
-        {
-            var seg = _segments[i];
-            var segNorm = NormalizeForMatch(seg.Text);
-            if (segNorm.Length < 3) continue;
-
-            // Combinar con el segmento siguiente por si la frase seleccionada cruza el límite entre 2 segmentos de Whisper
-            string combinedNorm = segNorm;
-            if (i + 1 < _segments.Count)
-            {
-                combinedNorm += NormalizeForMatch(_segments[i + 1].Text);
-            }
-
-            double score = 0;
-
-            if (segNorm.Contains(searchNorm))
-            {
-                // La selección completa está dentro de este segmento
-                score = searchNorm.Length * 3.0;
-            }
-            else if (combinedNorm.Contains(searchNorm))
-            {
-                // La selección cruza entre el segmento i y el i+1
-                score = searchNorm.Length * 2.8;
-            }
-            else if (segNorm.Length >= 14 && searchNorm.Contains(segNorm))
-            {
-                // El segmento completo (al menos 14 caracteres alfanuméricos, evitando "sí", "no", "él") está contenido en el texto visible/seleccionado
-                score = segNorm.Length * 2.5;
-            }
-            else
-            {
-                // Comparación por prefijos/subcadenas de al menos 16 caracteres
-                int probeLen = Math.Min(24, Math.Min(searchNorm.Length, combinedNorm.Length));
-                if (probeLen >= 12)
-                {
-                    var probe = searchNorm.Substring(0, probeLen);
-                    if (combinedNorm.Contains(probe))
-                    {
-                        score = probeLen * 2.0;
-                    }
-                }
-            }
-
-            if (score > 0)
-            {
-                // Desempate por cercanía al porcentaje actual del libro si está disponible
-                if (hintPercentage >= 0 && maxAudioTime > 0)
-                {
-                    double segPct = (seg.Start / maxAudioTime) * 100.0;
-                    double distancePenalty = Math.Abs(segPct - hintPercentage) * 0.15;
-                    score = Math.Max(1.0, score - distancePenalty);
-                }
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestCandidate = seg;
-                }
-            }
-        }
-
-        return bestCandidate;
     }
 
     private ElementReference _audioElement;
@@ -1038,8 +1026,9 @@
                 var position = order.Select((cfi, i) => (cfi, i)).GroupBy(x => x.cfi).ToDictionary(g => g.Key, g => g.First().i);
                 list = list.OrderBy(a => position.TryGetValue(a.CfiRange, out var p) ? p : int.MaxValue).ToList();
             }
-            catch
+            catch (Exception ex)
             {
+                LogReaderError(ex);
                 list = list.OrderBy(a => a.CreatedAt).ToList();
             }
         }
@@ -1067,6 +1056,19 @@
     private string? _titlePreview;
     private bool _epubDisplayed = false;
     private string? _epubLoadError;
+    private bool _epubDownloading;       // no hay copia en el dispositivo: se baja del servidor
+    private bool _epubNeedsConnection;   // no hay copia ni conexión
+    private bool _openingEpub;
+
+    private async Task RetryEpubAsync()
+    {
+        if (_openingEpub || _epubDisplayed || Book == null) return;
+        _epubLoadError = null;
+        StateHasChanged();
+        if (_epubJsModule != null) await _epubJsModule.InvokeVoidAsync("destroyEpub");
+        await OpenEpubAsync(retry: true);
+        StateHasChanged();
+    }
 
     [JSInvokable]
     public async Task OnEpubDisplayed()
@@ -1141,6 +1143,8 @@
 
     private void OnConnectionChanged()
     {
+        if (NetworkStateService.IsOffline) return;
+        if (_epubLoadError != null && !_epubDisplayed) _ = InvokeAsync(RetryEpubAsync);
         if (_checkRemoteWhenPossible && _epubDisplayed && !NetworkStateService.IsOffline) _ = InvokeAsync(CheckRemotePositionAsync);
     }
 
@@ -1237,7 +1241,7 @@
             _readingTracker.SetPageWords(QuimeraReader.Shared.Components.Reader.ReadingSessionTracker.CountWords(text));
             await InvokeAsync(StateHasChanged);
         }
-        catch { /* sin texto visible (imagen, carga): esa página no cuenta */ }
+        catch (Exception ex) { Logger.LogDebug(ex, "[Reader] Sin texto visible: esta página no cuenta"); }
     }
 
     /// <summary>Palabras por minuto: las del usuario (servidor), si no las de este rato, si no una media de adulto.</summary>
@@ -1290,7 +1294,7 @@
         var progress = t.EndPercentage.HasValue && t.StartPercentage.HasValue ? t.EndPercentage.Value - t.StartPercentage.Value : 0;
         var readFor = FormatMinutes(t.ActiveSeconds / 60.0);
         t.Restart(DateTime.UtcNow);
-        try { await ReadingService.SaveSessionAsync(session); } catch { }
+        try { await ReadingService.SaveSessionAsync(session); } catch (Exception ex) { LogReaderError(ex); }
 
         if (!showSummary || session.ActiveSeconds < 60) return;
         var summary = progress >= 0.1
@@ -1324,6 +1328,14 @@
     private bool _isDraggingProgress = false;
     private System.Threading.CancellationTokenSource? _sliderDebounceCts;
 
+    private bool _showMore;
+
+    private void ToggleMore()
+    {
+        _showMore = !_showMore;
+        if (_showMore) _showAppearanceMenu = _showPlaylist = _showToc = false;
+    }
+
     private void TogglePlaylist() 
     { 
         _showPlaylist = !_showPlaylist; 
@@ -1347,7 +1359,7 @@
         {
             await _epubJsModule.InvokeVoidAsync("setTheme", theme);
         }
-        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_theme", theme); } catch { }
+        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_theme", theme); } catch (Exception ex) { LogReaderError(ex); }
         StateHasChanged();
     }
 
@@ -1358,7 +1370,7 @@
         {
             await _epubJsModule.InvokeVoidAsync("setFontFamily", fontFamily);
         }
-        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_fontfamily", fontFamily); } catch { }
+        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_fontfamily", fontFamily); } catch (Exception ex) { LogReaderError(ex); }
         StateHasChanged();
     }
 
@@ -1373,7 +1385,7 @@
         {
             await _epubJsModule.InvokeVoidAsync("setFontSize", _fontSize);
         }
-        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_fontsize", _fontSize.ToString()); } catch { }
+        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_fontsize", _fontSize.ToString()); } catch (Exception ex) { LogReaderError(ex); }
         StateHasChanged();
     }
 
@@ -1393,7 +1405,7 @@
             await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_hyphens", prefs.Hyphens ? "1" : "0");
             await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_spread", prefs.Spread);
         }
-        catch { }
+        catch (Exception ex) { LogReaderError(ex); }
         StateHasChanged();
     }
 
@@ -1417,7 +1429,7 @@
             var spread = await JS.InvokeAsync<string?>("window.localStorage.getItem", "quimera_reader_spread");
             if (spread is "auto" or "none") prefs.Spread = spread;
         }
-        catch { }
+        catch (Exception ex) { LogReaderError(ex); }
         _layoutPrefs = prefs;
     }
 
@@ -1432,7 +1444,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Reader] No se pudo consultar la copia local ({fileType}): {ex.Message}");
+            Logger.LogWarning(ex, "[Reader] No se pudo consultar la copia local ({FileType}) del libro {BookId}", fileType, BookId);
             return null;
         }
     }
@@ -1466,10 +1478,9 @@
         if (_jsModule != null)
         {
             await _jsModule.InvokeVoidAsync("setPlaybackRate", _audioElement, _playbackRate);
-            if (startAt > 0) await _jsModule.InvokeVoidAsync("seekAudio", _audioElement, startAt);
-            if (play) await _jsModule.InvokeVoidAsync("playAudio", _audioElement);
+            await SeekAudioAsync(startAt, play);
         }
-        _ = BookService.UpdatePositionAsync(BookId, epubCfi: Book?.CurrentEpubCfi, audioPosition: startAt, percentage: Book?.PercentageCompleted, audioTrackNumber: _currentTrackNumber);
+        _ = SavePositionAsync(startAt, Book?.PercentageCompleted);
     }
 
     // ---------- Partes y variantes ----------
@@ -1630,6 +1641,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _backRegistration = NavManager.RegisterLocationChangingHandler(OnLocationChangingAsync);
+        NetworkStateService.OnNetworkStateChanged += OnConnectionChanged;
         var cachedBook = BookService.GetCachedBook(BookId);
         _titlePreview = cachedBook?.Title;
         _coverPreviewUrl = BookService.GetMediaUrl(cachedBook?.CoverUrl ?? $"api/media/books/{BookId}/cover");
@@ -1644,7 +1657,6 @@
             // Se abrió la copia descargada sin esperar al servidor: si allí hay algo leído después, se ofrecerá ir
             _positionBaselineUtc = Book.LastReadAt is { } readAt ? QuimeraReader.Shared.Services.ReadingContinuity.AsUtc(readAt) : DateTime.MinValue;
             _checkRemoteWhenPossible = true;
-            NetworkStateService.OnNetworkStateChanged += OnConnectionChanged;
         }
 
         if (Book != null)
@@ -1682,7 +1694,7 @@
                     _segments = JsonSerializer.Deserialize<List<SyncSegment>>(syncMapJson, options) ?? new();
                 }
             }
-            catch { }
+            catch (Exception ex) { LogReaderError(ex); }
             BuildTrackGroups();
         }
 
@@ -1709,7 +1721,7 @@
             if (wasCompact.HasValue && _epubJsModule != null && !_showAudiobookMode)
             {
                 MarkProgrammaticEpubMove();
-                try { await _epubJsModule.InvokeVoidAsync("resizeEpub"); } catch { }
+                try { await _epubJsModule.InvokeVoidAsync("resizeEpub"); } catch (Exception ex) { LogReaderError(ex); }
             }
         }
 
@@ -1740,7 +1752,7 @@
                     _playbackRate = parsedSpeed;
                 }
             }
-            catch { }
+            catch (Exception ex) { LogReaderError(ex); }
             
             if (Book.HasAudio)
             {
@@ -1777,59 +1789,7 @@
                 if (_dotNetRef == null) _dotNetRef = DotNetObjectReference.Create(this);
                 _epubJsModule ??= await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("epubInterop.js"));
 
-                // Si no hay CFI guardado pero sí hay posición de audio y mapa de sincronización, calcular porcentaje inicial
-                double initialPct = FromStart ? 0 : (Book.PercentageCompleted ?? 0);
-                if (string.IsNullOrWhiteSpace(StartCfi) && initialPct <= 0 && _currentTime > 0 && _segments.Any())
-                {
-                    var approx = GetApproximateAudioPercentage(_currentTime, _currentTrackNumber);
-                    if (approx > 0) initialPct = approx * 100.0;
-                }
-
-                // Antes de cargar el libro, para que el primer capítulo ya salga con la fuente elegida
-                try { await _epubJsModule.InvokeVoidAsync("setFontFamily", _fontFamily); } catch { }
-
-                var epubFileUrl = await TryGetLocalFileUrlAsync("epub");
-
-                if (!string.IsNullOrEmpty(epubFileUrl) && (epubFileUrl.StartsWith("blob:") || System.IO.File.Exists(epubFileUrl)))
-                {
-                    if (epubFileUrl.StartsWith("blob:")) 
-                    {
-                        await _epubJsModule.InvokeVoidAsync("initializeEpub", "epub-viewer", epubFileUrl, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
-                    }
-                    else
-                    {
-                        try 
-                        {
-                            using var fileStream = System.IO.File.OpenRead(epubFileUrl);
-                            using var streamRef = new DotNetStreamReference(stream: fileStream);
-                            await _epubJsModule.InvokeVoidAsync("initializeEpubFromStream", "epub-viewer", streamRef, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Console.WriteLine($"Error reading local EPUB: {ex.Message}");
-                            _epubLoadError = ex.Message;
-                        }
-                    }
-                }
-                else if (!string.IsNullOrEmpty(Book.LocalEpubPath) && System.IO.File.Exists(Book.LocalEpubPath))
-                {
-                    try 
-                    {
-                        using var fileStream = System.IO.File.OpenRead(Book.LocalEpubPath);
-                        using var streamRef = new DotNetStreamReference(stream: fileStream);
-                        await _epubJsModule.InvokeVoidAsync("initializeEpubFromStream", "epub-viewer", streamRef, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Console.WriteLine($"Error reading local EPUB: {ex.Message}");
-                        _epubLoadError = ex.Message;
-                    }
-                }
-                else
-                {
-                    var epubApiUrl = BookService.GetMediaUrl(Book.EpubUrl);
-                    await _epubJsModule.InvokeVoidAsync("initializeEpub", "epub-viewer", epubApiUrl, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
-                }
+                await OpenEpubAsync();
 
                 // Cargar y pintar anotaciones guardadas en el hilo de UI una vez inicializado el visor
                 try
@@ -1843,7 +1803,7 @@
                         await _epubJsModule.InvokeVoidAsync("applyAllAnnotations", json);
                     }
                 }
-                catch { }
+                catch (Exception ex) { LogReaderError(ex); }
 
                 // "Seguir escuchando aquí" manda sobre la posición automática: el audio arranca en la marca
                 if (_listenMarker != null && !FromStart && _epubJsModule != null)
@@ -1859,7 +1819,7 @@
                             await Task.Delay(80);
                         }
                         _currentTime = _listenMarker.AudioPosition.Value;
-                        if (_jsModule != null) await _jsModule.InvokeVoidAsync("seekAudio", _audioElement, _currentTime);
+                        await SeekAudioAsync(_currentTime);
                     }
                 }
                 // Si el usuario tenía posición de audio activa, resaltar o situar la marca de audio inicial
@@ -1877,6 +1837,79 @@
                 }
             }
         }
+    }
+
+    private async Task OpenEpubAsync(bool retry = false)
+    {
+        if (_epubJsModule == null || Book == null) return;
+        _openingEpub = true;
+        try
+        {
+            // Si no hay CFI guardado pero sí hay posición de audio y mapa de sincronización, calcular porcentaje inicial
+            double initialPct = FromStart ? 0 : (Book.PercentageCompleted ?? 0);
+            if (string.IsNullOrWhiteSpace(StartCfi) && initialPct <= 0 && _currentTime > 0 && _segments.Any())
+            {
+                var approx = GetApproximateAudioPercentage(_currentTime, _currentTrackNumber);
+                if (approx > 0) initialPct = approx * 100.0;
+            }
+
+            // Antes de cargar el libro, para que el primer capítulo ya salga con la fuente elegida
+            try { await _epubJsModule.InvokeVoidAsync("setFontFamily", _fontFamily); } catch (Exception ex) { LogReaderError(ex); }
+
+            var epubFileUrl = await TryGetLocalFileUrlAsync("epub");
+
+            if (!string.IsNullOrEmpty(epubFileUrl) && (epubFileUrl.StartsWith("blob:") || System.IO.File.Exists(epubFileUrl)))
+            {
+                if (epubFileUrl.StartsWith("blob:")) 
+                {
+                    await _epubJsModule.InvokeVoidAsync("initializeEpub", "epub-viewer", epubFileUrl, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
+                }
+                else
+                {
+                    try 
+                    {
+                        using var fileStream = System.IO.File.OpenRead(epubFileUrl);
+                        using var streamRef = new DotNetStreamReference(stream: fileStream);
+                        await _epubJsModule.InvokeVoidAsync("initializeEpubFromStream", "epub-viewer", streamRef, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogReaderError(ex);
+                        _epubLoadError = ex.Message;
+                    }
+                }
+            }
+            else if (!string.IsNullOrEmpty(Book.LocalEpubPath) && System.IO.File.Exists(Book.LocalEpubPath))
+            {
+                try 
+                {
+                    using var fileStream = System.IO.File.OpenRead(Book.LocalEpubPath);
+                    using var streamRef = new DotNetStreamReference(stream: fileStream);
+                    await _epubJsModule.InvokeVoidAsync("initializeEpubFromStream", "epub-viewer", streamRef, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
+                }
+                catch (Exception ex)
+                {
+                    LogReaderError(ex);
+                    _epubLoadError = ex.Message;
+                }
+            }
+            else
+            {
+                _epubDownloading = true;
+                _epubNeedsConnection = NetworkStateService.IsOffline;
+                if (_epubNeedsConnection && !retry)
+                {
+                    // Sin copia ni conexión no hay nada que descargar: se dice, en vez de dejar la barra girando
+                    _epubLoadError = "offline";
+                    return;
+                }
+                StateHasChanged();
+                var epubApiUrl = BookService.GetMediaUrl(Book.EpubUrl);
+                await _epubJsModule.InvokeVoidAsync("initializeEpub", "epub-viewer", epubApiUrl, _dotNetRef, StartCfi, Book.EpubLocationsCache, initialPct, _currentTheme, _fontSize, _layoutPrefs);
+            }
+            StateHasChanged();
+        }
+        finally { _openingEpub = false; }
     }
 
     [JSInvokable]
@@ -1981,56 +2014,8 @@
         var visibleText = await _epubJsModule.InvokeAsync<string>("getVisiblePageText");
         if (string.IsNullOrWhiteSpace(visibleText)) return null;
         var pageStart = visibleText.Length > 160 ? visibleText.Substring(0, 160) : visibleText;
-        var best = FindBestMatchingSegment(pageStart, _displayPercentage);
-        return best == null ? null : SegmentWithPageOpening(best, visibleText) ?? best;
-    }
-
-    // Cuántas frases de audio se recorren desde el inicio de la página buscando la selección (una página son ~10-30)
-    private const int SelectionSearchSegments = 60;
-
-    /// <summary>La primera frase desde el inicio de la página (misma pista) que contiene el texto seleccionado.</summary>
-    private SyncSegment? FindSelectionNear(string selectedText, SyncSegment pageAnchor)
-    {
-        var selection = NormalizeForMatch(selectedText);
-        if (selection.Length < 3) return null;
-        // Selecciones largas: basta con su principio (puede cruzar varias frases)
-        var probe = selection.Length > 24 ? selection.Substring(0, 24) : selection;
-
-        int start = Math.Max(0, _segments.IndexOf(pageAnchor) - 1);
-        for (int i = start; i < _segments.Count && i < start + SelectionSearchSegments; i++)
-        {
-            var seg = _segments[i];
-            if (seg.TrackNumber != pageAnchor.TrackNumber) break;
-            var text = NormalizeForMatch(seg.Text);
-            var withNext = i + 1 < _segments.Count && _segments[i + 1].TrackNumber == seg.TrackNumber
-                ? text + NormalizeForMatch(_segments[i + 1].Text)
-                : text;
-            if (text.Contains(probe)) return seg;
-            // Cruza al principio de la frase siguiente: empieza en esta
-            if (withNext.Contains(probe) && !NormalizeForMatch(_segments[i + 1].Text).Contains(probe)) return seg;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// La frase que más se parece al comienzo de la página suele ser la que empieza después (la página arranca a mitad
-    /// de una frase del audio), y se saltaban sus primeras palabras. Se retrocede a la frase que contiene las primeras
-    /// palabras de la página: el audio arranca así en el inicio de la página o un poco antes.
-    /// </summary>
-    private SyncSegment? SegmentWithPageOpening(SyncSegment best, string visibleText)
-    {
-        var words = visibleText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var opening = NormalizeForMatch(string.Join(" ", words.Take(4)));
-        if (opening.Length < 6) return null;
-
-        int index = _segments.IndexOf(best);
-        for (int back = 0; back <= 2 && index - back >= 0; back++)
-        {
-            var candidate = _segments[index - back];
-            if (candidate.TrackNumber != best.TrackNumber) break;
-            if (NormalizeForMatch(candidate.Text).Contains(opening)) return candidate;
-        }
-        return null;
+        var best = AudioTextMatcher.FindBest(_segments, pageStart, _displayPercentage, _currentSpineIndex);
+        return best == null ? null : AudioTextMatcher.WithPageOpening(_segments, best, visibleText) ?? best;
     }
 
     /// <summary>
@@ -2138,7 +2123,7 @@
 
         _listenMarker = null;
         if (_epubJsModule != null) await _epubJsModule.InvokeVoidAsync("clearAudioBookmark");
-        try { await BookService.DeleteAnnotationAsync(BookId, marker.Id); } catch { }
+        try { await BookService.DeleteAnnotationAsync(BookId, marker.Id); } catch (Exception ex) { LogReaderError(ex); }
     }
     private bool _showQuickSelectionPill = false;
     private bool _showAnnotationDialog = false;
@@ -2222,8 +2207,8 @@
             // Primero cerca de la página visible: una selección corta ("control") aparece muchas veces en el audio, y el
             // porcentaje del texto no sirve para desempatar (el EPUB tiene páginas que no se narran)
             var pageAnchor = await FindSegmentAtPageStartAsync();
-            var match = (pageAnchor != null ? FindSelectionNear(_selectedText, pageAnchor) : null)
-                        ?? FindBestMatchingSegment(_selectedText, _displayPercentage);
+            var match = (pageAnchor != null ? AudioTextMatcher.FindNear(_segments, _selectedText, pageAnchor) : null)
+                        ?? AudioTextMatcher.FindBest(_segments, _selectedText, _displayPercentage, _currentSpineIndex);
 
             if (match != null)
             {
@@ -2265,7 +2250,7 @@
                 {
                     if (_jsModule != null)
                     {
-                        await _jsModule.InvokeVoidAsync("seekAudio", _audioElement, startOffset);
+                        await SeekAudioAsync(startOffset);
                     }
                     ToastService.ShowSuccess(TranslationService["Reader_ListenMarkerSet"]);
                 }
@@ -2406,6 +2391,7 @@
 
     private int _lastActiveIndex = -1;
     private double _lastSavedTime = -1;
+    private bool _syncingAudioToPage;
 
     [JSInvokable]
     public async Task OnTimeUpdate(double time)
@@ -2413,6 +2399,8 @@
         // Al cambiar de pista el reproductor recarga y avisa con 0 antes de colocarse: no es una posición real.
         // Sin este filtro, fijar una marca en otra pista llevaba la página al principio del libro.
         if (!_isPlaying && time < 0.5 && _currentTime > 1) return;
+        // Se está buscando a qué frase corresponde la página: la posición vieja no debe mover el libro mientras tanto
+        if (_syncingAudioToPage) return;
 
         _currentTime = time;
         if (Book != null)
@@ -2436,6 +2424,8 @@
 
         if (currentIndex != -1 && currentIndex != _lastActiveIndex)
         {
+            // Avanza frase a frase (sin saltos del usuario): se busca después de la anterior, no desde el inicio de la página
+            bool advancing = _lastActiveIndex >= 0 && currentIndex > _lastActiveIndex && currentIndex - _lastActiveIndex <= 3;
             _lastActiveIndex = currentIndex;
             var activeSegment = trackSegments[currentIndex];
             if (_transcript != null)
@@ -2447,14 +2437,15 @@
             {
                 // Solo el audio sonando mueve la página; en pausa manda la lectura (el audio la sigue a ella)
                 bool followAudio = !_showAudiobookMode && _isPlaying;
-                var karaokeCfi = await _epubJsModule.InvokeAsync<string?>("highlightKaraokePhrase", activeSegment.Text, followAudio);
+                var karaokeCfi = await _epubJsModule.InvokeAsync<string?>("highlightKaraokePhrase", activeSegment.Text, followAudio, advancing);
                 // Si la frase no estaba en el capítulo actual del EPUB y el segmento conoce su capítulo, saltar automáticamente al nuevo capítulo
-                if (string.IsNullOrEmpty(karaokeCfi) && followAudio && (activeSegment.SpineIndex.HasValue || !string.IsNullOrEmpty(activeSegment.ChapterHref)))
+                // (en el capítulo que toca, una frase que no coincide se deja sin resaltar: ir por porcentaje saltaba a otra página)
+                if (string.IsNullOrEmpty(karaokeCfi) && followAudio && activeSegment.SpineIndex != _currentSpineIndex && (activeSegment.SpineIndex.HasValue || !string.IsNullOrEmpty(activeSegment.ChapterHref)))
                 {
                     karaokeCfi = await _epubJsModule.InvokeAsync<string?>(
                         "navigateToSegmentText",
                         activeSegment.Text,
-                        GetApproximateAudioPercentage(time, _currentTrackNumber),
+                        -1,
                         activeSegment.SpineIndex ?? -1,
                         activeSegment.ChapterHref ?? "");
                 }
@@ -2482,12 +2473,7 @@
                 var approx = GetApproximateAudioPercentage(time, _currentTrackNumber);
                 if (approx >= 0) pctToSave = approx * 100.0;
             }
-            _ = BookService.UpdatePositionAsync(
-                BookId,
-                epubCfi: Book?.CurrentEpubCfi,
-                audioPosition: time,
-                percentage: pctToSave,
-                audioTrackNumber: _currentTrackNumber);
+            _ = SavePositionAsync(time, pctToSave);
         }
     }
 
@@ -2535,25 +2521,22 @@
             // Guardar inmediatamente la posición al pausar
             if (Book != null)
             {
-                _ = BookService.UpdatePositionAsync(
-                    BookId,
-                    epubCfi: Book.CurrentEpubCfi,
-                    audioPosition: _currentTime,
-                    percentage: Book.PercentageCompleted,
-                    audioTrackNumber: _currentTrackNumber);
+                _ = SavePositionAsync(_currentTime, Book.PercentageCompleted);
             }
         }
         else
         {
-            if (_epubJsModule != null)
-            {
-                await _epubJsModule.InvokeVoidAsync("clearAudioBookmark");
-            }
             // Si el usuario estuvo pasando páginas en modo lectura y luego pulsa Play, ofrecer/sincronizar el audio a la página actual
-            if (_pageMovedSinceAudioSync && Book?.HasEpub == true && !_showAudiobookMode && _segments.Any())
+            _syncingAudioToPage = _pageMovedSinceAudioSync && Book?.HasEpub == true && !_showAudiobookMode && _segments.Any();
+            try
             {
-                await SyncAudioToCurrentPageAsync(silentIfNotFound: true);
+                if (_epubJsModule != null)
+                {
+                    await _epubJsModule.InvokeVoidAsync("clearAudioBookmark");
+                }
+                if (_syncingAudioToPage) await SyncAudioToCurrentPageAsync(silentIfNotFound: true);
             }
+            finally { _syncingAudioToPage = false; }
         }
         StateHasChanged();
     }
@@ -2575,18 +2558,18 @@
         _pageMovedSinceAudioSync = false;
         if (_jsModule != null)
         {
-            await _jsModule.InvokeVoidAsync("seekAudio", _audioElement, time);
-            await _jsModule.InvokeVoidAsync("playAudio", _audioElement);
+            await SeekAudioAsync(time, play: true);
         }
     }
 
     public async ValueTask DisposeAsync()
     {
         NetworkStateService.OnNetworkStateChanged -= OnConnectionChanged;
+        _backRegistration?.Dispose();
         _immersiveControlsHideCts?.Cancel();
         // La última página pasada aún no se había guardado (guardado con retardo)
-        try { await FlushPendingPageSaveAsync(); } catch { }
-        try { await SaveReadingSessionAsync(showSummary: true); } catch { }
+        try { await FlushPendingPageSaveAsync(); } catch (Exception ex) { LogReaderError(ex); }
+        try { await SaveReadingSessionAsync(showSummary: true); } catch (Exception ex) { LogReaderError(ex); }
         _positionSaveCts?.Dispose();
         if (_hasReadThisSession && Book != null && (!string.IsNullOrEmpty(Book.CurrentEpubCfi) || _currentTime > 0 || Book.PercentageCompleted.HasValue))
         {
@@ -2605,7 +2588,7 @@
                     _ = syncWorker.SyncNowAsync();
                 }
             }
-            catch { }
+            catch (Exception ex) { LogReaderError(ex); }
         }
 
         _sliderDebounceCts?.Cancel();
@@ -2614,9 +2597,9 @@
         if (_jsModule != null)
         {
             // Quita oyentes, atajos y Media Session, y libera las URL blob: de la copia offline (~90 MB por libro)
-            try { await _jsModule.InvokeVoidAsync("disposePlayer", _audioElement); } catch { }
-            try { await _jsModule.InvokeVoidAsync("releaseOfflineUrls", BookId); } catch { }
-            try { await _jsModule.DisposeAsync(); } catch { }
+            try { await _jsModule.InvokeVoidAsync("disposePlayer", _audioElement); } catch (Exception ex) { LogReaderError(ex); }
+            try { await _jsModule.InvokeVoidAsync("releaseOfflineUrls", BookId); } catch (Exception ex) { LogReaderError(ex); }
+            try { await _jsModule.DisposeAsync(); } catch (Exception ex) { LogReaderError(ex); }
         }
         else
         {
@@ -2626,35 +2609,14 @@
                 await using var module = await JS.InvokeAsync<IJSObjectReference>("import", QuimeraReader.Shared.Helpers.AssetVersion.SharedModule("playerInterop.js"));
                 await module.InvokeVoidAsync("releaseOfflineUrls", BookId);
             }
-            catch { }
+            catch (Exception ex) { LogReaderError(ex); }
         }
         _dotNetRef?.Dispose();
         if (_epubJsModule != null)
         {
-            try { await _epubJsModule.InvokeVoidAsync("destroyEpub"); } catch { }
-            try { await _epubJsModule.DisposeAsync(); } catch { }
+            try { await _epubJsModule.InvokeVoidAsync("destroyEpub"); } catch (Exception ex) { LogReaderError(ex); }
+            try { await _epubJsModule.DisposeAsync(); } catch (Exception ex) { LogReaderError(ex); }
         }
-    }
-
-    public class SyncSegment
-    {
-        [JsonPropertyName("trackNumber")]
-        public int TrackNumber { get; set; } = 1;
-
-        [JsonPropertyName("spineIndex")]
-        public int? SpineIndex { get; set; }
-
-        [JsonPropertyName("chapterHref")]
-        public string? ChapterHref { get; set; }
-
-        [JsonPropertyName("start")]
-        public double Start { get; set; }
-        
-        [JsonPropertyName("end")]
-        public double End { get; set; }
-        
-        [JsonPropertyName("text")]
-        public string Text { get; set; } = string.Empty;
     }
 
     private double _audioDuration = 0;
@@ -2681,11 +2643,27 @@
             : $"{ts.Minutes:D2}:{ts.Seconds:D2}";
     }
 
-    // El reproductor completo aparece al escuchar (o al pedirlo) y ya no se encoge: cambiar de alto recoloca la página
+    // El reproductor completo aparece al escuchar (o al pedirlo) y solo se recoge con su botón, también mientras suena
     private bool _playerExpanded;
-    private bool PlayerCompact => !_playerExpanded && !_isPlaying && !_showAudiobookMode;
+    private bool _playerCollapsed;
+    private bool PlayerCompact => !_showAudiobookMode && (_playerCollapsed || (!_playerExpanded && !_isPlaying));
 
-    private void ExpandPlayer() => _playerExpanded = true;
+    private void ExpandPlayer()
+    {
+        _playerExpanded = true;
+        _playerCollapsed = false;
+    }
+
+    private void CollapsePlayer() => _playerCollapsed = true;
+
+    private bool CompactPlaysFromHere => !_isPlaying && Book?.HasEpub == true && _segments.Any();
+
+    private Task OnCompactLabelAsync()
+    {
+        if (CompactPlaysFromHere) return PlayFromCurrentPageAsync();
+        ExpandPlayer();
+        return Task.CompletedTask;
+    }
 
     private async Task ToggleAudioPlayPauseAsync()
     {
@@ -2704,7 +2682,7 @@
         {
             await _jsModule.InvokeVoidAsync("setPlaybackRate", _audioElement, _playbackRate);
         }
-        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_playbackrate", _playbackRate.ToString(CultureInfo.InvariantCulture)); } catch { }
+        try { await JS.InvokeVoidAsync("window.localStorage.setItem", "quimera_reader_playbackrate", _playbackRate.ToString(CultureInfo.InvariantCulture)); } catch (Exception ex) { LogReaderError(ex); }
         StateHasChanged();
     }
 

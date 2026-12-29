@@ -180,11 +180,25 @@
     flex-shrink: 0;
 }
 
+.rd-btn-label, .rd-btn.rd-only-xs { display: none; }
+
 @media (max-width: 575.98px) {
+    /* Pocos botones y con nombre; el resto, en "Más" */
+    .rd-btn.rd-only-xs { display: inline-flex; }
+    .rd-actions .rd-btn.rd-icon {
+        flex-direction: column;
+        gap: 3px;
+        width: auto;
+        min-width: 46px;
+        min-height: 46px;
+        padding: 0 4px;
+    }
+    .rd-actions .rd-btn-label { display: block; font-size: 0.66rem; line-height: 1; }
+    .rd-title { text-align: left; font-size: 0.9rem; }
     /* En el móvil, "Volver" solo con la flecha: deja sitio al título */
     .rd-back-label { display: none; }
     .rd-back { width: 44px; padding: 0; }
-    .rd-hide-xs { display: none; }
+    .rd-actions .rd-btn.rd-hide-xs { display: none; }
 }
 
 /* ---------- Modo inmersivo ---------- */
@@ -431,17 +445,18 @@
 .rd-play:hover { background: color-mix(in srgb, var(--rd-accent, #8ab4f8) 86%, var(--rd-text, #d4d4d8)); }
 .rd-play:focus-visible { outline: 2px solid var(--rd-text, #d4d4d8); outline-offset: 3px; }
 
-/* Reproductor recogido: una fila de 40 px mientras solo se lee */
+/* Reproductor recogido: una fila de 52 px mientras solo se lee */
 .player-controls.rd-player.is-compact { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 .rd-player-row.is-compact { gap: 10px; }
-.rd-play.is-small { width: 36px; height: 36px; font-size: 1.25rem; box-shadow: none; }
+.rd-play.is-small { width: 44px; height: 44px; font-size: 1.25rem; box-shadow: none; }
 .rd-compact-label {
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: baseline;
     gap: 8px;
-    padding: 6px 0;
+    min-height: 44px;
+    align-items: center;
+    padding: 0;
     border: none;
     background: none;
     color: inherit;
@@ -468,9 +483,18 @@
     border-color: var(--rd-border, #2e2e33);
 }
 
-@media (max-width: 380px) {
+/* Teléfono: barra de posición y botones en ~74 px; mientras se escucha, el libro avanza solo y su barra sobra */
+@media (max-width: 575.98px) {
+    .player-controls.rd-player { gap: 0; padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+    .rd-player .rd-seek { height: 26px; }
+    .rd-player .rd-play { width: 44px; height: 44px; font-size: 1.45rem; }
     .rd-player-main { gap: 4px; }
+    .rd-player .rd-skip, .rd-player .rd-speed { min-width: 44px; padding: 0 4px; }
+    .rd-player .rd-parts-btn { padding: 0 6px; }
+    .rd-player .rd-parts-btn i { display: none; }
     .rd-time { min-width: 40px; }
+    .rd-footer.has-player { padding-top: 4px; padding-bottom: 4px; }
+    .rd-footer.has-player .rd-progress { display: none; }
 }
 
 /* ---------- Partes del audiolibro (hoja) ---------- */
@@ -568,7 +592,7 @@
 }
 
 .rd-chip {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 14px;
     border-radius: 999px;
     border: 1px solid var(--rd-border, #2e2e33);
@@ -597,7 +621,7 @@
     align-items: center;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
+    gap: 12px;
     max-width: calc(100vw - 16px);
     padding: 8px 12px;
     margin-bottom: env(safe-area-inset-bottom);
@@ -610,7 +634,10 @@
     color: var(--rd-text, #d4d4d8);
 }
 
+.rd-swatch-btn::after { content: ""; position: absolute; inset: -8px; } /* círculo de 32 px, zona táctil de 44 */
+
 .rd-swatch-btn {
+    position: relative;
     width: 32px;
     height: 32px;
     padding: 0;
@@ -640,7 +667,7 @@
 }
 
 .rd-pill-btn {
-    min-height: 34px;
+    min-height: 44px;
     padding: 4px 12px;
     display: inline-flex;
     align-items: center;
@@ -656,7 +683,7 @@
 .rd-pill-btn:hover { background: var(--rd-hover, rgba(255, 255, 255, 0.07)); }
 .rd-pill-btn:focus-visible { outline: 2px solid var(--rd-accent, #8ab4f8); outline-offset: 2px; }
 .rd-pill-btn.is-accent { background: var(--rd-accent, #8ab4f8); border-color: var(--rd-accent, #8ab4f8); color: var(--rd-accent-contrast, #0b0f17); font-weight: 600; }
-.rd-pill-btn.is-round { width: 34px; padding: 0; justify-content: center; }
+.rd-pill-btn.is-round { width: 44px; padding: 0; justify-content: center; }
 .rd-pill-btn.is-warning { color: #d97706; border-color: #d97706; }
 .rd-pill-btn.is-ghost { border-color: transparent; color: var(--rd-muted, #9a9aa3); }
 
@@ -718,13 +745,10 @@
         padding-bottom: 2px;
     }
 
-    .rd-btn,
-    .rd-btn.rd-icon {
-        min-height: 36px;
-        height: 36px;
-    }
-
-    .rd-btn.rd-icon { width: 40px; }
+    /* Reproductor en una sola fila: ahí el alto es lo que falta */
+    .player-controls.rd-player:not(.is-compact) { flex-direction: row; align-items: center; gap: 12px; padding-top: 0; padding-bottom: env(safe-area-inset-bottom); }
+    .player-controls.rd-player:not(.is-compact) .rd-player-row { flex: 1 1 0; width: auto; min-width: 0; }
+    .player-controls.rd-player:not(.is-compact) .rd-play { width: 44px; height: 44px; }
 
     .rd-footer { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
     .rd-footer-meta { display: none; }

@@ -56,5 +56,7 @@
     <Compile Include="..\QuimeraReader.Clients\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
     <!-- Lógica pura del visor de páginas (cómics): posición, pliegos y gestos -->
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\PageReaderModel.cs" Link="Clients\PageReaderModel.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\SyncSegment.cs" Link="Clients\SyncSegment.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\AudioTextMatcher.cs" Link="Clients\AudioTextMatcher.cs" />
   </ItemGroup>
 </Project>
