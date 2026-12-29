@@ -1577,7 +1577,7 @@ body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-d
 
 .form-control-sm, .form-select-sm { min-height: 32px; }
 body .rz-textbox, body .rz-dropdown { min-height: 40px; }
-body .rz-dropdown { align-items: center; }
+body .rz-dropdown { justify-content: center; }
 
 /* La flecha de Bootstrap es gris oscuro fija: en el tema oscuro no se veía */
 :root[data-theme="dark"] .form-select {

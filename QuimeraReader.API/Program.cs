@@ -275,6 +275,9 @@ app.MapHealthChecks("/api/health").AllowAnonymous();
 // reutiliza heurísticamente un shell viejo tras un redeploy al entrar por una ruta profunda.
 // Público: la propia app muestra el login.
 app.MapFallbackToFile("index.html", staticFileOptions).AllowAnonymous();
+// La ruta general no cubre las direcciones con un punto ("/author/J. R. R. Tolkien"): recargar esa página daba 404
+app.MapFallbackToFile("/author/{**name}", "index.html", staticFileOptions).AllowAnonymous();
+app.MapFallbackToFile("/category/{**name}", "index.html", staticFileOptions).AllowAnonymous();
 
 app.Run();
 
