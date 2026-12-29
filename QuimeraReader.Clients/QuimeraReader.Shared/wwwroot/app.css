@@ -1488,6 +1488,11 @@ body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-d
     background: var(--qr-surface);
 }
 
+@media (max-width: 575.98px) {
+    .qr-continue-placeholder { height: 244px; }
+    .rz-tabview-panels { padding: var(--qr-space-3) 0 !important; }
+}
+
 /* Filas horizontales de portadas de la biblioteca */
 .netflix-row {
     width: 100%;
@@ -1572,6 +1577,7 @@ body .rz-button.rz-button:is(.rz-light, .rz-secondary, .rz-base):not(.rz-state-d
 
 .form-control-sm, .form-select-sm { min-height: 32px; }
 body .rz-textbox, body .rz-dropdown { min-height: 40px; }
+body .rz-dropdown { align-items: center; }
 
 /* La flecha de Bootstrap es gris oscuro fija: en el tema oscuro no se veía */
 :root[data-theme="dark"] .form-select {
@@ -1586,7 +1592,7 @@ body .rz-textbox, body .rz-dropdown { min-height: 40px; }
 .qr-setting-title { margin: 0 0 var(--qr-space-1); font-size: var(--qr-fs-md); font-weight: var(--qr-fw-semibold); color: var(--qr-text); }
 .alert-primary { --bs-alert-color: var(--qr-text); --bs-alert-bg: var(--qr-accent-soft); --bs-alert-border-color: var(--qr-accent); }
 /* Pestañas de Radzen: una sola fila que se desliza de lado, no varias líneas */
-.rz-tabview-nav { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; }
+.rz-tabview-nav { flex-wrap: nowrap !important; overflow: auto hidden; scrollbar-width: none; }
 .rz-tabview-nav > li { flex: 0 0 auto; white-space: nowrap; }
 .rz-tabview { min-width: 0; max-width: 100%; }
 

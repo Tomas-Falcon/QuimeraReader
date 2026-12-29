@@ -154,59 +154,61 @@
     @if (HoldAllBooks)
     {
         <LoadingState />
-        return;
     }
-    <div class="qr-section-header justify-content-start">
-        <h2 class="qr-section-title">@ListHeading</h2>
-        @if (_totalAll.HasValue && (IsSearching || IsFilteredCatalog))
+    else
+    {
+        <div class="qr-section-header justify-content-start">
+            <h2 class="qr-section-title">@ListHeading</h2>
+            @if (_totalAll.HasValue && (IsSearching || IsFilteredCatalog))
+            {
+                <span class="qr-muted" aria-live="polite">@TranslationService.Count(_totalAll.Value, IsSearching ? "Count_Results" : "Count_Books")</span>
+            }
+        </div>
+        @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
+           y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@
+        <div class="qr-grid all-books-grid">
+            @{ var eagerGrid = 0; var gridFirst = !string.IsNullOrWhiteSpace(_searchQuery) || IsCatalogPage; }
+            @foreach (var book in _allBooks)
+            {
+                <div class="col" @key="book.Id">
+                    <BookCard Book="book" Eager="@(gridFirst && eagerGrid++ < 6)" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
+                </div>
+            }
+        </div>
+        @if (_hasMoreAll)
         {
-            <span class="qr-muted" aria-live="polite">@TranslationService.Count(_totalAll.Value, IsSearching ? "Count_Results" : "Count_Books")</span>
-        }
-    </div>
-    @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
-       y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@
-    <div class="qr-grid all-books-grid">
-        @{ var eagerGrid = 0; var gridFirst = !string.IsNullOrWhiteSpace(_searchQuery) || IsCatalogPage; }
-        @foreach (var book in _allBooks)
-        {
-            <div class="col" @key="book.Id">
-                <BookCard Book="book" Eager="@(gridFirst && eagerGrid++ < 6)" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
+            <div @ref="_loadMoreAllElement" class="d-flex justify-content-center py-4">
+                <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
             </div>
         }
-    </div>
-    @if (_hasMoreAll)
-    {
-        <div @ref="_loadMoreAllElement" class="d-flex justify-content-center py-4">
-            <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
-        </div>
-    }
-    else if (_allBooks.Count == 0 && !_isLoadingAll)
-    {
-        @if (_loadAllFailed)
+        else if (_allBooks.Count == 0 && !_isLoadingAll)
         {
-            <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
-                <button type="button" class="btn btn-outline-primary" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
-                @if (ServerConfig.UsesBearerToken)
-                {
-                    <button type="button" class="btn btn-outline-secondary" @onclick="Auth.RequestServerChange">@TranslationService["Library_ChangeServer"]</button>
-                }
-            </EmptyState>
-        }
-        else if (IsSearching)
-        {
-            <EmptyState Icon="bi-search" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService.Format("Library_NoResultsMessage", _searchQuery.Trim())">
-                <button type="button" class="btn btn-outline-primary" @onclick="ClearSearchAsync">@TranslationService["Library_ClearSearch"]</button>
-            </EmptyState>
-        }
-        else if (_selectedCategories.Any())
-        {
-            <EmptyState Icon="bi-funnel" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Empty_NoBooksFound"]" />
-        }
-        else
-        {
-            <EmptyState Icon="bi-book" Title="@(EmptyTitle ?? TranslationService["Library_EmptyTitle"])" Message="@(EmptyMessage ?? TranslationService["Catalog_Empty"])">
-                @EmptyContent
-            </EmptyState>
+            @if (_loadAllFailed)
+            {
+                <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+                    <button type="button" class="btn btn-outline-primary" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
+                    @if (ServerConfig.UsesBearerToken)
+                    {
+                        <button type="button" class="btn btn-outline-secondary" @onclick="Auth.RequestServerChange">@TranslationService["Library_ChangeServer"]</button>
+                    }
+                </EmptyState>
+            }
+            else if (IsSearching)
+            {
+                <EmptyState Icon="bi-search" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService.Format("Library_NoResultsMessage", _searchQuery.Trim())">
+                    <button type="button" class="btn btn-outline-primary" @onclick="ClearSearchAsync">@TranslationService["Library_ClearSearch"]</button>
+                </EmptyState>
+            }
+            else if (_selectedCategories.Any())
+            {
+                <EmptyState Icon="bi-funnel" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Empty_NoBooksFound"]" />
+            }
+            else
+            {
+                <EmptyState Icon="bi-book" Title="@(EmptyTitle ?? TranslationService["Library_EmptyTitle"])" Message="@(EmptyMessage ?? TranslationService["Catalog_Empty"])">
+                    @EmptyContent
+                </EmptyState>
+            }
         }
     }
 </div>

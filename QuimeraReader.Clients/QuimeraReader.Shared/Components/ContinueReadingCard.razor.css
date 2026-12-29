@@ -12,6 +12,7 @@
 
 .qr-continue-cover {
     flex: 0 0 auto;
+    align-self: flex-start;
     width: 120px;
     aspect-ratio: 2 / 3;
     padding: 0;
@@ -113,6 +114,7 @@
 
 @media (max-width: 575.98px) {
     .qr-continue {
+        min-height: 244px;
         gap: 0.9rem;
         padding: 0.85rem;
     }
