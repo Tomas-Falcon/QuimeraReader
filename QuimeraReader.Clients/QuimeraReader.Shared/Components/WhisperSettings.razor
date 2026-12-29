@@ -109,7 +109,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(Translation.Format("Settings_DownloadError", ex.Message));
+            ToastService.ShowError(Translation.Format("Settings_DownloadError", Translation.ReportError(ex)));
         }
         finally { _downloading = false; }
     }
@@ -125,7 +125,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(Translation.Format("Common_Error", ex.Message));
+            ToastService.ShowError(Translation.Format("Common_Error", Translation.ReportError(ex)));
         }
         finally { _retrying = false; }
     }

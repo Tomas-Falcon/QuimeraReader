@@ -9,6 +9,26 @@
                 <RadzenTextBox @bind-Value="_request.Title" class="w-100" />
             </div>
             <div class="mb-3">
+                <RadzenLabel Text="@TranslationService["EditBook_Series"]" Component="book-series" />
+                <RadzenTextBox Name="book-series" @bind-Value="_seriesName" class="w-100" Placeholder="@TranslationService["EditBook_SeriesPlaceholder"]" list="book-series-names" autocomplete="off" />
+                <datalist id="book-series-names">
+                    @foreach (var name in _seriesNames)
+                    {
+                        <option value="@name"></option>
+                    }
+                </datalist>
+            </div>
+            <div class="mb-3 d-flex flex-wrap gap-3">
+                <div class="flex-grow-1">
+                    <RadzenLabel Text="@TranslationService["EditBook_SeriesNumber"]" Component="book-series-number" />
+                    <RadzenNumeric Name="book-series-number" TValue="double?" @bind-Value="_seriesVolume" Min="0" Max="99999" class="w-100" />
+                </div>
+                <div class="flex-grow-1">
+                    <RadzenLabel Text="@TranslationService["EditBook_SeriesUnit"]" />
+                    <RadzenDropDown @bind-Value="_seriesUnit" Data="@_seriesUnits" TextProperty="Label" ValueProperty="Value" class="w-100" />
+                </div>
+            </div>
+            <div class="mb-3">
                 <RadzenLabel Text="@TranslationService["EditBook_ReadingStatus"]" />
                 <RadzenDropDown @bind-Value="_request.ReadingStatus" Data="@_readingStatuses" TextProperty="Label" ValueProperty="Value" class="w-100" />
             </div>

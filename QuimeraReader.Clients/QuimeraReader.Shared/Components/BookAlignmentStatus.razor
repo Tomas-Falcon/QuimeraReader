@@ -49,7 +49,7 @@ else if (_status != null)
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(Translation.Format("Common_Error", ex.Message));
+            ToastService.ShowError(Translation.Format("Common_Error", Translation.ReportError(ex)));
         }
         finally { _retrying = false; }
     }

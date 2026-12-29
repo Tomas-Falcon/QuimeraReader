@@ -14,6 +14,8 @@
         </div>
     </div>
 
+    <SeriesMergeSuggestions OnMerged="LoadAsync" />
+
     @if (_series == null)
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
@@ -94,8 +96,9 @@
             _hasMore = page.Count == PageSize;
             _loadFailed = false;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Lista de sagas");
             // Lo que ya se veía se queda; el aviso solo sale si no hay nada que enseñar
             if (version != _version) return;
             _series ??= new();
@@ -115,7 +118,7 @@
             _series.AddRange(page);
             _hasMore = page.Count == PageSize;
         }
-        catch { ToastService.ShowError(TranslationService["Series_ListLoadError"]); }
+        catch (Exception failure) { ClientLog.Swallowed(failure, "Lista de sagas"); ToastService.ShowError(TranslationService["Series_ListLoadError"]); }
         finally { _loadingMore = false; }
     }
 

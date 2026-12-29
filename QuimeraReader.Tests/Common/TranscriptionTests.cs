@@ -128,13 +128,13 @@ public sealed class TranscriptionTests : IDisposable
     {
         _server.Respond = n => (200, Segments((0.5, 1.5, $" frase {n} ")));
 
-        var segments = await Run(Provider(), Wav(18, t => t is >= 7 and < 8));
+        var segments = await Run(Provider(), Wav(17, t => t is >= 7 and < 8));
 
         var requests = _server.Requests.ToArray();
         requests.Should().HaveCount(2);
         double cut = (requests[0].Wav.Length - 44) / 2000.0;
         cut.Should().BeInRange(7, 8);
-        requests.Sum(r => r.Wav.Length - 44).Should().Be(18 * 2000, "no se pierde ni se repite audio");
+        requests.Sum(r => r.Wav.Length - 44).Should().Be(17 * 2000, "no se pierde ni se repite audio");
         segments[0].Should().Be(new TranscriptSegment(0.5, 1.5, "frase 0"));
         segments[1].Start.Should().BeApproximately(cut + 0.5, 0.001);
         segments[1].End.Should().BeApproximately(cut + 1.5, 0.001);

@@ -372,7 +372,7 @@ public sealed class UploadService : IAsyncDisposable
         _uploadHttp?.Dispose();
         if (_module != null)
         {
-            try { await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+            try { await _module.DisposeAsync(); } catch (JSDisconnectedException ignored) { ClientLog.Swallowed(ignored, "Soltar el módulo de subidas"); }
         }
         _selfRef?.Dispose();
     }
