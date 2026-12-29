@@ -79,6 +79,7 @@ public partial class ReaderPlayer
     {
         if (Book == null || _checkingRemotePosition || NetworkStateService.IsOffline) return;
         _checkingRemotePosition = true;
+        var opening = _checkRemoteWhenPossible;
         try
         {
             var remote = await BookService.GetBookAsync(BookId);
@@ -87,6 +88,10 @@ public partial class ReaderPlayer
             var remoteUtc = remoteReadAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(remoteReadAt, DateTimeKind.Utc) : remoteReadAt.ToUniversalTime();
             if (!QuimeraReader.Shared.Services.ReadingContinuity.IsRemoteProgressNewer(remote.CurrentEpubCfi, remoteUtc, Book.CurrentEpubCfi, _positionBaselineUtc)) return;
 
+            // Recién abierto con la copia del dispositivo y sin nada leído aquí que perder: se va directo, sin preguntar
+            var goNow = opening && !_hasReadThisSession
+                && (ServiceProvider.GetService(typeof(PendingReadingSender)) as PendingReadingSender)?.HasUnsentPosition(BookId) != true;
+
             // Que salir del lector (o un guardado pendiente) no vuelva a escribir la posición vieja encima
             _pendingPageSave = null;
             _hasReadThisSession = false;
@@ -94,19 +99,23 @@ public partial class ReaderPlayer
             var remoteCfi = remote.CurrentEpubCfi;
             var remotePercentage = remote.PercentageCompleted;
             var pctText = remotePercentage is { } p ? p.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) : "?";
-            await InvokeAsync(() => ToastService.ShowWithAction(
-                string.Format(TranslationService["Reader_RemoteProgress"], pctText),
-                TranslationService["Reader_RemoteProgressGo"],
-                async () =>
+            async Task GoThereAsync()
+            {
+                if (_epubJsModule == null || Book == null) return;
+                MarkProgrammaticEpubMove();
+                if (await _epubJsModule.InvokeAsync<bool>("displayCfi", remoteCfi))
                 {
-                    if (_epubJsModule == null || Book == null) return;
-                    MarkProgrammaticEpubMove();
-                    if (await _epubJsModule.InvokeAsync<bool>("displayCfi", remoteCfi))
-                    {
-                        Book.CurrentEpubCfi = remoteCfi;
-                        if (remotePercentage.HasValue) Book.PercentageCompleted = remotePercentage;
-                    }
-                }));
+                    Book.CurrentEpubCfi = remoteCfi;
+                    if (remotePercentage.HasValue) Book.PercentageCompleted = remotePercentage;
+                }
+            }
+            var text = string.Format(TranslationService["Reader_RemoteProgress"], pctText);
+            if (goNow)
+            {
+                await InvokeAsync(GoThereAsync);
+                await InvokeAsync(() => ToastService.ShowInfo(text));
+            }
+            else await InvokeAsync(() => ToastService.ShowWithAction(text, TranslationService["Reader_RemoteProgressGo"], GoThereAsync));
         }
         catch (Exception ex)
         {

@@ -872,6 +872,18 @@
   "Update_AutoCheck": "Let me know when a new version is out",
   "Reader_RemoteProgress": "You kept reading on another device, up to {0}%.",
   "Reader_RemoteProgressGo": "Go there",
+  "Sync_Pending": "{0} changes waiting to sync",
+  "Sync_PendingOne": "1 change waiting to sync",
+  "Sync_Done": "{0} changes synced",
+  "Sync_DoneOne": "1 change synced",
+  "Conflict_Title": "Where do you want to continue?",
+  "Conflict_Text": "On another device you got to {0}% ({1}). Here you are at {2}% ({3}).",
+  "Conflict_There": "Continue at {0}% (other device)",
+  "Conflict_Here": "Continue at {0}% (this device)",
+  "Time_JustNow": "just now",
+  "Time_MinutesAgo": "{0} min ago",
+  "Time_HoursAgo": "{0} h ago",
+  "Time_DaysAgo": "{0} d ago",
   "Audio_ListenFromHere": "Listen from here",
   "Audio_ShowPlayer": "Show the player"
 }

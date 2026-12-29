@@ -8,9 +8,11 @@ using QuimeraReader.Shared.Services;
 namespace QuimeraReader.Tests.Clients;
 
 /// <summary>El progreso tiene que llegar al servidor solo, sin esperar a que se pase otra página.</summary>
+// El turno de envío es uno por proceso: estas dos clases no pueden ir a la vez
+[Collection("PendingReadingSender")]
 public class PendingReadingSenderTests
 {
-    private const int User = 1;
+    private static readonly PendingOwner User = new("http://server/", 1);
     private static readonly ReachabilityTimings Fast = new() { MinProbeGap = TimeSpan.Zero, Backoff = [TimeSpan.FromMilliseconds(30)] };
 
     private sealed class Network(ServerReachability server) : INetworkStateService
@@ -142,7 +144,7 @@ public class PendingReadingSenderTests
     public async Task A_session_finished_after_the_login_expired_is_sent_when_the_user_comes_back()
     {
         using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
-        var auth = new AuthStateService { User = new CurrentUser { Id = User } };
+        var auth = new AuthStateService { User = new CurrentUser { Id = User.UserId } };
         var pending = new PendingReading(null);
         var answer = HttpStatusCode.Unauthorized;
         var handler = new Handler((_, _) => Task.FromResult(answer));
@@ -158,9 +160,33 @@ public class PendingReadingSenderTests
         pending.Positions(User).Single().Request.PercentageCompleted.Should().Be(9);
 
         answer = HttpStatusCode.NoContent;
-        auth.User = new CurrentUser { Id = User };
+        auth.User = new CurrentUser { Id = User.UserId };
         await sender.FlushAsync();
         pending.Sessions(User).Should().BeEmpty();
         pending.Positions(User).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task After_the_login_expires_reading_belongs_to_the_last_user_of_that_server_only()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        var auth = new AuthStateService { User = new CurrentUser { Id = 1 } };
+        var pending = new PendingReading(null);
+        PendingReadingSender On(string address) => new(new HttpClient(new Handler((_, _) => Task.FromResult(HttpStatusCode.Unauthorized))) { BaseAddress = new Uri(address) },
+            pending, new Network(server), new WebConfig(), server, new ServiceCollection().AddSingleton(auth).BuildServiceProvider(), NullLogger<PendingReadingSender>.Instance);
+        var here = On("http://server/");
+        await here.FlushAsync();
+        auth.User = null;
+
+        here.Owner.Should().Be(User);
+        var other = On("http://other/");
+        other.Owner.Should().BeNull();
+        await other.SavePositionAsync(15, Page(8), sendNow: false);
+        pending.Positions(User).Should().BeEmpty();
+
+        auth.User = new CurrentUser { Id = 2 };
+        await here.FlushAsync();
+        auth.User = null;
+        here.Owner.Should().Be(new PendingOwner("http://server/", 2));
     }
 }

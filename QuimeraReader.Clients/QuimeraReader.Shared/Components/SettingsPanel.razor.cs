@@ -245,11 +245,13 @@ public partial class SettingsPanel : ComponentBase
         }
 
         // El token es de la sesión en el servidor anterior: con otro servidor hay que volver a entrar
-        if (!ServerAddress.Same(ServerConfig.ServerUrl, found)) ServerConfig.SaveAuthToken(null);
+        var changed = !ServerAddress.Same(ServerConfig.ServerUrl, found);
+        if (changed) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(found);
         ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
         await Task.Delay(1500);
         _reloading = true;
+        if (changed && NetworkStateService.IsForceOffline) NetworkStateService.SetForceOffline(false);
         NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
     }
 

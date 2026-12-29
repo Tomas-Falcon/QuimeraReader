@@ -312,15 +312,6 @@ public class DesktopLocalBookRepository : ILocalBookRepository
         }
     }
 
-    public Task QueueAnnotationAsync(int bookId, string cfiRange, string selectedText, string colorHex, string note)
-    {
-        var queueStr = DesktopPreferences.Get("AnnotationQueue", "[]");
-        var queue = System.Text.Json.JsonSerializer.Deserialize<List<AnnotationQueueItem>>(queueStr) ?? new List<AnnotationQueueItem>();
-        queue.Add(new AnnotationQueueItem { BookId = bookId, CfiRange = cfiRange, SelectedText = selectedText, ColorHex = colorHex, Note = note });
-        DesktopPreferences.Set("AnnotationQueue", System.Text.Json.JsonSerializer.Serialize(queue));
-        return Task.CompletedTask;
-    }
-
     public Task<List<AnnotationQueueItem>> GetQueuedAnnotationsAsync()
     {
         var queueStr = DesktopPreferences.Get("AnnotationQueue", "[]");
@@ -337,24 +328,32 @@ public class DesktopLocalBookRepository : ILocalBookRepository
         return Task.CompletedTask;
     }
 
-    public async Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId)
-    {
-        var queued = await GetQueuedAnnotationsAsync();
-        var dbAnns = await _dbContext.Books.Where(b => b.Id == bookId).SelectMany(b => b.Annotations).Select(a => new AnnotationDto { Id = a.Id, CfiRange = a.CfiRange, SelectedText = a.SelectedText, Note = a.Note, ColorHex = a.ColorHex, CreatedAt = a.CreatedAt, Kind = a.Kind, AudioPosition = a.AudioPosition, AudioTrackNumber = a.AudioTrackNumber }).ToListAsync();
-        foreach(var q in queued.Where(x => x.BookId == bookId)) {
-            dbAnns.Add(new AnnotationDto { CfiRange = q.CfiRange, SelectedText = q.SelectedText, Note = q.Note, ColorHex = q.ColorHex });
-        }
-        return dbAnns;
-    }
+    public Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId) =>
+        _dbContext.Books.Where(b => b.Id == bookId).SelectMany(b => b.Annotations).Select(a => new AnnotationDto { Id = a.Id, CfiRange = a.CfiRange, SelectedText = a.SelectedText, Note = a.Note, ColorHex = a.ColorHex, CreatedAt = a.CreatedAt, Kind = a.Kind, AudioPosition = a.AudioPosition, AudioTrackNumber = a.AudioTrackNumber }).ToListAsync();
 
     public async Task SyncAnnotationsAsync(int bookId, List<AnnotationDto> annotations)
     {
-        var book = await _dbContext.Books.Include(b => b.Annotations).FirstOrDefaultAsync(b => b.Id == bookId);
-        if (book != null) {
-            _dbContext.RemoveRange(book.Annotations);
-            book.Annotations = annotations.Select(a => new QuimeraReader.Domain.Entities.BookAnnotation { BookId = bookId, CfiRange = a.CfiRange, SelectedText = a.SelectedText, Note = a.Note, ColorHex = a.ColorHex, CreatedAt = a.CreatedAt, Kind = a.Kind, AudioPosition = a.AudioPosition, AudioTrackNumber = a.AudioTrackNumber }).ToList();
-            await _dbContext.SaveChangesAsync();
-        }
+        if (!await _dbContext.Books.AnyAsync(b => b.Id == bookId)) return;
+        // Con el Id del servidor, para poder editarlas y borrarlas sin conexión. Las de otros libros con ese número son
+        // de cuando se numeraban aquí: se vuelven a bajar con su libro
+        var saved = annotations.Where(a => a.Id > 0).ToList();
+        var ids = saved.Select(a => a.Id).ToList();
+        _dbContext.BookAnnotations.RemoveRange(await _dbContext.BookAnnotations.Where(a => a.BookId == bookId || ids.Contains(a.Id)).ToListAsync());
+        await _dbContext.SaveChangesAsync();
+        _dbContext.BookAnnotations.AddRange(saved.Select(a => new QuimeraReader.Domain.Entities.BookAnnotation
+        {
+            Id = a.Id,
+            BookId = bookId,
+            CfiRange = a.CfiRange,
+            SelectedText = a.SelectedText,
+            Note = a.Note ?? "",
+            ColorHex = a.ColorHex ?? "",
+            CreatedAt = a.CreatedAt,
+            Kind = a.Kind,
+            AudioPosition = a.AudioPosition,
+            AudioTrackNumber = a.AudioTrackNumber
+        }));
+        await _dbContext.SaveChangesAsync();
     }
 
     public async Task<string?> GetBookFileUrlAsync(int bookId, string fileType)

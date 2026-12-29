@@ -90,7 +90,7 @@ else
                     <!-- Estado de conexión: solo informa. Cambiar a sin conexión está en el menú ⋮ (antes un clic accidental te dejaba offline) -->
                     @* En el móvil, conectado no se muestra nada (el punto solo dentro de la cápsula parecía un interruptor);
                        sin conexión aparece un aviso claro con icono y texto. *@
-                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "d-none d-sm-inline-flex")" role="status"
+                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : PendingReading.WaitingCount > 0 ? null : "d-none d-sm-inline-flex")" role="status"
                           title="@(NetworkStateService.IsOffline ? (NetworkStateService.IsForceOffline ? TranslationService["Layout_StatusForcedOffline"] : TranslationService["Layout_StatusNoServer"]) : TranslationService["Layout_StatusConnected"])">
                         @if (NetworkStateService.IsOffline)
                         {
@@ -101,6 +101,10 @@ else
                             <span class="qr-status-dot" aria-hidden="true"></span>
                         }
                         <span class="qr-status-label">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        @if (PendingReading.WaitingCount is > 0 and var waiting)
+                        {
+                            <span class="badge rounded-pill text-bg-warning" title="@PendingText(waiting)"><span aria-hidden="true">@waiting</span><span class="visually-hidden">@PendingText(waiting)</span></span>
+                        }
                     </span>
 
                     <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
@@ -282,6 +286,8 @@ else
     {
         NetworkStateService.OnNetworkStateChanged += HandleNetworkChange;
         TranslationService.OnLanguageChanged += HandleTranslationsLoaded;
+        PendingReading.Pending.Changed += HandlePendingChanged;
+        PendingReading.Pending.Synced += HandlePendingSynced;
         _ = NetworkStateService.InitializeAsync();
 
         NavManager.LocationChanged += OnLocationChanged;
@@ -355,6 +361,22 @@ else
         InvokeAsync(StateHasChanged);
     }
 
+    private string PendingText(int count) => count == 1 ? TranslationService["Sync_PendingOne"] : string.Format(TranslationService["Sync_Pending"], count);
+
+    private int _shownPending;
+
+    // Se avisa con cada página guardada: solo se repinta si cambia el número que se ve
+    private void HandlePendingChanged() => _ = InvokeAsync(() =>
+    {
+        var waiting = PendingReading.WaitingCount;
+        if (waiting == _shownPending) return;
+        _shownPending = waiting;
+        StateHasChanged();
+    });
+
+    private void HandlePendingSynced(int count) => _ = InvokeAsync(() =>
+        ToastService.ShowSuccess(count == 1 ? TranslationService["Sync_DoneOne"] : string.Format(TranslationService["Sync_Done"], count)));
+
     private void HandleNetworkChange()
     {
         InvokeAsync(StateHasChanged);
@@ -412,6 +434,8 @@ else
     public void Dispose()
     {
         NetworkStateService.OnNetworkStateChanged -= HandleNetworkChange;
+        PendingReading.Pending.Changed -= HandlePendingChanged;
+        PendingReading.Pending.Synced -= HandlePendingSynced;
         TranslationService.OnLanguageChanged -= HandleTranslationsLoaded;
         NavManager.LocationChanged -= OnLocationChanged;
         Auth.Changed -= HandleAuthChanged;
@@ -493,9 +517,12 @@ else
     private void UseServer(string url)
     {
         // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
-        if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
+        var changed = !ServerAddress.Same(ServerConfig.ServerUrl, url);
+        if (changed) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(url);
         _reloading = true;
+        // "Trabajar sin conexión" se eligió para el servidor anterior: con él puesto no se podría entrar en el nuevo
+        if (changed && NetworkStateService.IsForceOffline) NetworkStateService.SetForceOffline(false);
         NavManager.NavigateTo("", forceLoad: true);
     }
 
