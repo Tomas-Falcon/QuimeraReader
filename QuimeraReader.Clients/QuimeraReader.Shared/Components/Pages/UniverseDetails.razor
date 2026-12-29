@@ -3,6 +3,7 @@
 @inject IBookService BookService
 @inject NavigationManager NavManager
 @inject ToastService ToastService
+@inject AuthStateService Auth
 @inject Radzen.DialogService DialogService
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
@@ -30,7 +31,7 @@
         <PageHeader Title="@_universe.Name" Icon="bi-globe2" Subtitle="@_universe.Description" BackHref="universes" BackText="@TranslationService["Nav_Universes"]"
                     Count="@($"{TranslationService.Count(_universe.Series.Count, "Count_Series")}, {TranslationService.Count(_universe.Series.Sum(s => s.Books.Count) + _universe.StandaloneBooks.Count, "Count_Books")}")">
             <Actions>
-                @if (!_editing)
+                @if (!_editing && Auth.IsAdmin)
                 {
                     <button type="button" class="btn btn-outline-secondary" @onclick="StartEditing"><i class="bi bi-pencil" aria-hidden="true"></i> @TranslationService["Common_Edit"]</button>
                     <button type="button" class="btn btn-outline-danger" @onclick="DeleteAsync"><i class="bi bi-trash" aria-hidden="true"></i> @TranslationService["Common_DeleteShort"]</button>
@@ -38,7 +39,7 @@
             </Actions>
         </PageHeader>
 
-        @if (_editing)
+        @if (_editing && Auth.IsAdmin)
         {
             <div class="qr-card qr-page-narrow qr-section">
                 <div class="qr-field">
@@ -59,7 +60,10 @@
             <section class="qr-section" @key="series.Id">
                 <div class="qr-section-header">
                     <h2 class="qr-section-title"><a href="@($"series/{series.Id}")">@series.Name</a></h2>
-                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="@(() => RemoveSeriesAsync(series.Id))"><i class="bi bi-x-lg" aria-hidden="true"></i> @TranslationService["Universe_RemoveSeries"]</button>
+                    @if (Auth.IsAdmin)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="@(() => RemoveSeriesAsync(series.Id))"><i class="bi bi-x-lg" aria-hidden="true"></i> @TranslationService["Universe_RemoveSeries"]</button>
+                    }
                 </div>
                 <div class="qr-grid">
                     @foreach (var book in series.Books)
@@ -78,14 +82,19 @@
                 {
                     <div class="position-relative" @key="book.Id">
                         <CollectionBookTile Book="book" ShowVolume="false" />
+                        @if (Auth.IsAdmin)
+                        {
                         <button type="button" class="qr-icon-btn qr-icon-btn-danger qr-icon-btn-overlay qr-link-card-select" title="@TranslationService["Universe_RemoveFromUniverse"]" aria-label="@TranslationService["Universe_RemoveFromUniverse"]"
                                 @onclick="@(() => RemoveBookAsync(book.Id))" @onclick:stopPropagation="true"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        }
                     </div>
                 }
             </div>
         }
 
         @* Añadir sagas (sin universo) y libros sueltos *@
+        @if (Auth.IsAdmin)
+        {
         <div class="row g-3 mt-2">
             <div class="col-12 col-lg-6">
                 <div class="qr-card">
@@ -114,6 +123,7 @@
                 </div>
             </div>
         </div>
+        }
     }
 </div>
 

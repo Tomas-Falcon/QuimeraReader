@@ -40,14 +40,17 @@
                     <button class="btn btn-outline-secondary" @onclick="@(() => NavManager.NavigateTo($"/universe/{_series.UniverseId}"))">
                         <i class="bi bi-globe2" aria-hidden="true"></i> @_series.UniverseName
                     </button>
+                    @if (Auth.IsAdmin)
+                    {
                     <button class="btn btn-outline-secondary" @onclick="@(() => AssignAsync(null))" title="@TranslationService["Universe_RemoveFromUniverse"]" aria-label="@TranslationService["Universe_RemoveFromUniverse"]"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                    }
                 }
-                else if (!_choosingUniverse)
+                else if (!_choosingUniverse && Auth.IsAdmin)
                 {
                     <button class="btn btn-outline-secondary" @onclick="StartChoosingAsync"><i class="bi bi-globe2" aria-hidden="true"></i> @TranslationService["Series_AddToUniverse"]</button>
                 }
 
-                @if (_choosingUniverse)
+                @if (_choosingUniverse && Auth.IsAdmin)
                 {
                     <select class="form-select" aria-label="@TranslationService["Series_ChooseUniverse"]" style="width: auto;" @bind="_selectedUniverseId">
                         <option value="0">@TranslationService["Series_ChooseUniverse"]</option>
