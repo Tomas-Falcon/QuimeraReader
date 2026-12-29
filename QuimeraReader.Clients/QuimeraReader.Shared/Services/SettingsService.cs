@@ -10,6 +10,10 @@ public interface ISettingsService
     Task SaveSettingAsync(SystemSetting setting);
     Task DownloadWhisperModelAsync();
     Task<bool> CheckWhisperModelStatusAsync();
+    /// <summary>Alineaciones en cola, en marcha o fallidas (de un libro o de todos). null si no se pudo leer.</summary>
+    Task<List<AlignmentStatus>?> GetAlignmentStatusAsync(int? bookId = null);
+    /// <summary>Reintenta las alineaciones fallidas: la de un libro o todas.</summary>
+    Task RetryAlignmentAsync(int? bookId = null);
     Task RestartServerAsync();
     Task UpdateContainerAsync();
     Task<PluginStatus?> GetPluginStatusAsync();
@@ -23,6 +27,9 @@ public interface ISettingsService
     Task<PluginStatus?> UninstallPluginAsync(string id);
     Task<PluginStatus?> CancelPendingPluginAsync(string id);
 }
+
+/// <summary>Estado de alineación de un libro: "PENDING_SYNC", "PROCESSING" o "ERROR" (con el motivo en Code y Message).</summary>
+public sealed record AlignmentStatus(int BookId, string Title, string Status, string? Code = null, string? Message = null);
 
 /// <summary>Interruptores de plugins del servidor (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
 public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null, List<PluginSettingInfo>? Settings = null,
@@ -131,6 +138,25 @@ public class SettingsService : ISettingsService
         }
         catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el modelo de Whisper"); }
         return false;
+    }
+
+    public async Task<List<AlignmentStatus>?> GetAlignmentStatusAsync(int? bookId = null)
+    {
+        try
+        {
+            return await _httpClient.GetFromJsonAsync<List<AlignmentStatus>>("api/settings/whisper/books" + (bookId is { } id ? $"?bookId={id}" : ""));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[SettingsService] No se pudo leer el estado de las alineaciones.");
+            return null;
+        }
+    }
+
+    public async Task RetryAlignmentAsync(int? bookId = null)
+    {
+        using var response = await _httpClient.PostAsync("api/settings/whisper/retry" + (bookId is { } id ? $"?bookId={id}" : ""), null);
+        response.EnsureSuccessStatusCode();
     }
 
     public async Task RestartServerAsync()

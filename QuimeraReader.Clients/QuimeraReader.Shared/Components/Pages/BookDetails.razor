@@ -148,6 +148,11 @@ else
                             <RadzenBadge BadgeStyle="BadgeStyle.Info" class="text-dark fs-6"><i class="bi bi-stars"></i> @Translation["Badge_Synced"]</RadzenBadge>
                         }
                     </div>
+
+                    @if (Auth.IsAdmin && !IsOffline && _book.HasEpub && _book.HasAudio && !_book.IsAligned)
+                    {
+                        <BookAlignmentStatus BookId="_book.Id" />
+                    }
                     
                     @if (!string.IsNullOrWhiteSpace(_book.Description))
                     {
