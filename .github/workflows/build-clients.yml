@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-android:
@@ -243,6 +243,9 @@ jobs:
     needs: [build-android, build-windows, build-linux, build-plugins]
     if: always() && (github.event_name == 'push' || inputs.create_release == true) && (needs.build-android.result == 'success' || needs.build-windows.result == 'success' || needs.build-linux.result == 'success')
     runs-on: ubuntu-latest
+    # Crea la release y su tag, y borra la dev-latest anterior
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Code
