@@ -383,7 +383,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(metadata.SeriesName))
+            // Una saga corregida a mano no la cambia ningún proveedor
+            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && !book.SeriesEditedByUser)
             {
                 var seriesName = metadata.SeriesName;
                 double? seriesVolume = null;
@@ -394,17 +395,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                     seriesVolume = parsedVol;
                 }
                 
-                var series = _dbContext.ChangeTracker.Entries<Series>()
-                    .Select(e => e.Entity)
-                    .FirstOrDefault(s => s.Name == seriesName)
-                    ?? await _dbContext.Set<Series>().FirstOrDefaultAsync(s => s.Name == seriesName);
-                    
-                if (series == null)
-                {
-                    series = new Series { Name = seriesName };
-                    _dbContext.Add(series);
-                }
-                book.Series = series;
+                book.Series = await SeriesAssigner.FindOrCreateAsync(_dbContext, seriesName);
                 book.SeriesVolume = seriesVolume;
             }
 
@@ -765,7 +756,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && book.Series == null)
+            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && book.Series == null && !book.SeriesEditedByUser)
             {
                 var seriesName = metadata.SeriesName;
                 double? seriesVolume = null;
@@ -775,13 +766,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                     seriesVolume = parsedVol;
                 }
                 
-                var series = await _dbContext.Series.FirstOrDefaultAsync(s => s.Name == seriesName);
-                if (series == null)
-                {
-                    series = new Series { Name = seriesName };
-                    _dbContext.Add(series);
-                }
-                book.Series = series;
+                book.Series = await SeriesAssigner.FindOrCreateAsync(_dbContext, seriesName);
                 book.SeriesVolume = seriesVolume;
             }
 

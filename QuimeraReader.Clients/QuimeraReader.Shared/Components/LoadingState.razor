@@ -1,0 +1,13 @@
+@namespace QuimeraReader.Shared.Components
+@* Carga de una página o sección: mismo giro y texto en toda la app *@
+@inherits LocalizedComponentBase
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+<div class="qr-state" role="status">
+    <span class="qr-spinner" aria-hidden="true"></span>
+    <p class="qr-state-text">@(Text ?? TranslationService["Common_Loading"])</p>
+</div>
+
+@code {
+    [Parameter] public string? Text { get; set; }
+}

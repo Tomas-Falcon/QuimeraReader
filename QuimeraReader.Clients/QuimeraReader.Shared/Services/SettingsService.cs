@@ -26,6 +26,10 @@ public interface ISettingsService
     Task<PluginStatus?> InstallPluginAsync(Stream zip, string fileName);
     Task<PluginStatus?> UninstallPluginAsync(string id);
     Task<PluginStatus?> CancelPendingPluginAsync(string id);
+    /// <summary>Plugins que se pueden descargar; null si el servidor es anterior a esto o no responde.</summary>
+    Task<PluginCatalogList?> GetPluginCatalogAsync();
+    /// <summary>El servidor descarga e instala (o actualiza) un plugin del catálogo; se aplica al reiniciar.</summary>
+    Task<PluginStatus?> InstallFromCatalogAsync(string id);
 }
 
 /// <summary>Estado de alineación de un libro: "PENDING_SYNC", "PROCESSING" o "ERROR" (con el motivo en Code y Message).</summary>
@@ -34,6 +38,13 @@ public sealed record AlignmentStatus(int BookId, string Title, string Status, st
 /// <summary>Interruptores de plugins del servidor (QUIMERA_PLUGINS / QUIMERA_PLUGINS_DEV).</summary>
 public sealed record PluginStatus(bool Enabled, bool DevMode, bool AllowUnsigned, List<PluginInfo>? Plugins = null, List<PluginSettingInfo>? Settings = null,
     List<string>? Disabled = null, List<PendingPlugin>? Pending = null, List<PluginFormatInfo>? Formats = null, bool RestartRequired = false, bool CanInstall = false);
+
+/// <summary>Catálogo de plugins descargables. Available = false: el servidor no pudo leerlo.</summary>
+public sealed record PluginCatalogList(bool Available, List<PluginCatalogItem>? Plugins = null);
+
+/// <summary>Un plugin del catálogo. InstalledVersion: la del servidor, si está. Problem: por qué no se puede instalar en él.</summary>
+public sealed record PluginCatalogItem(string Id, string Name, string Version, string? Author = null, string? Description = null, string? Homepage = null,
+    bool Official = false, string? InstalledVersion = null, bool UpdateAvailable = false, string? Problem = null);
 
 /// <summary>Algo pendiente para el siguiente arranque: "install" (instalar o actualizar) o "remove".</summary>
 public sealed record PendingPlugin(string Id, string Action, string? Name = null, string? Version = null);
@@ -46,7 +57,7 @@ public sealed class PluginActionException(string message) : Exception(message);
 
 /// <summary>Un ajuste que pide un proveedor de un plugin (p. ej. una clave de API). Value es una máscara si es secreto.</summary>
 public sealed record PluginSettingInfo(string ProviderId, string ProviderName, string Key, string LabelEn, string? LabelEs,
-    string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value);
+    string? DescriptionEn, string? DescriptionEs, bool Secret, bool HasValue, string? Value, string? PluginId = null);
 
 /// <summary>Un plugin del servidor: incluido ("bundled") o externo, cargado o con el motivo por el que no.</summary>
 public sealed record PluginInfo(string Id, string Name, string Version, string Author, string Source, bool Loaded, string? Error, bool Official = false,
@@ -231,6 +242,22 @@ public class SettingsService : ISettingsService
 
     public async Task<PluginStatus?> CancelPendingPluginAsync(string id) =>
         await ReadStatusAsync(await _httpClient.PostAsync($"api/settings/plugins/{Uri.EscapeDataString(id)}/cancel", null));
+
+    public async Task<PluginCatalogList?> GetPluginCatalogAsync()
+    {
+        try
+        {
+            return await _httpClient.GetFromJsonAsync<PluginCatalogList>("api/settings/plugins/catalog");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[SettingsService] No se pudo leer el catálogo de plugins.");
+            return null;
+        }
+    }
+
+    public async Task<PluginStatus?> InstallFromCatalogAsync(string id) =>
+        await ReadStatusAsync(await _httpClient.PostAsync($"api/settings/plugins/catalog/{Uri.EscapeDataString(id)}/install", null));
 
     // El servidor explica los rechazos en {"error": "..."}: se pasan tal cual a la interfaz
     private static async Task<PluginStatus?> ReadStatusAsync(HttpResponseMessage response)

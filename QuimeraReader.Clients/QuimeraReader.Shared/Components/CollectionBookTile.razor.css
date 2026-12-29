@@ -1,7 +1,4 @@
 /* La portada va encima del relleno (CoverPlaceholder), que se ve mientras carga o si no hay portada */
-.collection-cover {
-    position: relative;
-}
 
 .tile-cover-img {
     position: absolute;

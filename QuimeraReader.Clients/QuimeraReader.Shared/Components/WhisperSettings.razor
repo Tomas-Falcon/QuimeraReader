@@ -20,7 +20,7 @@
             </div>
             <div class="mb-3">
                 <RadzenLabel Text="@Translation["Settings_APIKey"]" Component="whisperKey" class="small d-block mb-1" />
-                <RadzenPassword Name="whisperKey" @bind-Value="Values.ApiKey" class="w-100" AutoCompleteType="Radzen.AutoCompleteType.NewPassword" />
+                <RadzenPassword Name="whisperKey" @bind-Value="Values.ApiKey" class="w-100" AutoCompleteType="Radzen.Blazor.AutoCompleteType.NewPassword" />
                 <div class="form-text text-muted mt-1">@Translation["Settings_TranscriptionKeyDesc"]</div>
             </div>
             <div class="mb-3">

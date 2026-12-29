@@ -5,9 +5,6 @@ namespace QuimeraReader.Tests.Clients;
 /// <summary>Un catch vacío en los clientes borra el rastro de un fallo: se registra o se explica (adr/0004).</summary>
 public class EmptyCatchTests
 {
-    /// <summary>Pendientes de limpiar. No añadir archivos.</summary>
-    private static readonly string[] Allowed = ["ReaderPlayer.razor"];
-
     private static readonly Regex EmptyCatch = new(
         @"\bcatch\b\s*(?:\([^{}]*?\)\s*)?(?:when\s*\([^{}]*\)\s*)?\{(?<body>(?:\s|//[^\n]*|/\*.*?\*/)*)\}", RegexOptions.Singleline);
 
@@ -41,7 +38,7 @@ public class EmptyCatchTests
             .ToList();
         files.Should().NotBeEmpty();
 
-        files.Where(f => !Allowed.Contains(Path.GetFileName(f)))
+        files
             .SelectMany(f => FindUnexplained(File.ReadAllText(f)).Select(line => $"{Path.GetRelativePath(root.FullName, f)}:{line}"))
             .Should().BeEmpty("cada excepción se registra con ClientLog.Swallowed o lleva una línea que explique por qué se ignora");
     }
