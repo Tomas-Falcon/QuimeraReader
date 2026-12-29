@@ -420,7 +420,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Library_UpdateError", ex.Message));
+            ToastService.ShowError(TranslationService.Format("Library_UpdateError", TranslationService.ReportError(ex)));
         }
     }
 
@@ -463,7 +463,7 @@
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(TranslationService.Format("Library_DeleteError", ex.Message));
+                ToastService.ShowError(TranslationService.Format("Library_DeleteError", TranslationService.ReportError(ex)));
             }
         }
     }

@@ -132,8 +132,9 @@ public partial class SettingsPanel : ComponentBase
         {
             if (!IsMobileClient)
             {
-                ShowMessage(TranslationService.Format("Settings_LoadError", ex.Message), false);
+                ShowMessage(TranslationService.Format("Settings_LoadError", TranslationService.ReportError(ex)), false);
             }
+            else ClientLog.Swallowed(ex, "Cargar los ajustes del servidor");
         }
         finally
         {
@@ -237,7 +238,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_SaveError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_SaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -294,7 +295,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_DownloadError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_DownloadError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -316,7 +317,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_ScanStartError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_ScanStartError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -336,7 +337,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_ScanCancelError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_ScanCancelError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -349,7 +350,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_MetadataError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_MetadataError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -362,7 +363,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_DuplicatesError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_DuplicatesError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -398,7 +399,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_RestoreException", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_RestoreException", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -419,7 +420,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -448,7 +449,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -504,7 +505,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -561,7 +562,7 @@ public partial class SettingsPanel : ComponentBase
             _resetPlanReady = r.GetProperty("canRun").GetBoolean();
         }
         catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Plan de reinicio cancelado"); }
-        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex)); }
         finally
         {
             _resetBusy = false;
@@ -589,7 +590,7 @@ public partial class SettingsPanel : ComponentBase
             _resetConfirm = "";
         }
         catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reinicio cancelado"); }
-        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex)); }
         finally
         {
             _resetBusy = false;
@@ -629,7 +630,7 @@ public partial class SettingsPanel : ComponentBase
         catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reparar portadas cancelado"); }
         catch (Exception ex)
         {
-            _coversStatus = TranslationService.Format("Common_Error", ex.Message);
+            _coversStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex));
         }
         finally
         {
@@ -670,7 +671,7 @@ public partial class SettingsPanel : ComponentBase
         catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Duplicados cancelado"); }
         catch (Exception ex)
         {
-            _dedupStatus = TranslationService.Format("Common_Error", ex.Message);
+            _dedupStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex));
         }
         finally
         {
@@ -700,7 +701,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_RestartError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_RestartError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -713,7 +714,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_UpdateError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_UpdateError", TranslationService.ReportError(ex)), false);
         }
     }
 }

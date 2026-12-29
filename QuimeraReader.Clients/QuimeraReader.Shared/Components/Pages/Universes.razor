@@ -125,8 +125,9 @@
             _loadFailed = false;
             _suggestions = await suggestionsTask;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Lista de universos");
             _universes ??= new();
             _loadFailed = true;
         }
@@ -137,7 +138,7 @@
     {
         if (IsOffline) return new();
         try { return await Collections.GetSuggestionsAsync(); }
-        catch { return new(); }
+        catch (Exception failure) { ClientLog.Swallowed(failure, "Lista de universos"); return new(); }
     }
 
     // Selección múltiple, como en Autores: los universos se borran desde la lista (antes solo entrando en cada uno)
@@ -176,7 +177,7 @@
         foreach (var id in _selectedIds.ToList())
         {
             try { await Collections.DeleteUniverseAsync(id); }
-            catch { failed++; }
+            catch (Exception failure) { ClientLog.Swallowed(failure, "Lista de universos"); failed++; }
         }
         if (failed > 0) ToastService.ShowError(TranslationService.Count(failed, "Universes_DeleteFailed"));
         _selectionMode = false;
@@ -197,8 +198,9 @@
         {
             ToastService.ShowError(ex.Message);
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Lista de universos");
             ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }

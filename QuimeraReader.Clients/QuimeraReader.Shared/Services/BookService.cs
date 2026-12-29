@@ -780,7 +780,7 @@ public class BookService : IBookService
             var repo = GetLocalRepo();
             if (repo != null)
             {
-                try { await repo.SyncAnnotationsAsync(bookId, list); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar en la base local"); }
+                try { await repo.SyncAnnotationsAsync(bookId, list); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar las anotaciones en local"); }
             }
             return list;
         }
@@ -790,7 +790,7 @@ public class BookService : IBookService
             var localRepo = GetLocalRepo();
             if (localRepo != null) 
             {
-                try { return await localRepo.GetAnnotationsAsync(bookId); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar en la base local"); }
+                try { return await localRepo.GetAnnotationsAsync(bookId); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Leer las anotaciones locales"); }
             }
             return new();
         }

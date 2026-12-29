@@ -21,13 +21,19 @@
         <p class="mt-3">@Translation["BookDetails_Loading"]</p>
     </div>
 }
+else if (_book == null && IsOffline)
+{
+    <OfflineNotice />
+}
 else if (_book == null)
 {
-    <div class="empty-state text-center py-5">
-        <i class="bi bi-exclamation-circle text-danger mb-3" style="font-size: 3rem;"></i>
-        <p>@Translation["BookDetails_NotFound"]</p>
-        <RadzenButton ButtonStyle="ButtonStyle.Primary" class="mt-3" Click="@GoBack" Text="@Translation["BookDetails_BackToLibrary"]" />
-    </div>
+    @* BookService devuelve null tanto si no existe como si el servidor falló: por eso se puede reintentar *@
+    <EmptyState Icon="bi-exclamation-circle" Title="@Translation["BookDetails_NotFound"]">
+        <div class="d-flex justify-content-center gap-2 mt-3">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadBookAsync">@Translation["Common_Retry"]</button>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="GoBack">@Translation["BookDetails_BackToLibrary"]</button>
+        </div>
+    </EmptyState>
 }
 else
 {
@@ -407,8 +413,7 @@ else
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error al buscar metadatos: {ex.Message}");
-            ToastService.ShowError(string.Format(Translation["BookDetails_MetadataError"], ex.Message));
+            ToastService.ShowError(string.Format(Translation["BookDetails_MetadataError"], Translation.ReportError(ex)));
         }
         finally
         {
@@ -428,7 +433,7 @@ else
         }
         catch (Exception ex)
         {
-            ToastService.ShowError($"Error: {ex.Message}");
+            ToastService.ShowError(Translation.ReportError(ex));
             if (_book != null) _book.IsAvailableOffline = !value;
         }
     }
@@ -485,7 +490,7 @@ else
         catch (Exception ex)
         {
             _book.ReadingStatus = previous;
-            ToastService.ShowError(ex.Message);
+            ToastService.ShowError(Translation.ReportError(ex));
         }
     }
 
@@ -503,8 +508,9 @@ else
             {
                 await LoadBookAsync();
             }
-            catch
+            catch (Exception failure)
             {
+                ClientLog.Swallowed(failure, "Detalle del libro");
                 _book = null;
             }
             
@@ -515,7 +521,7 @@ else
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(string.Format(Translation["BookDetails_DeleteError"], ex.Message));
+            ToastService.ShowError(string.Format(Translation["BookDetails_DeleteError"], Translation.ReportError(ex)));
         }
     }
 
@@ -533,8 +539,9 @@ else
             {
                 await LoadBookAsync();
             }
-            catch
+            catch (Exception failure)
             {
+                ClientLog.Swallowed(failure, "Detalle del libro");
                 _book = null;
             }
             
@@ -545,7 +552,7 @@ else
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(string.Format(Translation["BookDetails_DeleteError"], ex.Message));
+            ToastService.ShowError(string.Format(Translation["BookDetails_DeleteError"], Translation.ReportError(ex)));
         }
     }
 

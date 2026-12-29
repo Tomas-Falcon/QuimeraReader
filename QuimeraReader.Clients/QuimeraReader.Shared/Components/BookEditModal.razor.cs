@@ -52,7 +52,7 @@ public partial class BookEditModal : ComponentBase
         }
         catch (Exception ex)
         {
-            ToastService.ShowError($"{TranslationService["CoverSearch_Error"]} {ex.Message}");
+            ToastService.ShowError($"{TranslationService["CoverSearch_Error"]} {TranslationService.ReportError(ex)}");
         }
         finally
         {
@@ -172,7 +172,7 @@ public partial class BookEditModal : ComponentBase
                 catch (Exception ex)
                 {
                     // Los metadatos ya se guardaron: se avisa y el diálogo sigue abierto para elegir otra portada
-                    ToastService.ShowError($"{TranslationService["CoverSearch_ApplyError"]} {ex.Message}");
+                    ToastService.ShowError($"{TranslationService["CoverSearch_ApplyError"]} {TranslationService.ReportError(ex)}");
                     return;
                 }
             }

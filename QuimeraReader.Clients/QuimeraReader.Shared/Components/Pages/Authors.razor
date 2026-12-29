@@ -43,13 +43,15 @@
     {
         <OfflineNotice />
     }
+    else if (_loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Authors_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadDataAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (!FilteredAuthors.Any())
     {
-        <div class="empty-state text-center py-5">
-            <i class="bi bi-person-x" style="font-size: 4rem; color: var(--text-muted);"></i>
-            <h3 class="mt-3">@TranslationService["Library_NoResultsTitle"]</h3>
-            <p class="text-muted">@TranslationService["Authors_NoResults"]</p>
-        </div>
+        <EmptyState Icon="bi-person-x" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Authors_NoResults"]" />
     }
     else
     {
@@ -119,6 +121,7 @@
     private string _searchQuery = "";
     private bool _hasMore = false;
     private bool _isLoadingMore = false;
+    private bool _loadFailed;
     private int _searchVersion = 0;
     private CancellationTokenSource? _searchDebounce;
 
@@ -143,10 +146,14 @@
             if (version != _searchVersion) return; // llegó la respuesta de una búsqueda anterior
             authors = result;
             _hasMore = result.Count == PageSize;
+            _loadFailed = false;
         }
-        catch
+        catch (Exception ex)
         {
-            if (version == _searchVersion) authors = new List<Author>();
+            ClientLog.Swallowed(ex, "Cargar los autores");
+            if (version != _searchVersion) return;
+            authors = new List<Author>();
+            _loadFailed = true;
         }
     }
 

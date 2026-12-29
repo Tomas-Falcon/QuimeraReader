@@ -106,8 +106,9 @@
         {
             _state = LoadState.NotFound;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             if (_series == null) _state = LoadState.Error;
         }
     }
@@ -128,8 +129,9 @@
             _choosingUniverse = false;
             _series = await Collections.GetSeriesByIdAsync(Id);
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             ToastService.ShowError(TranslationService["Series_UniverseChangeError"]);
         }
     }
@@ -147,8 +149,9 @@
         {
             ToastService.ShowError(ex.Message);
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Detalle de la saga");
             ToastService.ShowError(TranslationService["Universe_CreateError"]);
         }
     }
