@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuimeraReader.Application.Interfaces;
 using QuimeraReader.Domain.Entities;
 
@@ -15,8 +16,11 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
 {
     private readonly IAppDbContext _dbContext;
 
-    public DeleteBooksCommandHandler(IAppDbContext dbContext)
+    private readonly ILogger<DeleteBooksCommandHandler>? _logger;
+
+    public DeleteBooksCommandHandler(IAppDbContext dbContext, ILogger<DeleteBooksCommandHandler>? logger = null)
     {
+        _logger = logger;
         _dbContext = dbContext;
     }
 
@@ -44,20 +48,20 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
         foreach (var book in books)
         {
             if (!string.IsNullOrEmpty(book.SourceFilePath) && File.Exists(book.SourceFilePath))
-                try { File.Delete(book.SourceFilePath); } catch { }
+                TryDelete(book.SourceFilePath);
             
             if (!string.IsNullOrEmpty(book.EpubFilePath) && File.Exists(book.EpubFilePath))
-                try { File.Delete(book.EpubFilePath); } catch { }
+                TryDelete(book.EpubFilePath);
             
             if (!string.IsNullOrEmpty(book.CoverImagePath) && File.Exists(book.CoverImagePath))
-                try { File.Delete(book.CoverImagePath); } catch { }
+                TryDelete(book.CoverImagePath);
 
             if (book.AudioTracks != null)
             {
                 foreach (var track in book.AudioTracks)
                 {
                     if (!string.IsNullOrEmpty(track.FilePath) && File.Exists(track.FilePath))
-                        try { File.Delete(track.FilePath); } catch { }
+                        TryDelete(track.FilePath);
                 }
             }
 
@@ -89,9 +93,16 @@ public class DeleteBooksCommandHandler : IRequestHandler<DeleteBooksCommand, Uni
                         if (grandParentDir != null && Directory.Exists(grandParentDir) && !Directory.EnumerateFileSystemEntries(grandParentDir).Any())
                             Directory.Delete(grandParentDir);
                     }
-                } catch { }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger?.LogWarning(ex, "No se pudo borrar la carpeta {Folder}", dir); }
             }
         }
+    }
+
+    private void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger?.LogWarning(ex, "No se pudo borrar {File}", path); }
     }
 
     private async Task CleanupOrphansAsync(CancellationToken cancellationToken)

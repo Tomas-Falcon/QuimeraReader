@@ -61,6 +61,20 @@ public static class BookDeduplicator
         public int Score => (Present ? 1000 : 0) + (HasNotes ? 100 : 0) + (HasAudio ? 50 : 0) + (HasUserData ? 10 : 0);
     }
 
+    /// <summary>Con el disco desconectado todos sus libros parecen perdidos, y aquí se borrarían.</summary>
+    private static async Task EnsureFoldersAvailableAsync(AppDbContext db, string? libraryRoot, List<Row> rows, CancellationToken cancellationToken)
+    {
+        var missing = rows.Where(r => !r.Present && !string.IsNullOrEmpty(r.EpubFilePath)).ToList();
+        if (missing.Count == 0) return;
+        if (!string.IsNullOrWhiteSpace(libraryRoot) && FolderAccess.IsMissingOrEmpty(libraryRoot)) throw new FolderUnavailableException(libraryRoot);
+
+        var incoming = await db.SystemSettings.Where(s => s.Key == "IncomingScanFolder").Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(incoming) || !FolderAccess.IsMissingOrEmpty(incoming)) return;
+        static string Slashes(string path) => path.Replace('\\', '/').TrimEnd('/') + "/";
+        if (missing.Any(r => Slashes(r.EpubFilePath).StartsWith(Slashes(incoming), StringComparison.OrdinalIgnoreCase)))
+            throw new FolderUnavailableException(incoming);
+    }
+
     public static async Task<Report> RunAsync(AppDbContext db, string? libraryRoot, bool apply, bool deleteOrphans, CancellationToken cancellationToken = default)
     {
         var report = new Report { Applied = apply, DeleteOrphans = deleteOrphans };
@@ -90,6 +104,7 @@ public static class BookDeduplicator
             row.HasAudio = withAudio.Contains(row.Id);
             row.Present = LibraryPathResolver.Resolve(row.EpubFilePath, libraryRoot) != null;
         }
+        await EnsureFoldersAvailableAsync(db, libraryRoot, rows, cancellationToken);
         report.BooksWithHash = rows.Count(r => r.ContentHash != null);
 
         // keeper -> libros que se funden en él

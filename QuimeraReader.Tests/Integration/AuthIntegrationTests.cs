@@ -270,4 +270,36 @@ public class AuthIntegrationTests : IClassFixture<QuimeraApiFactory>
         var (readerId, _) = await QuimeraApiFactory.CreateUserAsync(admin, "borrable");
         (await admin.DeleteAsync($"api/users/{readerId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
+
+    [Fact]
+    public async Task Many_simultaneous_logins_of_the_same_user_all_work()
+    {
+        await _factory.AdminClientAsync();
+        // Sesiones caducadas: cada login las limpia, y dos a la vez intentan borrar las mismas
+        await _factory.WithDbAsync(async db =>
+        {
+            var userId = await db.Users.Where(u => u.UserName == QuimeraApiFactory.AdminUser).Select(u => u.Id).SingleAsync();
+            for (var i = 0; i < 5; i++)
+                db.UserSessions.Add(new UserSession { UserId = userId, TokenHash = Guid.NewGuid().ToString("N"), Kind = UserSession.KindWeb, ExpiresAt = DateTime.UtcNow.AddDays(-1) });
+            await db.SaveChangesAsync();
+        });
+
+        var logins = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() =>
+            QuimeraApiFactory.LoginAsync(_factory.NewClient(), QuimeraApiFactory.AdminUser, QuimeraApiFactory.AdminPassword, expectSuccess: false))));
+
+        logins.Select(r => r.StatusCode).Should().OnlyContain(s => s == HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Simultaneous_wrong_passwords_never_fail_and_still_lock_the_account()
+    {
+        var admin = await _factory.AdminClientAsync();
+        var (_, password) = await QuimeraApiFactory.CreateUserAsync(admin, "paralelo");
+
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(() =>
+            QuimeraApiFactory.LoginAsync(_factory.NewClient(), "paralelo", "wrong-password", expectSuccess: false))));
+
+        attempts.Select(r => r.StatusCode).Should().OnlyContain(s => s == HttpStatusCode.Unauthorized);
+        (await QuimeraApiFactory.LoginAsync(_factory.NewClient(), "paralelo", password, expectSuccess: false)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

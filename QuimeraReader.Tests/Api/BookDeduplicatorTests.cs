@@ -101,4 +101,21 @@ public class BookDeduplicatorTests : IAsyncLifetime
         keeper.AudioTracks.Should().ContainSingle().Which.FilePath.Should().Be("/library/lost.mp3");
         keeper.Annotations.Should().ContainSingle().Which.SelectedText.Should().Be("nota");
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task With_the_library_disk_unplugged_nothing_is_removed(bool emptyMountPoint)
+    {
+        var library = Path.Combine(_root, "biblioteca");
+        if (emptyMountPoint) Directory.CreateDirectory(library);
+        _db.Books.Add(Book("Nadie lo leyó", new Author { Name = "Autora" }, Path.Combine(library, "Autora", "a.epub")));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var run = () => BookDeduplicator.RunAsync(_db, library, apply: true, deleteOrphans: true);
+
+        (await run.Should().ThrowAsync<QuimeraReader.Application.Common.FolderUnavailableException>()).Which.Message.Should().Contain(library);
+        (await _db.Books.CountAsync()).Should().Be(1);
+    }
 }

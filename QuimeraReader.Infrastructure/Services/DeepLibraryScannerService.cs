@@ -27,16 +27,23 @@ public class DeepLibraryScannerService
     public async Task ScanLibraryForOrphanAudioAsync(CancellationToken cancellationToken = default)
     {
         var setting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "LibraryRootPath", cancellationToken);
-        if (setting == null || string.IsNullOrWhiteSpace(setting.Value) || !Directory.Exists(setting.Value))
+        if (setting == null || string.IsNullOrWhiteSpace(setting.Value))
         {
             _logger.LogWarning("No se configuró la carpeta de librería para hacer Deep Scan.");
             return;
         }
+        if (!QuimeraReader.Application.Common.FolderAccess.CanRead(setting.Value))
+        {
+            _logger.LogWarning("Deep Scan: no se puede leer la carpeta de la biblioteca {Folder}", setting.Value);
+            return;
+        }
 
         string[] audioExtensions = { ".mp3", ".m4a", ".m4b", ".wav", ".ogg" };
-        var allAudioFiles = Directory.GetFiles(setting.Value, "*.*", SearchOption.AllDirectories)
+        var unavailable = new System.Collections.Generic.List<string>();
+        var allAudioFiles = QuimeraReader.Application.Common.FolderAccess.ListFiles(setting.Value, unavailable)
                                      .Where(f => audioExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                                      .ToList();
+        foreach (var folder in unavailable) _logger.LogWarning("Deep Scan: no se puede leer {Folder}", folder);
 
         foreach (var audioPath in allAudioFiles)
         {
@@ -86,7 +93,7 @@ public class DeepLibraryScannerService
 
                             if (converted)
                             {
-                                try { File.Delete(audioPath); } catch { }
+                                try { File.Delete(audioPath); } catch (Exception ex) { _logger.LogWarning(ex, "No se pudo borrar el audio original {File}", audioPath); }
                                 book.AudioTracks.Add(new BookAudioTrack { FilePath = newAudioPath, TrackNumber = nextTrack, FileName = originalName });
                                 _logger.LogInformation("Asignado Track {Track} normalizado al libro '{Title}': {Path}", nextTrack, book.Title, newAudioPath);
                             }

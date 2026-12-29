@@ -159,7 +159,7 @@ using (var scope = app.Services.CreateScope())
     {
         dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
     }
-    catch { }
+    catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo ajustar SQLite (WAL): habrá más esperas al leer y escribir a la vez"); }
 
     // Índices que faltaban sobre Books (138k filas): estados de lectura, offline, título (escáner), etc.
     string[] indexSql =
@@ -177,9 +177,9 @@ using (var scope = app.Services.CreateScope())
     };
     foreach (var sql in indexSql)
     {
-        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.WriteLine($"[Startup] No se pudo crear índice: {ex.Message}"); }
+        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo crear un índice: {Sql}", sql); }
     }
-    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch { }
+    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch (Exception ex) { app.Logger.LogDebug(ex, "PRAGMA optimize falló"); }
 }
 
 if (cliMode)

@@ -110,7 +110,7 @@ public class AuthController : ControllerBase
 
         if (!await _users.CheckPasswordAsync(user, request.Password ?? string.Empty))
         {
-            await _users.AccessFailedAsync(user);
+            await CountFailedAttemptAsync(user, cancellationToken);
             _logger.LogWarning("Contraseña incorrecta para {User} desde {Ip}", user.UserName, HttpContext.Connection.RemoteIpAddress);
             return Unauthorized(new { error = GenericLoginError });
         }
@@ -130,11 +130,22 @@ public class AuthController : ControllerBase
             return Unauthorized(new { error = GenericLoginError });
         }
 
-        await _users.ResetAccessFailedCountAsync(user);
-        user.LastLoginAt = now;
-        await _users.UpdateAsync(user);
+        // Directo en la base: UpdateAsync choca (ConcurrencyStamp) cuando el usuario entra desde dos sitios a la vez
+        _db.ChangeTracker.Clear();
+        await _db.Users.Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.AccessFailedCount, 0).SetProperty(x => x.LastLoginAt, now), cancellationToken);
 
         return await IssueSessionAsync(user, role!, request.Client, request.DeviceName, cancellationToken);
+    }
+
+    /// <summary>Con intentos simultáneos solo uno guarda su fallo; los demás releen y repiten, o se saltarían el bloqueo.</summary>
+    private async Task CountFailedAttemptAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 20 && !(await _users.AccessFailedAsync(user)).Succeeded; attempt++)
+        {
+            await _db.Entry(user).ReloadAsync(cancellationToken);
+            if (await _users.IsLockedOutAsync(user)) return;
+        }
     }
 
     /// <summary>Configuración inicial: crea el primer administrador con el código de un solo uso del log.</summary>

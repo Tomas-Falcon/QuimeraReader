@@ -295,23 +295,23 @@ public class BackupService
         if (!isZip)
         {
             var manifest = await JsonSerializer.DeserializeAsync<Manifest>(input, JsonOptions, cancellationToken)
-                           ?? throw new InvalidDataException("La copia de seguridad está vacía.");
+                           ?? throw new QuimeraReader.Application.Common.InvalidBackupException("La copia de seguridad está vacía.");
             return await RestoreManifestAsync(manifest, null, cancellationToken);
         }
 
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
-        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new InvalidDataException("El ZIP no contiene manifest.json.");
+        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new QuimeraReader.Application.Common.InvalidBackupException("El ZIP no contiene manifest.json.");
         Manifest? zipManifest;
         await using (var stream = manifestEntry.Open())
         {
             zipManifest = await JsonSerializer.DeserializeAsync<Manifest>(stream, JsonOptions, cancellationToken);
         }
-        return await RestoreManifestAsync(zipManifest ?? throw new InvalidDataException("manifest.json está vacío."), zip, cancellationToken);
+        return await RestoreManifestAsync(zipManifest ?? throw new QuimeraReader.Application.Common.InvalidBackupException("manifest.json está vacío."), zip, cancellationToken);
     }
 
     private async Task<RestoreReport> RestoreManifestAsync(Manifest manifest, ZipArchive? zip, CancellationToken cancellationToken)
     {
-        if (manifest.Version > ManifestVersion) throw new InvalidDataException($"Copia de una versión más nueva ({manifest.Version}).");
+        if (manifest.Version > ManifestVersion) throw new QuimeraReader.Application.Common.InvalidBackupException($"Copia de una versión más nueva ({manifest.Version}).");
         var report = new RestoreReport { BooksInBackup = manifest.Books.Count };
         var libraryRoot = await GetLibraryRootAsync(cancellationToken);
         _userIds = await _db.Users.AsNoTracking().Where(u => u.UserName != null)
@@ -342,7 +342,7 @@ public class BackupService
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "No se pudo restaurar {Book}", label);
-                report.Errors.Add($"{label}: {ex.Message}");
+                report.Errors.Add($"{label}: {QuimeraReader.Application.Common.IUserFacingError.MessageFor(ex)}");
                 _db.ChangeTracker.Clear();
             }
         }

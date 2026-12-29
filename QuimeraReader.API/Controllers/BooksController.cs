@@ -333,7 +333,8 @@ public class BooksController : ControllerBase
             _scanState.IsScanning,
             _scanState.TotalFilesFound,
             _scanState.FilesProcessed,
-            _scanState.CurrentFile
+            _scanState.CurrentFile,
+            _scanState.UnavailableFolders
         });
     }
 
@@ -341,7 +342,7 @@ public class BooksController : ControllerBase
     [HttpPost("scan")]
     public async Task<IActionResult> ScanFolder([FromBody] ScanRequest request)
     {
-        if (!Directory.Exists(request.FolderPath)) return BadRequest("Directorio no encontrado.");
+        if (!FolderAccess.CanRead(request.FolderPath)) return BadRequest(new { error = FolderAccess.Explain(request.FolderPath) });
 
         var setting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "IncomingScanFolder");
         if (setting == null) 
@@ -643,11 +644,11 @@ public class BooksController : ControllerBase
             // Limpieza de archivos temporales
             if (System.IO.File.Exists(baseTemp))
             {
-                try { System.IO.File.Delete(baseTemp); } catch { }
+                TryDeleteFile(baseTemp);
             }
             if (System.IO.File.Exists(tempPath))
             {
-                try { System.IO.File.Delete(tempPath); } catch { }
+                TryDeleteFile(tempPath);
             }
         }
     }
@@ -819,7 +820,7 @@ public class BooksController : ControllerBase
 
         if (!string.IsNullOrEmpty(book.EpubFilePath) && System.IO.File.Exists(book.EpubFilePath))
         {
-            try { System.IO.File.Delete(book.EpubFilePath); } catch { }
+            TryDeleteFile(book.EpubFilePath);
         }
         book.EpubFilePath = null;
         
@@ -845,7 +846,7 @@ public class BooksController : ControllerBase
         {
             if (!string.IsNullOrEmpty(track.FilePath) && System.IO.File.Exists(track.FilePath))
             {
-                try { System.IO.File.Delete(track.FilePath); } catch { }
+                TryDeleteFile(track.FilePath);
             }
         }
         book.AudioTracks.Clear();
@@ -1153,7 +1154,7 @@ public class BooksController : ControllerBase
     {
         var audio = await _dbContext.UnmatchedAudioTracks.FindAsync(id);
         if (audio == null) return NotFound();
-        try { if (System.IO.File.Exists(audio.PhysicalPath)) System.IO.File.Delete(audio.PhysicalPath); } catch { }
+        TryDeleteFile(audio.PhysicalPath);
         _dbContext.UnmatchedAudioTracks.Remove(audio);
         await _dbContext.SaveChangesAsync();
         return Ok();
@@ -1263,10 +1264,16 @@ public class BooksController : ControllerBase
                     }
                 }
             } catch (Exception ex) {
-                System.Console.WriteLine($"Error en auto-match: {ex.Message}");
+                _logger.LogError(ex, "Error al emparejar los audios sin libro");
             }
         });
         return Ok("El proceso ha iniciado en segundo plano. Esto tardará unos minutos.");
+    }
+
+    private void TryDeleteFile(string? path)
+    {
+        try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+        catch (Exception ex) when (FolderAccess.IsAccessError(ex)) { _logger.LogWarning(ex, "No se pudo borrar {Path}", path); }
     }
 
     private static Task<string> GetBookOutputDirAsync(QuimeraReader.Domain.Entities.Book book, QuimeraReader.Infrastructure.AppDbContext db) =>
