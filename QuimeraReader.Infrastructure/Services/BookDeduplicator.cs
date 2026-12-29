@@ -51,7 +51,7 @@ public static class BookDeduplicator
         public bool Present { get; set; }
         public bool HasNotes { get; set; }
         public bool HasAudio { get; set; }
-        /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión) en este libro.</summary>
+        /// <summary>Algún usuario tiene estado (progreso, estado de lectura, sin conexión, sesiones de lectura) en este libro.</summary>
         public bool HasUserState { get; set; }
 
         public bool HasUserData => HasUserState || IsAvailableOffline || HasNotes || HasAudio || LastReadAt != null
@@ -80,6 +80,7 @@ public static class BookDeduplicator
         var withNotes = (await db.BookAnnotations.AsNoTracking().Select(a => a.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withAudio = (await db.BookAudioTracks.AsNoTracking().Select(t => t.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var withState = (await db.UserBookStates.AsNoTracking().Select(s => s.BookId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        withState.UnionWith(await db.ReadingSessions.AsNoTracking().Select(s => s.BookId).Distinct().ToListAsync(cancellationToken));
 
         foreach (var row in rows)
         {
@@ -214,6 +215,7 @@ public static class BookDeduplicator
 
             if (keeper.SyncMap == null && dup.SyncMap != null) dup.SyncMap.BookId = keeper.Id;
 
+            await db.ReadingSessions.Where(s => s.BookId == dup.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.BookId, keeper.Id), cancellationToken);
             await db.ScannedSourceFiles.Where(f => f.BookId == dup.Id).ExecuteUpdateAsync(s => s.SetProperty(f => f.BookId, keeper.Id), cancellationToken);
         }
 

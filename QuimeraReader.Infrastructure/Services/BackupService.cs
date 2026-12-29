@@ -87,6 +87,8 @@ public class BackupService
         public List<BackupAudioTrack> AudioTracks { get; set; } = new();
         /// <summary>Estado de cada usuario (por nombre). Las copias anteriores a los usuarios no lo traen.</summary>
         public List<BackupUserState> UserStates { get; set; } = new();
+        /// <summary>Ratos de lectura de cada usuario. Las copias anteriores no los traen.</summary>
+        public List<BackupReadingSession> ReadingSessions { get; set; } = new();
         /// <summary>Rutas dentro del ZIP (null en la copia solo JSON o si el archivo no existía).</summary>
         public string? EpubEntry { get; set; }
         public string? CoverEntry { get; set; }
@@ -103,6 +105,17 @@ public class BackupService
         public int? CurrentAudioTrackNumber { get; set; }
         public bool IsAvailableOffline { get; set; }
         public bool IsReadInHardcover { get; set; }
+    }
+
+    public class BackupReadingSession
+    {
+        public string UserName { get; set; } = "";
+        public DateTime StartedAt { get; set; }
+        public DateTime EndedAt { get; set; }
+        public int ActiveSeconds { get; set; }
+        public int WordsRead { get; set; }
+        public double? StartPercentage { get; set; }
+        public double? EndPercentage { get; set; }
     }
 
     public class BackupAnnotation
@@ -157,13 +170,16 @@ public class BackupService
             .Include(b => b.UserStates)
             .Where(b => (b.ReadingStatus != null && b.ReadingStatus != "Unread") || b.IsAvailableOffline || b.LastReadAt != null
                         || b.PercentageCompleted > 0 || b.CurrentAudioPosition > 0 || b.CurrentEpubCfi != null
-                        || b.Annotations.Any() || b.AudioTracks.Any() || b.UserStates.Any())
+                        || b.Annotations.Any() || b.AudioTracks.Any() || b.UserStates.Any()
+                        || _db.ReadingSessions.Any(s => s.BookId == b.Id))
             .AsSplitQuery()
             .OrderBy(b => b.Id)
             .ToListAsync(cancellationToken);
 
         var userNames = await _db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.UserName ?? "", cancellationToken);
         string? NameOf(int? userId) => userId.HasValue ? userNames.GetValueOrDefault(userId.Value) : null;
+
+        var sessions = (await _db.ReadingSessions.AsNoTracking().OrderBy(s => s.StartedAt).ToListAsync(cancellationToken)).ToLookup(s => s.BookId);
 
         var manifest = new Manifest();
         foreach (var b in books)
@@ -194,6 +210,11 @@ public class BackupService
                     PercentageCompleted = s.PercentageCompleted, CurrentEpubCfi = s.CurrentEpubCfi,
                     CurrentAudioPosition = s.CurrentAudioPosition, CurrentAudioTrackNumber = s.CurrentAudioTrackNumber,
                     IsAvailableOffline = s.IsAvailableOffline, IsReadInHardcover = s.IsReadInHardcover
+                }).ToList(),
+                ReadingSessions = sessions[b.Id].Where(s => NameOf(s.UserId) != null).Select(s => new BackupReadingSession
+                {
+                    UserName = NameOf(s.UserId)!, StartedAt = s.StartedAt, EndedAt = s.EndedAt, ActiveSeconds = s.ActiveSeconds,
+                    WordsRead = s.WordsRead, StartPercentage = s.StartPercentage, EndPercentage = s.EndPercentage
                 }).ToList(),
                 Annotations = b.Annotations.OrderBy(a => a.CreatedAt).Select(a => new BackupAnnotation
                 {
@@ -528,6 +549,8 @@ public class BackupService
             state.IsReadInHardcover |= saved.IsReadInHardcover;
         }
 
+        await RestoreSessionsAsync(book, item, cancellationToken);
+
         foreach (var note in item.Annotations)
         {
             // Sin dueño en la copia (o el usuario ya no existe): para el primer admin; sin admin, queda pendiente de asignar
@@ -549,6 +572,24 @@ public class BackupService
 
         await RestoreAudioAsync(book, item, zip, libraryRoot, report, cancellationToken);
         await RestoreCoverAsync(book, item, zip, libraryRoot, cancellationToken);
+    }
+
+    /// <summary>Ratos de lectura por nombre de usuario; los que ya están (mismo usuario, libro e inicio) no se repiten.</summary>
+    private async Task RestoreSessionsAsync(Book book, BackupBook item, CancellationToken cancellationToken)
+    {
+        if (book.Id == 0 || item.ReadingSessions is not { Count: > 0 }) return;
+        var existing = (await _db.ReadingSessions.AsNoTracking().Where(s => s.BookId == book.Id)
+            .Select(s => new { s.UserId, s.StartedAt }).ToListAsync(cancellationToken))
+            .Select(s => (s.UserId, s.StartedAt)).ToHashSet();
+        foreach (var saved in item.ReadingSessions)
+        {
+            if (!_userIds.TryGetValue(saved.UserName, out var userId) || !existing.Add((userId, saved.StartedAt))) continue;
+            _db.ReadingSessions.Add(new ReadingSession
+            {
+                UserId = userId, BookId = book.Id, StartedAt = saved.StartedAt, EndedAt = saved.EndedAt, ActiveSeconds = saved.ActiveSeconds,
+                WordsRead = saved.WordsRead, StartPercentage = saved.StartPercentage, EndPercentage = saved.EndPercentage
+            });
+        }
     }
 
     private async Task RestoreAudioAsync(Book book, BackupBook item, ZipArchive? zip, string? libraryRoot, RestoreReport report, CancellationToken cancellationToken)
