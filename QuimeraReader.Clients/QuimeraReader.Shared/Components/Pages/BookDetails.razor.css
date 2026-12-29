@@ -396,22 +396,7 @@
     margin-bottom: var(--qr-space-5);
 }
 
-.bd-categories a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 0 var(--qr-space-3);
-    border: 1px solid var(--qr-border);
-    border-radius: var(--qr-radius-pill);
-    background: var(--qr-surface);
-    font-size: var(--qr-fs-sm);
-    color: var(--qr-text);
-    text-decoration: none;
-}
 
-.bd-categories a:hover {
-    background: var(--qr-surface-hover);
-}
 
 @media (min-width: 576px) {
     .bd-actions {
