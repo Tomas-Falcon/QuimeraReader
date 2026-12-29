@@ -1298,6 +1298,9 @@ body:has(.rz-dialog-wrapper) .mobile-bottom-nav { display: none !important; }
     font-weight: var(--qr-fw-medium);
     color: var(--qr-accent-text);
     text-decoration: none;
+    padding: 0;
+    border: 0;
+    background: none;
 }
 
 .qr-page-back:hover { color: var(--qr-accent-text); text-decoration: underline; }

@@ -131,7 +131,8 @@ else if (_items.Count > 0)
         Uploads.Changed += OnChanged;
         Uploads.BatchCompleted += OnBatchCompleted;
         Uploads.ItemFailed += OnItemFailed;
-        _ = Uploads.LoadExtensionsAsync();
+        Auth.Changed += LoadExtensionsForAdmin;
+        LoadExtensionsForAdmin();
 
         _inbox = Services.GetService(typeof(SharedFileInbox)) as SharedFileInbox;
         if (_inbox == null) return;
@@ -140,6 +141,12 @@ else if (_items.Count > 0)
         Network.OnNetworkStateChanged += OnSessionOrNetworkChanged;
         Navigation.LocationChanged += OnLocationChanged;
         OnSharedChanged();
+    }
+
+    // Solo un administrador sube archivos: a un lector el servidor le responde 403
+    private void LoadExtensionsForAdmin()
+    {
+        if (Auth.IsAdmin) _ = Uploads.LoadExtensionsAsync();
     }
 
     // ---- Compartir con QuimeraReader ----
@@ -409,6 +416,7 @@ else if (_items.Count > 0)
             Network.OnNetworkStateChanged -= OnSessionOrNetworkChanged;
             Navigation.LocationChanged -= OnLocationChanged;
         }
+        Auth.Changed -= LoadExtensionsForAdmin;
         Uploads.Changed -= OnChanged;
         Uploads.BatchCompleted -= OnBatchCompleted;
         Uploads.ItemFailed -= OnItemFailed;

@@ -5,9 +5,9 @@
 @* Sin <LayoutView>: el Router ya aplica MainLayout (DefaultLayout) a NotFoundPage; envolverlo duplicaba cabecera y menú *@
 <AppPageTitle Text="@TranslationService["NotFound_Title"]" />
 
-<div class="container py-5 text-center">
-    <i class="bi bi-compass text-warning" style="font-size: 3.5rem;" aria-hidden="true"></i>
-    <h1 class="h3 mt-3">@TranslationService["NotFound_Title"]</h1>
-    <p class="text-muted">@TranslationService["NotFound_Message"]</p>
-    <a href="" class="btn btn-primary mt-2"><i class="bi bi-house-door me-1" aria-hidden="true"></i> @TranslationService["NotFound_BackHome"]</a>
+<div class="library-container">
+    <PageHeader Title="@TranslationService["NotFound_Title"]" Icon="bi-compass" />
+    <EmptyState Icon="bi-compass" Message="@TranslationService["NotFound_Message"]">
+        <a href="" class="btn btn-primary"><i class="bi bi-house-door" aria-hidden="true"></i> @TranslationService["NotFound_BackHome"]</a>
+    </EmptyState>
 </div>

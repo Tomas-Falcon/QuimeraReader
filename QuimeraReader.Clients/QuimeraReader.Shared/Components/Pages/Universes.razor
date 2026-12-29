@@ -2,6 +2,7 @@
 @inject CollectionsService Collections
 @inject NavigationManager NavManager
 @inject ToastService ToastService
+@inject AuthStateService Auth
 @inject Radzen.DialogService DialogService
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
@@ -13,20 +14,22 @@
             <p class="qr-page-subtitle">@((MarkupString)TranslationService.Format("Universes_Intro", "<em>Percy Jackson</em>", "<em>Magnus Chase</em>"))</p>
         </SubtitleContent>
         <Actions>
-            @if (_selectionMode)
-            {
-                <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedIds.Count)</span>
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
-                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
-            }
-            else if (_universes?.Count > 0 && !IsOffline)
-            {
-                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
-            }
+            <AdminOnly Silent="true">
+                @if (_selectionMode)
+                {
+                    <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedIds.Count)</span>
+                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                    <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedIds.Count == 0)" />
+                }
+                else if (_universes?.Count > 0 && !IsOffline)
+                {
+                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                }
+            </AdminOnly>
         </Actions>
     </PageHeader>
 
-    @if (!_selectionMode)
+    @if (!_selectionMode && Auth.IsAdmin)
     {
         <form class="qr-toolbar" @onsubmit="@(() => CreateAsync(_newName, null))" @onsubmit:preventDefault>
             <div class="qr-toolbar-grow">
@@ -124,7 +127,25 @@
 
     private bool _loadFailed;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _wasAdmin = Auth.IsAdmin;
+        Auth.Changed += OnSessionChanged;
+        return LoadAsync();
+    }
+
+    // La sesión puede confirmarse con la página ya abierta: entonces aparecen las sugerencias y el alta
+    private bool _wasAdmin;
+
+    private void OnSessionChanged()
+    {
+        if (Auth.IsAdmin == _wasAdmin) return;
+        _wasAdmin = Auth.IsAdmin;
+        _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    protected override void Dispose(bool disposing) => Auth.Changed -= OnSessionChanged;
+
     protected override Task OnConnectionChangedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -147,7 +168,7 @@
     // Las sugerencias son para crear universos: sin conexión no hacen falta, y su fallo no es el de la lista
     private async Task<List<UniverseSuggestion>> LoadSuggestionsAsync()
     {
-        if (IsOffline) return new();
+        if (IsOffline || !Auth.IsAdmin) return new();
         try { return await Collections.GetSuggestionsAsync(); }
         catch (Exception failure) { ClientLog.Swallowed(failure, "Lista de universos"); return new(); }
     }
