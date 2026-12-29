@@ -42,7 +42,7 @@ public partial class App : Application
             try {
                 var syncWorker = _serviceProvider.GetRequiredService<QuimeraReader.Shared.Interfaces.IOfflineSyncWorker>();
                 await syncWorker.SyncNowAsync();
-            } catch { }
+            } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Sincronizar al volver a la app"); }
         });
     }
 

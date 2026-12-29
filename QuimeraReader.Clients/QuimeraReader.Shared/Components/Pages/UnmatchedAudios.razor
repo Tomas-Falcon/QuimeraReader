@@ -26,6 +26,16 @@
     {
         <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
     }
+    else if (_audios.Count == 0 && _loadFailed && IsOffline)
+    {
+        <OfflineNotice />
+    }
+    else if (_audios.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["AudioManagement_LoadFailed"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAudios">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (!_filteredAudios.Any())
     {
         @* Lista vacía: aviso neutro (antes verde, como si fuera un éxito) *@

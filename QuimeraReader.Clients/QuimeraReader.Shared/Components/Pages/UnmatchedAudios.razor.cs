@@ -67,12 +67,17 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
         await LoadAudios();
     }
 
+    private bool _loadFailed;
+
+    protected override Task OnConnectionChangedAsync() => _loadFailed && !IsOffline ? LoadAudios() : Task.CompletedTask;
+
     private async Task LoadAudios()
     {
         _isLoading = true;
         try
         {
             var result = await Http.GetFromJsonAsync<List<ManagedAudioDto>>("api/books/all-audios");
+            _loadFailed = false;
             if (result != null)
             {
                 _audios = result;
@@ -81,7 +86,10 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(string.Format(TranslationService["AudioManagement_ErrorLoad"], ex.Message));
+            _loadFailed = true;
+            var reason = TranslationService.ReportError(ex);
+            // Con audios ya en pantalla, un aviso; sin nada que enseñar, el estado de error con Reintentar
+            if (_audios.Count > 0) ToastService.ShowError(string.Format(TranslationService["AudioManagement_ErrorLoad"], reason));
         }
         finally
         {
@@ -131,7 +139,7 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(string.Format(TranslationService["Common_Error"], ex.Message));
+            ToastService.ShowError(string.Format(TranslationService["Common_Error"], TranslationService.ReportError(ex)));
         }
         finally
         {
@@ -163,7 +171,7 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(string.Format(TranslationService["Common_Error"], ex.Message));
+                ToastService.ShowError(string.Format(TranslationService["Common_Error"], TranslationService.ReportError(ex)));
             }
         }
     }
@@ -188,7 +196,7 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(string.Format(TranslationService["Common_Error"], ex.Message));
+                ToastService.ShowError(string.Format(TranslationService["Common_Error"], TranslationService.ReportError(ex)));
             }
         }
     }
@@ -213,7 +221,7 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(string.Format(TranslationService["Common_Error"], ex.Message));
+                ToastService.ShowError(string.Format(TranslationService["Common_Error"], TranslationService.ReportError(ex)));
             }
         }
     }
@@ -240,7 +248,7 @@ public partial class UnmatchedAudios : QuimeraReader.Shared.Components.Localized
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(string.Format(TranslationService["Common_Error"], ex.Message));
+                ToastService.ShowError(string.Format(TranslationService["Common_Error"], TranslationService.ReportError(ex)));
             }
         }
     }

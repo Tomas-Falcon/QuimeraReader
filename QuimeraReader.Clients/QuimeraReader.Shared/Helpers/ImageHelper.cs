@@ -39,7 +39,7 @@ namespace QuimeraReader.Shared.Helpers
                     _localCoverCache[coverUrl] = (lastWrite, dataUrl);
                     return dataUrl;
                 }
-                catch { }
+                catch (Exception ignored) { ClientLog.Swallowed(ignored, "Leer la portada local"); }
             }
             
             var baseUri = baseAddress.TrimEnd('/');

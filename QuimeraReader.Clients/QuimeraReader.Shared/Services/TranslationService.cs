@@ -85,7 +85,7 @@ public class TranslationService : ITranslationService
         {
             await _jsRuntime.InvokeVoidAsync("localStorage.setItem", StorageKey, _currentLanguage);
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Guardar el idioma"); }
     }
 
     public List<LanguageOption> GetAvailableLanguages()

@@ -42,7 +42,7 @@ public abstract class LocalizedComponentBase : ComponentBase, IDisposable
     private void HandleConnectionChanged() => _ = InvokeAsync(async () =>
     {
         try { await OnConnectionChangedAsync(); }
-        catch (Exception ex) { Console.WriteLine($"[{GetType().Name}] Error al recargar tras el cambio de conexión: {ex.Message}"); }
+        catch (Exception ex) { ClientLog.Swallowed(ex, $"Recargar {GetType().Name} tras el cambio de conexión"); }
         if (_subscribed) StateHasChanged();
     });
 

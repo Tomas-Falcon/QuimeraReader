@@ -30,7 +30,7 @@ public sealed class PendingReading(string? path)
         {
             if (path != null && File.Exists(path)) _contents = JsonSerializer.Deserialize<Contents>(File.ReadAllText(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { ClientLog.Swallowed(ex, "Leer la lectura pendiente de enviar"); }
         return _contents ??= new Contents([], []);
     }
 
@@ -42,7 +42,7 @@ public sealed class PendingReading(string? path)
             File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(_contents));
             File.Move(path + ".tmp", path, overwrite: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ClientLog.Swallowed(ex, "Guardar la lectura pendiente de enviar"); }
     }
 
     /// <summary>Una entrada por libro: se queda lo último de cada dato (leer y escuchar se guardan por separado).</summary>

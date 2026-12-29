@@ -24,12 +24,15 @@
     {
         <OfflineNotice />
     }
+    else if (_books.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (_books.Count == 0)
     {
-        <div class="text-center p-5">
-            <RadzenIcon Icon="done_all" Style="font-size: 3rem; color: var(--rz-text-disabled-color);" />
-            <p class="text-muted mt-2">@TranslationService["ReadBooks_Empty"]</p>
-        </div>
+        <EmptyState Icon="bi-check2-all" Message="@TranslationService["ReadBooks_Empty"]" />
     }
     else
     {
@@ -47,6 +50,7 @@
 @code {
     private List<Book> _books = new();
     private bool _isLoading = true;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -65,13 +69,25 @@
 
     private async Task LoadAsync()
     {
-        // STRICT CONDITION: Only fetch books explicitly marked as 'Read'
-        var result = await BookService.GetBooksAsync(1, QuimeraReader.Shared.Services.BookService.FullStatusPageSize, readingStatus: "Read");
-        if (result != null && result.Data != null)
+        _loadFailed = false;
+        if (_books.Count == 0) _isLoading = true;
+        try
         {
-            _books = result.Data.ToList();
+            // STRICT CONDITION: Only fetch books explicitly marked as 'Read'
+            var result = await BookService.GetBooksAsync(1, QuimeraReader.Shared.Services.BookService.FullStatusPageSize, readingStatus: "Read");
+            if (result != null && result.Data != null)
+            {
+                _books = result.Data.ToList();
+            }
         }
-        
-        _isLoading = false;
+        catch (Exception ex)
+        {
+            _loadFailed = true;
+            ClientLog.Swallowed(ex, "Cargar los libros leídos");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 }

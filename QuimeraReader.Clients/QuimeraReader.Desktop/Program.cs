@@ -89,6 +89,7 @@ public class Program
         appBuilder.RootComponents.Add<Routes>("#app");
 
         var app = running = appBuilder.Build();
+        QuimeraReader.Shared.ClientLog.Initialize(app.Services.GetRequiredService<ILoggerFactory>());
         // Ya, mientras se carga la ventana: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
         _ = app.Services.GetRequiredService<ServerReachability>().CheckAsync();
         QuimeraReader.Desktop.Data.DesktopLocalBookRepository.WarmUp();
