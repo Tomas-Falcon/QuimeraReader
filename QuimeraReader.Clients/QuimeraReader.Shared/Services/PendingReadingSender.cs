@@ -32,17 +32,26 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
         }
     }
 
+    private int? OwnerId
+    {
+        get
+        {
+            if (UserId is { } user) pending.LastUserId = user;
+            return pending.LastUserId;
+        }
+    }
+
     /// <summary>Guarda la posición en el dispositivo y, si se puede, la envía ya.</summary>
     public async Task SavePositionAsync(int bookId, UpdatePositionRequest request, bool sendNow)
     {
-        if (UserId is { } user) pending.AddPosition(user, bookId, request);
+        if (OwnerId is { } user) pending.AddPosition(user, bookId, request);
         else if (sendNow) await SendAsync(PositionUrl(bookId), request);
         if (sendNow) await FlushAsync();
     }
 
     public async Task SaveSessionAsync(ReadingSessionDto session)
     {
-        if (UserId is { } user) pending.AddSession(user, session);
+        if (OwnerId is { } user) pending.AddSession(user, session);
         else await SendAsync(SessionsUrl, session);
         await FlushAsync();
     }

@@ -94,11 +94,11 @@ public sealed class SessionService
             LastSeenAt = now,
             ExpiresAt = ComputeExpiry(now, user.ExpiresAt)
         };
-        _db.UserSessions.Add(session);
+        // Limpieza oportunista: las sesiones caducadas o revocadas de este usuario ya no sirven para nada.
+        // Con ExecuteDelete no importa que otro login simultáneo ya las haya borrado
+        await _db.UserSessions.Where(s => s.UserId == user.Id && (s.ExpiresAt < now || s.RevokedAt != null)).ExecuteDeleteAsync(cancellationToken);
 
-        // Limpieza oportunista: las sesiones caducadas o revocadas de este usuario ya no sirven para nada
-        var stale = await _db.UserSessions.Where(s => s.UserId == user.Id && (s.ExpiresAt < now || s.RevokedAt != null)).ToListAsync(cancellationToken);
-        _db.UserSessions.RemoveRange(stale);
+        _db.UserSessions.Add(session);
 
         await _db.SaveChangesAsync(cancellationToken);
         return (token, session);

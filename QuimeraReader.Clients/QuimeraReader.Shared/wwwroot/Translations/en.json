@@ -380,6 +380,7 @@
   "Settings_TasksAndScanning": "Tasks and Scanning",
   "Settings_ManualSync": "Manual Synchronization",
   "Settings_ManualSyncDesc": "Force Background Workers to run maintenance tasks right now.",
+  "Settings_FolderUnavailable": "Can't access the folder {0}. Check that the disk is connected and that the server is allowed to read it. Your books are kept.",
   "Settings_ScanInProgress": "Scan in progress...",
   "Settings_Processing": "Processing: ",
   "Settings_ScanBaseDirectory": "Scan Base Directory",
