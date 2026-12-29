@@ -259,7 +259,7 @@ public class DesktopOfflineSyncWorker : IOfflineSyncWorker
         {
             var existingInfo = new FileInfo(localPath);
             if (existingInfo.Length > 0) return localPath;
-            try { File.Delete(localPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Comprobar el archivo ya descargado"); }
+            try { File.Delete(localPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar una descarga vacía"); }
         }
 
         var tempPath = localPath + ".tmp";
