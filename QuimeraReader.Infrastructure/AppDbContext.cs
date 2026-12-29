@@ -194,6 +194,14 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
             .HasForeignKey(b => b.UniverseId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        // [NotMapped] en la entidad para que no lleguen a las BD locales de los clientes
+        modelBuilder.Entity<Series>().Property(s => s.CoverBookId);
+        modelBuilder.Entity<Series>().Property(s => s.Aliases);
+        modelBuilder.Entity<Book>().Property(b => b.SeriesEditedByUser).HasDefaultValue(false);
+        modelBuilder.Entity<Book>().Property(b => b.GroupedInVolume);
+        modelBuilder.Entity<Book>().Property(b => b.EditionGroup);
+        modelBuilder.Entity<Book>().HasIndex(b => b.EditionGroup);
+
         // Las sagas se buscan por nombre al importar
         modelBuilder.Entity<Series>().HasIndex(s => s.Name);
         modelBuilder.Entity<Book>().HasIndex(b => b.ContentHash);
