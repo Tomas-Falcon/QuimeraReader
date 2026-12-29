@@ -419,7 +419,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             {
                 try
                 {
-                    apiCoverBytes = await _httpClient.GetByteArrayAsync(metadata.CoverImageUri);
+                    apiCoverBytes = await RemoteImages.DownloadAsync(_httpClient, metadata.CoverImageUri);
                 }
                 catch (Exception ex) { _logger.LogWarning(ex, "Error descargando portada previa al enriquecimiento"); }
             }
@@ -769,7 +769,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             {
                 try
                 {
-                    var imageBytes = await _httpClient.GetByteArrayAsync(metadata.CoverImageUri);
+                    var imageBytes = await RemoteImages.DownloadAsync(_httpClient, metadata.CoverImageUri)
+                        ?? throw new HttpRequestException("El servicio no devolvió la portada, o es demasiado grande");
 
                     // Solo si no tiene portada o la nueva es claramente más grande (antes pisaba portadas buenas del EPUB)
                     byte[]? currentCover = !string.IsNullOrEmpty(book.CoverImagePath) && File.Exists(book.CoverImagePath)
