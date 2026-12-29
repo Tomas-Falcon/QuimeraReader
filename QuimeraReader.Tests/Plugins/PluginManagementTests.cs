@@ -19,7 +19,7 @@ public sealed class PluginManagementTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        QuimeraReader.Tests.Common.SqlitePools.Release(Path.Combine(_dir, "test.db"));
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 

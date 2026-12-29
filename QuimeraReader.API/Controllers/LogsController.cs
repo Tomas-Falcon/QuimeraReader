@@ -39,7 +39,7 @@ namespace QuimeraReader.API.Controllers
             var dir = Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? AppContext.BaseDirectory;
             if (!Directory.Exists(dir))
             {
-                try { Directory.CreateDirectory(dir); } catch { }
+                try { Directory.CreateDirectory(dir); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* al escribir el log se avisa */ }
             }
             return Path.Combine(dir, "client-android.log");
         }

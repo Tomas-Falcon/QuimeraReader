@@ -36,7 +36,7 @@ public static class RatingLookup
                     .Where(r => r.Rating.HasValue && r.RatingsCount.HasValue && CoverPolicy.AuthorsMatch(author, r.Authors))
                     .Select(r => new RatingPolicy.Rating(r.Rating!.Value, r.RatingsCount!.Value, r.Provider)));
             }
-            catch (Exception) { /* sin puntuación externa: se queda la que haya */ }
+            catch (Exception ex) when (ex is not OperationCanceledException) { /* sin puntuación externa: se queda la que haya */ }
         }
         return RatingPolicy.Best(candidates);
     }

@@ -180,7 +180,8 @@ public class LibraryScanBackgroundService : BackgroundService
     }
 
     /// <summary>
-    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que cambiaron de tamaño desde la pasada anterior) y los
+    /// Quita los archivos que parecen a medio copiar (escritos hace nada o que crecieron desde la pasada anterior; que solo
+    /// cambie la fecha es la copia terminada, que recupera la del original) y los
     /// que se llaman igual que uno de ellos: importar el EPUB se llevaría su audio incompleto. Se miran en la próxima pasada.
     /// </summary>
     private string[] WithoutUnsettled(string[] files)

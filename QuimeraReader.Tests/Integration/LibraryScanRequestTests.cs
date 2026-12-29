@@ -114,6 +114,7 @@ public class LibraryScanRequestTests(QuimeraApiFactory factory) : IClassFixture<
         var broken = Path.Combine(_folder, "roto.epub");
         await File.WriteAllTextAsync(busy, "copiándose todavía");
         await File.WriteAllTextAsync(broken, "esto no es un EPUB");
+        foreach (var file in new[] { busy, broken }) File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-1));
         await SetFolderAsync(_folder);
         using (new FileStream(busy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {

@@ -217,7 +217,7 @@ public class MaintenanceController : ControllerBase
         }
         finally
         {
-            try { System.IO.File.Delete(tempPath); } catch { }
+            try { System.IO.File.Delete(tempPath); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* temporal: lo limpia el sistema */ }
         }
     }
 
