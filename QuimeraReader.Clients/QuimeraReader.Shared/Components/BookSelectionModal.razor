@@ -7,34 +7,37 @@
 @inject IBookService BookService
 @inject Radzen.DialogService DialogService
 
-<div class="mb-3">
-    <RadzenLabel Text="@TranslationService["BookSelection_SearchLabel"]" />
-    <RadzenTextBox @bind-Value="_search" class="w-100 mb-2" Placeholder="@TranslationService["BookSelection_SearchPlaceholder"]" @oninput="OnSearchInput" />
-</div>
+<label class="qr-label form-label" for="qr-book-selection-search">@TranslationService["BookSelection_SearchLabel"]</label>
+<input id="qr-book-selection-search" type="search" class="form-control mb-3" value="@_search" @oninput="OnSearchInput" placeholder="@TranslationService["BookSelection_SearchPlaceholder"]" />
 
-<div style="max-height: 300px; overflow-y: auto;" class="mb-4 border p-2">
+<div class="qr-book-selection-list">
     @if (_isLoading)
     {
         <RadzenProgressBar Mode="ProgressBarMode.Indeterminate" />
     }
-    else if (_books != null && _books.Any())
+    else if (_books.Any())
     {
-        <RadzenRadioButtonList @bind-Value="_selectedBookId" TValue="int?" Orientation="Orientation.Vertical">
-            <Items>
-                @foreach (var book in _books)
-                {
-                    <RadzenRadioButtonListItem Text="@book.Title" Value="@((int?)book.Id)" />
-                }
-            </Items>
-        </RadzenRadioButtonList>
+        @foreach (var book in _books)
+        {
+            <label class="qr-book-selection-item">
+                <input type="radio" class="form-check-input" name="qr-book-selection" checked="@(_selectedBookId == book.Id)" @onchange="@(() => _selectedBookId = book.Id)" />
+                <span>
+                    @book.Title
+                    @if (book.Authors.Any())
+                    {
+                        <small>@string.Join(", ", book.Authors)</small>
+                    }
+                </span>
+            </label>
+        }
     }
     else
     {
-        <p class="text-muted">@TranslationService["BookSelection_NotFound"]</p>
+        <p class="qr-book-selection-empty">@TranslationService["BookSelection_NotFound"]</p>
     }
 </div>
 
-<div class="d-flex justify-content-end gap-2">
+<div class="qr-dialog-actions d-flex justify-content-end gap-2 mt-3">
     <RadzenButton Text="@TranslationService["Button_Cancel"]" ButtonStyle="ButtonStyle.Light" Click="() => DialogService.Close((int?)null)" />
     <RadzenButton Text="@TranslationService["Button_Select"]" ButtonStyle="ButtonStyle.Primary" Click="ConfirmSelection" Disabled="@(!_selectedBookId.HasValue)" />
 </div>
