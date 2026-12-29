@@ -49,6 +49,9 @@
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\CoverDiskCache.cs" Link="Clients\CoverDiskCache.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\OfflineCatalog.cs" Link="Clients\OfflineCatalog.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReading.cs" Link="Clients\PendingReading.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PositionConflictPolicy.cs" Link="Clients\PositionConflictPolicy.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Models\AnnotationQueueItem.cs" Link="Clients\AnnotationQueueItem.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\ILocalBookRepository.cs" Link="Clients\ILocalBookRepository.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReadingSender.cs" Link="Clients\PendingReadingSender.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\IServerConfigService.cs" Link="Clients\IServerConfigService.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\INetworkStateService.cs" Link="Clients\INetworkStateService.cs" />

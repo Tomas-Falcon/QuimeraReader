@@ -748,6 +748,18 @@
   "Update_AutoCheck": "Avisarme cuando haya una versión nueva",
   "Reader_RemoteProgress": "Seguiste leyendo en otro dispositivo, hasta el {0} %.",
   "Reader_RemoteProgressGo": "Ir allí",
+  "Sync_Pending": "{0} cambios pendientes de sincronizar",
+  "Sync_PendingOne": "1 cambio pendiente de sincronizar",
+  "Sync_Done": "{0} cambios sincronizados",
+  "Sync_DoneOne": "1 cambio sincronizado",
+  "Conflict_Title": "¿Dónde quieres seguir?",
+  "Conflict_Text": "En otro dispositivo llegaste al {0} % ({1}). Aquí estás en el {2} % ({3}).",
+  "Conflict_There": "Seguir en el {0} % (otro dispositivo)",
+  "Conflict_Here": "Seguir en el {0} % (este dispositivo)",
+  "Time_JustNow": "hace un momento",
+  "Time_MinutesAgo": "hace {0} min",
+  "Time_HoursAgo": "hace {0} h",
+  "Time_DaysAgo": "hace {0} d",
   "Audio_ListenFromHere": "Escuchar desde aquí",
   "Audio_ShowPlayer": "Mostrar el reproductor"
 }

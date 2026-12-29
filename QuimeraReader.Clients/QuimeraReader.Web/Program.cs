@@ -18,10 +18,16 @@ builder.Services.AddScoped(sp =>
     { BaseAddress = new Uri(apiBaseUrl), Timeout = TimeSpan.FromSeconds(25) };
 });
 builder.Services.AddScoped<AuthStateService>();
-// Lo último que mandó el servidor y lo leído sin enviar: en la web dura lo que la pestaña
+// Lo último que mandó el servidor: en la web dura lo que la pestaña
 builder.Services.AddScoped(sp => new ServerReachability(ServerProbe.Create(() => apiBaseUrl)));
 builder.Services.AddScoped<IResponseCache, MemoryResponseCache>();
-builder.Services.AddScoped(sp => new PendingReading(null));
+// Lo hecho sin conexión sobrevive a cerrar la pestaña
+builder.Services.AddScoped(sp =>
+{
+    const string key = "quimera_pending_changes";
+    var js = (Microsoft.JSInterop.IJSInProcessRuntime)sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>();
+    return new PendingReading(() => js.Invoke<string?>("localStorage.getItem", key), json => js.InvokeVoid("localStorage.setItem", key, json));
+});
 builder.Services.AddScoped<CachedReads>();
 builder.Services.AddScoped<PendingReadingSender>();
 builder.Services.AddScoped<QuimeraReader.Shared.Services.IBookService, QuimeraReader.Shared.Services.BookService>();

@@ -69,40 +69,6 @@ namespace QuimeraReader.Web.Services
             }
         }
 
-        public async Task QueueAnnotationAsync(int bookId, string cfiRange, string selectedText, string colorHex, string note)
-        {
-            var syncAction = new AnnotationQueueItem { 
-                Id = Guid.NewGuid().ToString(),
-                BookId = bookId,
-                CfiRange = cfiRange, 
-                SelectedText = selectedText, 
-                ColorHex = colorHex, 
-                Note = note 
-            };
-            await _jsRuntime.InvokeVoidAsync("window.quimeraIndexedDb.enqueueSync", JsonSerializer.Serialize(syncAction, _jsonOptions));
-            
-            var anns = await GetAnnotationsAsync(bookId);
-            var existing = anns.FirstOrDefault(a => a.CfiRange == cfiRange);
-            if (existing != null)
-            {
-                existing.ColorHex = colorHex;
-                existing.Note = note;
-            }
-            else
-            {
-                int tempId = -(int)(DateTime.UtcNow.Ticks % 1000000000);
-                anns.Add(new AnnotationDto {
-                    Id = tempId,
-                    CfiRange = cfiRange,
-                    SelectedText = selectedText,
-                    ColorHex = colorHex,
-                    Note = note,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-            await SyncAnnotationsAsync(bookId, anns);
-        }
-
         public async Task<List<AnnotationQueueItem>> GetQueuedAnnotationsAsync()
         {
             var json = await _jsRuntime.InvokeAsync<string>("window.quimeraIndexedDb.getSyncQueue");

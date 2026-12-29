@@ -10,7 +10,7 @@ namespace QuimeraReader.Tests.Clients;
 /// <summary>El progreso tiene que llegar al servidor solo, sin esperar a que se pase otra página.</summary>
 public class PendingReadingSenderTests
 {
-    private const int User = 1;
+    private static readonly PendingOwner User = new("http://server/", 1);
     private static readonly ReachabilityTimings Fast = new() { MinProbeGap = TimeSpan.Zero, Backoff = [TimeSpan.FromMilliseconds(30)] };
 
     private sealed class Network(ServerReachability server) : INetworkStateService

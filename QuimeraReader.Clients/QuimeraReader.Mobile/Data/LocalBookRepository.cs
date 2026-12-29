@@ -342,24 +342,6 @@ public class LocalBookRepository : ILocalBookRepository
         }
     }
 
-    public Task QueueAnnotationAsync(int bookId, string cfiRange, string selectedText, string colorHex, string note)
-    {
-        var queueStr = Microsoft.Maui.Storage.Preferences.Get("AnnotationQueue", "[]");
-        var queue = System.Text.Json.JsonSerializer.Deserialize<List<AnnotationQueueItem>>(queueStr) ?? new List<AnnotationQueueItem>();
-        var existing = queue.FirstOrDefault(q => q.BookId == bookId && q.CfiRange == cfiRange);
-        if (existing != null)
-        {
-            existing.ColorHex = colorHex;
-            existing.Note = note;
-        }
-        else
-        {
-            queue.Add(new AnnotationQueueItem { BookId = bookId, CfiRange = cfiRange, SelectedText = selectedText, ColorHex = colorHex, Note = note });
-        }
-        Microsoft.Maui.Storage.Preferences.Set("AnnotationQueue", System.Text.Json.JsonSerializer.Serialize(queue));
-        return Task.CompletedTask;
-    }
-
     public Task<List<AnnotationQueueItem>> GetQueuedAnnotationsAsync()
     {
         var queueStr = Microsoft.Maui.Storage.Preferences.Get("AnnotationQueue", "[]");
@@ -378,8 +360,7 @@ public class LocalBookRepository : ILocalBookRepository
 
     public async Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId)
     {
-        var queued = await GetQueuedAnnotationsAsync();
-        var dbAnns = await _dbContext.Books
+        return await _dbContext.Books
             .Where(b => b.Id == bookId)
             .SelectMany(b => b.Annotations)
             .Select(a => new AnnotationDto
@@ -396,50 +377,31 @@ public class LocalBookRepository : ILocalBookRepository
             })
             .ToListAsync();
 
-        int idx = 1;
-        foreach (var q in queued.Where(x => x.BookId == bookId))
-        {
-            var existing = dbAnns.FirstOrDefault(a => a.CfiRange == q.CfiRange);
-            if (existing != null)
-            {
-                existing.ColorHex = q.ColorHex;
-                existing.Note = q.Note;
-            }
-            else
-            {
-                dbAnns.Add(new AnnotationDto
-                {
-                    Id = -idx++,
-                    CfiRange = q.CfiRange,
-                    SelectedText = q.SelectedText,
-                    Note = q.Note,
-                    ColorHex = q.ColorHex,
-                    CreatedAt = q.CreatedAt
-                });
-            }
-        }
-        return dbAnns;
     }
 
     public async Task SyncAnnotationsAsync(int bookId, List<AnnotationDto> annotations)
     {
-        var book = await _dbContext.Books.Include(b => b.Annotations).FirstOrDefaultAsync(b => b.Id == bookId);
-        if (book != null) {
-            _dbContext.RemoveRange(book.Annotations);
-            book.Annotations = annotations.Select(a => new QuimeraReader.Domain.Entities.BookAnnotation
-            {
-                BookId = bookId,
-                CfiRange = a.CfiRange,
-                SelectedText = a.SelectedText,
-                Note = a.Note ?? "",
-                ColorHex = a.ColorHex ?? "",
-                CreatedAt = a.CreatedAt,
-                Kind = a.Kind,
-                AudioPosition = a.AudioPosition,
-                AudioTrackNumber = a.AudioTrackNumber
-            }).ToList();
-            await _dbContext.SaveChangesAsync();
-        }
+        if (!await _dbContext.Books.AnyAsync(b => b.Id == bookId)) return;
+        // Con el Id del servidor, para poder editarlas y borrarlas sin conexión. Las de otros libros con ese número son
+        // de cuando se numeraban aquí: se vuelven a bajar con su libro
+        var saved = annotations.Where(a => a.Id > 0).ToList();
+        var ids = saved.Select(a => a.Id).ToList();
+        _dbContext.BookAnnotations.RemoveRange(await _dbContext.BookAnnotations.Where(a => a.BookId == bookId || ids.Contains(a.Id)).ToListAsync());
+        await _dbContext.SaveChangesAsync();
+        _dbContext.BookAnnotations.AddRange(saved.Select(a => new QuimeraReader.Domain.Entities.BookAnnotation
+        {
+            Id = a.Id,
+            BookId = bookId,
+            CfiRange = a.CfiRange,
+            SelectedText = a.SelectedText,
+            Note = a.Note ?? "",
+            ColorHex = a.ColorHex ?? "",
+            CreatedAt = a.CreatedAt,
+            Kind = a.Kind,
+            AudioPosition = a.AudioPosition,
+            AudioTrackNumber = a.AudioTrackNumber
+        }));
+        await _dbContext.SaveChangesAsync();
     }
 
     public async Task<string?> GetBookFileUrlAsync(int bookId, string fileType)

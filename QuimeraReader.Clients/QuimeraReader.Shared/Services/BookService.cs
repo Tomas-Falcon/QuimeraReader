@@ -407,6 +407,12 @@ public class BookService : IBookService
             book.CurrentAudioTrackNumber = downloaded.CurrentAudioTrackNumber;
             book.LastReadAt = downloaded.LastReadAt;
         }
+        // Se sigue por lo de otro dispositivo: que la copia de aquí también lo sepa si se va la conexión
+        else if (conflict == null && !string.IsNullOrEmpty(book.CurrentEpubCfi) && book.CurrentEpubCfi != downloaded.CurrentEpubCfi && GetLocalRepo() is { } repo)
+        {
+            try { await repo.UpdateProgressAsync(id, book.CurrentEpubCfi, book.CurrentAudioPosition, book.PercentageCompleted, book.CurrentAudioTrackNumber); }
+            catch (Exception ex) { _logger.LogWarning(ex, "[BookService] No se pudo guardar en el dispositivo la posición del libro {BookId}", id); }
+        }
         return new OpenedBook(book, false, conflict);
     }
 
@@ -750,7 +756,7 @@ public class BookService : IBookService
     /// </summary>
     private async Task<AnnotationDto?> AddAnnotationAsync(int bookId, AnnotationDto annotation)
     {
-        if (_pending.Owner is not { } owner) return null;
+        if (_pending.Owner is not { } owner) throw new InvalidOperationException("No user session on this device");
         annotation.CreatedAt = DateTime.UtcNow;
         var added = _pending.Pending.AddAnnotation(owner, bookId, annotation);
         await _pending.FlushAsync();
