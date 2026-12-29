@@ -49,7 +49,7 @@ namespace QuimeraReader.Mobile.Logging
                     );";
                 cmd.ExecuteNonQuery();
             }
-            catch { }
+            catch (Exception ex) { ReportInternal(ex); }
         }
 
         private void RegisterGlobalExceptionHandlers()
@@ -79,7 +79,7 @@ namespace QuimeraReader.Mobile.Logging
                 cmd.Parameters.AddWithValue("@c", DateTime.UtcNow.ToString("O"));
                 cmd.ExecuteNonQuery();
             }
-            catch { }
+            catch (Exception ex) { ReportInternal(ex); }
         }
 
         private async Task RunPeriodicFlushLoopAsync(CancellationToken ct)
@@ -92,7 +92,7 @@ namespace QuimeraReader.Mobile.Logging
                     await FlushPendingLogsAsync();
                 }
             }
-            catch { }
+            catch (Exception ex) { ReportInternal(ex); }
         }
 
         public async Task<int> FlushPendingLogsAsync()
@@ -152,9 +152,10 @@ namespace QuimeraReader.Mobile.Logging
                     return logsToSend.Count;
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Si no hay red o el servidor no responde, quedan guardados en SQLite para el siguiente ciclo
+                // Quedan guardados en SQLite para el siguiente ciclo
+                ReportInternal(ex);
             }
             finally
             {
@@ -163,6 +164,9 @@ namespace QuimeraReader.Mobile.Logging
 
             return 0;
         }
+
+        // No puede usar el registro normal: acabaría escribiendo en sí mismo
+        private static void ReportInternal(Exception ex) => System.Diagnostics.Debug.WriteLine($"[ClientLogs] {ex.GetType().Name}: {ex.Message}");
 
         public ILogger CreateLogger(string categoryName)
         {

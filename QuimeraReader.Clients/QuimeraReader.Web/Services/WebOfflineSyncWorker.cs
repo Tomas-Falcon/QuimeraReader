@@ -123,7 +123,7 @@ namespace QuimeraReader.Web.Services
                                     serverBook.LastReadAt = localBook.LastReadAt;
                                 }
                             }
-                            catch { }
+                            catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Enviar el progreso local"); }
                         }
 
                         if (string.IsNullOrEmpty(serverBook.EpubLocationsCache) && !string.IsNullOrEmpty(localBook.EpubLocationsCache))
@@ -192,7 +192,7 @@ namespace QuimeraReader.Web.Services
                                 serverBook.SyncMapJson = await syncResp.Content.ReadAsStringAsync();
                             }
                         }
-                        catch { }
+                        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Traer el mapa de sincronización"); }
                     }
                     await _localRepo.SaveBookAsync(serverBook);
                 }
