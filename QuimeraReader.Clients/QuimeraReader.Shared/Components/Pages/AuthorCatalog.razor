@@ -2,7 +2,6 @@
 @using QuimeraReader.Shared.Models
 @using QuimeraReader.Shared.Components
 @inject QuimeraReader.Shared.Services.IBookService BookService
-@inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
 <AppPageTitle Text="@AuthorName" />
@@ -147,10 +146,5 @@
             .Where(b => string.IsNullOrWhiteSpace(b.Series))
             .OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-    }
-
-    private void GoBack()
-    {
-        NavManager.NavigateTo("/authors");
     }
 }

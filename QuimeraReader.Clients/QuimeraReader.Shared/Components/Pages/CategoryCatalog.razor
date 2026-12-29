@@ -1,7 +1,6 @@
 @page "/category/{CategoryName}"
 @using QuimeraReader.Shared.Models
 @using QuimeraReader.Shared.Components
-@inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
 <AppPageTitle Text="@CategoryName" />
@@ -20,9 +19,4 @@
 @code {
     [Parameter]
     public string CategoryName { get; set; } = "";
-
-    private void GoBack()
-    {
-        NavManager.NavigateTo("/categories");
-    }
 }
