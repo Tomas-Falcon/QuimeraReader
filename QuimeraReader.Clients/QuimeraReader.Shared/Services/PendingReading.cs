@@ -78,7 +78,11 @@ public sealed class PendingReading
         {
             if (_read?.Invoke() is { Length: > 0 } json) loaded = JsonSerializer.Deserialize<Contents>(json);
         }
-        catch (Exception) { return _contents ??= new Contents(); }
+        catch (Exception ex)
+        {
+            ClientLog.Swallowed(ex, "Leer los cambios pendientes de enviar");
+            return _contents ??= new Contents();
+        }
         if (loaded != null)
         {
             // Lo guardado por versiones anteriores no llevaba identificador
@@ -93,7 +97,7 @@ public sealed class PendingReading
     private void Save()
     {
         try { _write?.Invoke(JsonSerializer.Serialize(_contents)); }
-        catch (Exception) { } // disco lleno o almacén bloqueado: sigue en memoria
+        catch (Exception ex) { ClientLog.Swallowed(ex, "Guardar los cambios pendientes de enviar"); } // sigue en memoria
     }
 
     private static string NewId() => Guid.NewGuid().ToString("N");

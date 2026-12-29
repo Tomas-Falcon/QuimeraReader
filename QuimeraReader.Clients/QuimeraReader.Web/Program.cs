@@ -46,5 +46,6 @@ builder.Services.AddScoped<IServerConfigService, QuimeraReader.Web.Services.WebS
 builder.Services.AddRadzenComponents();
 
 var host = builder.Build();
+QuimeraReader.Shared.ClientLog.Initialize(host.Services.GetRequiredService<ILoggerFactory>());
 
 await host.RunAsync();

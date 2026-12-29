@@ -28,7 +28,7 @@ public static class DesktopPreferences
                 }
             }
         }
-        catch { }
+        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Leer las preferencias"); }
     }
 
     public static string Get(string key, string defaultValue)
@@ -73,7 +73,7 @@ public static class DesktopPreferences
                 var json = JsonSerializer.Serialize(_values, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(_settingsFilePath, json);
             }
-            catch { }
+            catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Guardar las preferencias"); }
         }
     }
 }

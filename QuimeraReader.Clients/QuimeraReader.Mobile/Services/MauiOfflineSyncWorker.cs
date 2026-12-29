@@ -93,7 +93,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                     {
                         serverBook = await bookService.GetBookAsync(localBook.Id);
                     }
-                    catch { }
+                    catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Pedir el libro al servidor al sincronizar"); }
                 }
 
                 if (serverBook != null)
@@ -205,7 +205,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                                 book.SyncMapJson = syncMapStr;
                             }
                         }
-                        catch { }
+                        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Guardar el mapa de sincronización"); }
                     }
                 }
 
@@ -219,7 +219,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                         await localRepo.SyncAnnotationsAsync(book.Id, serverAnnotations);
                     }
                 }
-                catch { }
+                catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Traer las anotaciones"); }
             }
             
             await scope.ServiceProvider.GetRequiredService<OfflineWarmup>().RunAsync();
@@ -246,7 +246,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
         {
             var info = new FileInfo(localPath);
             if (info.Length > 0) return localPath;
-            try { File.Delete(localPath); } catch { }
+            try { File.Delete(localPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar una descarga vacía"); }
         }
 
         var tempPath = localPath + ".tmp";
@@ -267,7 +267,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error descargando archivo {Path}", serverPath);
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar la descarga temporal"); }
         }
         return serverPath; 
     }

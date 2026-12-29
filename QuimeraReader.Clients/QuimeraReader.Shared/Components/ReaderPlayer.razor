@@ -60,7 +60,7 @@
                             <i class="bi bi-list-ul" aria-hidden="true"></i>
                         </button>
                     }
-                    <button type="button" class="rd-btn rd-icon @(_isNavigationLocked ? "is-danger" : "")" @onclick="ToggleNavigationLock" aria-pressed="@(_isNavigationLocked ? "true" : "false")" aria-label="Bloquear navegación táctil para seleccionar texto" title="Bloquear navegación táctil para seleccionar texto">
+                    <button type="button" class="rd-btn rd-icon @(_isNavigationLocked ? "is-danger" : "")" @onclick="ToggleNavigationLock" aria-pressed="@(_isNavigationLocked ? "true" : "false")" aria-label="@TranslationService["Reader_LockNavigation"]" title="@TranslationService["Reader_LockNavigation"]">
                         <i class="bi @(_isNavigationLocked ? "bi-lock-fill" : "bi-unlock")" aria-hidden="true"></i>
                     </button>
                     @if (Book.HasEpub && Book.HasAudio && _segments != null && _segments.Any())
@@ -275,31 +275,31 @@
             {
                 <div class="quick-selection-pill rd-pill" role="toolbar" aria-label="@TranslationService["Reader_SelectionActions"]"
                      style="bottom: @(Book.HasAudio && !_isImmersiveMode ? "92px" : "48px");">
-                    <button type="button" class="rd-swatch-btn" style="background-color: #ffeb3b;" @onclick="@(() => QuickAnnotateAsync("#ffeb3b"))" aria-label="Resaltar en amarillo" title="Resaltar en amarillo (1 toque)"></button>
-                    <button type="button" class="rd-swatch-btn" style="background-color: #4caf50;" @onclick="@(() => QuickAnnotateAsync("#4caf50"))" aria-label="Resaltar en verde" title="Resaltar en verde (1 toque)"></button>
-                    <button type="button" class="rd-swatch-btn" style="background-color: #2196f3;" @onclick="@(() => QuickAnnotateAsync("#2196f3"))" aria-label="Resaltar en azul" title="Resaltar en azul (1 toque)"></button>
-                    <button type="button" class="rd-swatch-btn" style="background-color: #f44336;" @onclick="@(() => QuickAnnotateAsync("#f44336"))" aria-label="Resaltar en rojo" title="Resaltar en rojo (1 toque)"></button>
-                    <button type="button" class="rd-swatch-btn is-underline" @onclick="@(() => QuickAnnotateAsync(""))" aria-label="Solo subrayado" title="Solo subrayado (1 toque)">
+                    <button type="button" class="rd-swatch-btn" style="background-color: #ffeb3b;" @onclick="@(() => QuickAnnotateAsync("#ffeb3b"))" aria-label="@TranslationService["Annotation_HighlightYellow"]" title="@TranslationService.Format("Annotation_OneTap", TranslationService["Annotation_HighlightYellow"])"></button>
+                    <button type="button" class="rd-swatch-btn" style="background-color: #4caf50;" @onclick="@(() => QuickAnnotateAsync("#4caf50"))" aria-label="@TranslationService["Annotation_HighlightGreen"]" title="@TranslationService.Format("Annotation_OneTap", TranslationService["Annotation_HighlightGreen"])"></button>
+                    <button type="button" class="rd-swatch-btn" style="background-color: #2196f3;" @onclick="@(() => QuickAnnotateAsync("#2196f3"))" aria-label="@TranslationService["Annotation_HighlightBlue"]" title="@TranslationService.Format("Annotation_OneTap", TranslationService["Annotation_HighlightBlue"])"></button>
+                    <button type="button" class="rd-swatch-btn" style="background-color: #f44336;" @onclick="@(() => QuickAnnotateAsync("#f44336"))" aria-label="@TranslationService["Annotation_HighlightRed"]" title="@TranslationService.Format("Annotation_OneTap", TranslationService["Annotation_HighlightRed"])"></button>
+                    <button type="button" class="rd-swatch-btn is-underline" @onclick="@(() => QuickAnnotateAsync(""))" aria-label="@TranslationService["Annotation_UnderlineOnly"]" title="@TranslationService.Format("Annotation_OneTap", TranslationService["Annotation_UnderlineOnly"])">
                         <i class="bi bi-type-underline" aria-hidden="true"></i>
                     </button>
 
                     <span class="rd-pill-divider" aria-hidden="true"></span>
 
-                    <button type="button" class="rd-pill-btn" @onclick="OpenFullNoteDialog" title="Añadir nota escrita">
-                        <i class="bi bi-chat-left-text" aria-hidden="true"></i> <span>Nota</span>
+                    <button type="button" class="rd-pill-btn" @onclick="OpenFullNoteDialog" title="@TranslationService["Annotation_AddNote"]">
+                        <i class="bi bi-chat-left-text" aria-hidden="true"></i> <span>@TranslationService["Annotation_Note"]</span>
                     </button>
 
                     @if (Book.HasAudio && _segments != null && _segments.Any())
                     {
-                        <button type="button" class="rd-pill-btn is-accent" @onclick="PlayFromSelectionAsync" title="Reproducir audiolibro desde esta frase">
-                            <i class="bi bi-play-fill" aria-hidden="true"></i> <span>Audio</span>
+                        <button type="button" class="rd-pill-btn is-accent" @onclick="PlayFromSelectionAsync" title="@TranslationService["Reader_PlayFromSentence"]">
+                            <i class="bi bi-play-fill" aria-hidden="true"></i> <span>@TranslationService["Reader_Audio"]</span>
                         </button>
-                        <button type="button" class="rd-pill-btn is-round is-warning" @onclick="@(() => SetAudioBookmarkAsync(false))" aria-label="Fijar marca de audio aquí" title="Fijar marca de audio aquí">
+                        <button type="button" class="rd-pill-btn is-round is-warning" @onclick="@(() => SetAudioBookmarkAsync(false))" aria-label="@TranslationService["Reader_SetAudioMark"]" title="@TranslationService["Reader_SetAudioMark"]">
                             <i class="bi bi-pin-angle-fill" aria-hidden="true"></i>
                         </button>
                     }
 
-                    <button type="button" class="rd-pill-btn is-round is-ghost" @onclick="CloseAnnotationDialogAsync" aria-label="Cerrar selección" title="Cerrar selección (Esc)">
+                    <button type="button" class="rd-pill-btn is-round is-ghost" @onclick="CloseAnnotationDialogAsync" aria-label="@TranslationService["Reader_CloseSelection"]" title="@TranslationService["Reader_CloseSelection"] (Esc)">
                         <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -309,39 +309,39 @@
             {
                 <div class="annotation-dialog rd-dialog" role="dialog" aria-modal="false" aria-labelledby="rd-annotation-title">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h2 id="rd-annotation-title" class="rd-dialog-title"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i> @(_editingAnnotationId.HasValue ? "Editar Anotación" : "Nueva Anotación")</h2>
+                        <h2 id="rd-annotation-title" class="rd-dialog-title"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i> @(_editingAnnotationId.HasValue ? TranslationService["Annotation_Edit"] : TranslationService["Annotation_New"])</h2>
                         <button type="button" class="rd-btn rd-icon" @onclick="CloseAnnotationDialogAsync" aria-label="@TranslationService["Reader_Close"]"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                     </div>
                     <p class="rd-dialog-quote">"@_selectedText"</p>
 
                     <div class="mb-3">
-                        <label class="rd-dialog-label">Tipo de marcado</label>
+                        <label class="rd-dialog-label">@TranslationService["Annotation_Type"]</label>
                         <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#ffeb3b" ? "is-selected" : "")" style="background-color: #ffeb3b;" @onclick="@(() => _selectedColor = "#ffeb3b")" aria-label="Resaltado Amarillo" title="Resaltado Amarillo"></button>
-                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#4caf50" ? "is-selected" : "")" style="background-color: #4caf50;" @onclick="@(() => _selectedColor = "#4caf50")" aria-label="Resaltado Verde" title="Resaltado Verde"></button>
-                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#2196f3" ? "is-selected" : "")" style="background-color: #2196f3;" @onclick="@(() => _selectedColor = "#2196f3")" aria-label="Resaltado Azul" title="Resaltado Azul"></button>
-                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#f44336" ? "is-selected" : "")" style="background-color: #f44336;" @onclick="@(() => _selectedColor = "#f44336")" aria-label="Resaltado Rojo" title="Resaltado Rojo"></button>
-                            <button type="button" class="rd-swatch-btn is-large is-underline @(_selectedColor == "" ? "is-selected" : "")" @onclick="@(() => _selectedColor = "")" aria-label="Sin color (Solo subrayado)" title="Sin color (Solo subrayado)">
+                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#ffeb3b" ? "is-selected" : "")" style="background-color: #ffeb3b;" @onclick="@(() => _selectedColor = "#ffeb3b")" aria-label="@TranslationService["Annotation_HighlightYellow"]" title="@TranslationService["Annotation_HighlightYellow"]"></button>
+                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#4caf50" ? "is-selected" : "")" style="background-color: #4caf50;" @onclick="@(() => _selectedColor = "#4caf50")" aria-label="@TranslationService["Annotation_HighlightGreen"]" title="@TranslationService["Annotation_HighlightGreen"]"></button>
+                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#2196f3" ? "is-selected" : "")" style="background-color: #2196f3;" @onclick="@(() => _selectedColor = "#2196f3")" aria-label="@TranslationService["Annotation_HighlightBlue"]" title="@TranslationService["Annotation_HighlightBlue"]"></button>
+                            <button type="button" class="rd-swatch-btn is-large @(_selectedColor == "#f44336" ? "is-selected" : "")" style="background-color: #f44336;" @onclick="@(() => _selectedColor = "#f44336")" aria-label="@TranslationService["Annotation_HighlightRed"]" title="@TranslationService["Annotation_HighlightRed"]"></button>
+                            <button type="button" class="rd-swatch-btn is-large is-underline @(_selectedColor == "" ? "is-selected" : "")" @onclick="@(() => _selectedColor = "")" aria-label="@TranslationService["Annotation_NoColor"]" title="@TranslationService["Annotation_NoColor"]">
                                 <i class="bi bi-type-underline" aria-hidden="true"></i>
                             </button>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="rd-dialog-label" for="rd-annotation-note">Nota (Opcional)</label>
-                        <textarea id="rd-annotation-note" class="form-control rd-textarea" @bind="_annotationNote" rows="2" placeholder="Escribe un comentario..."></textarea>
+                        <label class="rd-dialog-label" for="rd-annotation-note">@TranslationService["Annotation_NoteTitle"]</label>
+                        <textarea id="rd-annotation-note" class="form-control rd-textarea" @bind="_annotationNote" rows="2" placeholder="@TranslationService["Annotation_NotePlaceholder"]"></textarea>
                     </div>
 
                     <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
                         @if (_editingAnnotationId.HasValue)
                         {
-                            <RadzenButton Text="Eliminar" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="DeleteAnnotationAsync" />
+                            <RadzenButton Text="@TranslationService["Annotation_Delete"]" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="DeleteAnnotationAsync" />
                         }
                         else if (Book.HasAudio && _segments != null && _segments.Any())
                         {
                             <div class="d-flex gap-2">
-                                <RadzenButton Text="Fijar Audio" Icon="push_pin" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="@(() => SetAudioBookmarkAsync(false))" />
-                                <RadzenButton Text="Reproducir" Icon="play_circle" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" Click="PlayFromSelectionAsync" />
+                                <RadzenButton Text="@TranslationService["Reader_SetAudio"]" Icon="push_pin" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="@(() => SetAudioBookmarkAsync(false))" />
+                                <RadzenButton Text="@TranslationService["Action_PlayFromHere"]" Icon="play_circle" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" Click="PlayFromSelectionAsync" />
                             </div>
                         }
                         else
@@ -349,8 +349,8 @@
                             <div></div>
                         }
                         <div class="d-flex gap-2 ms-auto">
-                            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="CloseAnnotationDialogAsync" />
-                            <RadzenButton Text="Guardar" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="SaveAnnotationAsync" />
+                            <RadzenButton Text="@TranslationService["Action_Cancel"]" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="CloseAnnotationDialogAsync" />
+                            <RadzenButton Text="@TranslationService["Action_Save"]" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="SaveAnnotationAsync" />
                         </div>
                     </div>
                 </div>
@@ -2300,11 +2300,11 @@
                 await BookService.DeleteAnnotationAsync(BookId, _editingAnnotationId.Value);
                 _bookAnnotations?.RemoveAll(a => a.Id == _editingAnnotationId.Value || a.CfiRange == _selectedCfi);
                 await _epubJsModule.InvokeVoidAsync("removeAnnotation", _selectedCfi);
-                ToastService.ShowSuccess("Anotación eliminada.");
+                ToastService.ShowSuccess(TranslationService["Annotation_Deleted"]);
             }
             catch (Exception ex)
             {
-                ToastService.ShowError($"Error al eliminar: {ex.Message}");
+                ToastService.ShowError(TranslationService.Format("Annotation_DeleteError", ex.Message));
             }
         }
         await CloseAnnotationDialogAsync();
@@ -2342,14 +2342,14 @@
                         ann.ColorHex = color;
                         ann.Note = _annotationNote;
                     }
-                    ToastService.ShowSuccess("Anotación actualizada.");
+                    ToastService.ShowSuccess(TranslationService["Annotation_Updated"]);
                 }
                 else
                 {
                     await BookService.CreateAnnotationAsync(BookId, _selectedCfi, _selectedText, color, _annotationNote);
                     _bookAnnotations = await BookService.GetAnnotationsAsync(BookId);
                     ExtractListenMarker();
-                    ToastService.ShowSuccess("Anotación guardada.");
+                    ToastService.ShowSuccess(TranslationService["Annotation_Saved"]);
                 }
 
                 if (_bookAnnotations != null)
@@ -2360,7 +2360,7 @@
             }
             catch (Exception ex)
             {
-                ToastService.ShowError($"Error guardando anotación: {ex.Message}");
+                ToastService.ShowError(TranslationService.Format("Annotation_SaveError", ex.Message));
             }
         }
     }

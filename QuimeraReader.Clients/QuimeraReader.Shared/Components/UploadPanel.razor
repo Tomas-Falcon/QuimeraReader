@@ -216,7 +216,7 @@
                 await Task.Delay(TimeSpan.FromSeconds(8), token);
                 await InvokeAsync(() => { if (!Uploads.IsActive) Close(); });
             }
-            catch (TaskCanceledException) { }
+            catch (TaskCanceledException ignored) { ClientLog.Swallowed(ignored, "Cierre automático del panel de subidas"); }
         });
     }
 

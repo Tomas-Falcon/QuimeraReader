@@ -243,11 +243,11 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
             if (!Directory.Exists(DownloadDirectory)) return;
             Directory.Delete(DownloadDirectory, recursive: true);
         }
-        catch { /* sin importancia */ }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Borrar las descargas de la actualización"); }
     }
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); } catch { /* sin importancia */ }
+        try { File.Delete(path); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Borrar la descarga de la actualización"); }
     }
 }

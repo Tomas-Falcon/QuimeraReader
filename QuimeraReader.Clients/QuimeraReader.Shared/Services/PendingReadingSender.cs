@@ -25,7 +25,7 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
             {
                 if (config.CachedUserJson is { Length: > 0 } json) return JsonSerializer.Deserialize<CurrentUser>(json)?.Id;
             }
-            catch (JsonException) { }
+            catch (JsonException ignored) { ClientLog.Swallowed(ignored, "Leer el usuario guardado"); }
             // La web no guarda el usuario en el dispositivo. En las apps no se resuelve aquí: el sincronizador crea un
             // ámbito nuevo cada vez y AuthStateService se queda suscrito a un evento estático
             return config.UsesBearerToken ? null : (services.GetService(typeof(AuthStateService)) as AuthStateService)?.User?.Id;

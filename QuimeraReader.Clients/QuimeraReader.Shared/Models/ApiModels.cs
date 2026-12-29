@@ -241,6 +241,8 @@ public class SeriesBook
     public string Title { get; set; } = string.Empty;
     public double? SeriesVolume { get; set; }
     public string? SeriesNumberUnit { get; set; }
+    /// <summary>Tomo en el que se agrupó a mano este capítulo suelto.</summary>
+    public double? GroupedInVolume { get; set; }
     public List<string> Authors { get; set; } = new();
     public bool HasCover { get; set; }
     public bool HasEpub { get; set; }
@@ -258,6 +260,8 @@ public class SeriesDetail
     public string Name { get; set; } = string.Empty;
     public int? UniverseId { get; set; }
     public string? UniverseName { get; set; }
+    /// <summary>Libro cuya portada representa a la saga; null = la del primer volumen.</summary>
+    public int? CoverBookId { get; set; }
     public List<SeriesBook> Books { get; set; } = new();
 }
 
