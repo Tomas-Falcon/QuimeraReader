@@ -132,8 +132,11 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
                 await Services.SqliteSearchIndex.RefreshAsync(this, bookIds, authorIds, cancellationToken);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(
+                Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(this).CreateLogger(nameof(AppDbContext)),
+                ex, "No se pudo actualizar el índice de búsqueda");
             // Índice desfasado para estas filas hasta la próxima reconstrucción (arranque o mantenimiento nocturno)
         }
 

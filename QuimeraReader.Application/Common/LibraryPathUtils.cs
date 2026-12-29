@@ -36,6 +36,17 @@ public static class LibraryPathUtils
         return Path.Combine(libraryRoot, safeAuthor, safeTitle);
     }
 
+    /// <summary><paramref name="path"/> está dentro de <paramref name="root"/> (y no es la propia raíz).</summary>
+    public static bool IsStrictlyUnder(string path, string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (!Path.EndsInDirectorySeparator(prefix)) prefix += Path.DirectorySeparatorChar;
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return full.Length > prefix.Length && full.StartsWith(prefix, comparison);
+    }
+
     /// <summary>Extensión para un audio: la del nombre original, la del archivo en disco o .mp3 (antes quedaban archivos sin extensión).</summary>
     public static string AudioExtension(string? originalFileName, string? physicalPath)
     {

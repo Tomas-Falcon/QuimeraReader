@@ -32,14 +32,27 @@ public class ScanService : IScanService
         {
             _logger.LogInformation("[ScanService] Iniciando escaneo manual de librería.");
             var response = await _httpClient.PostAsJsonAsync("api/Books/scan", payload);
+            var body = await response.Content.ReadAsStringAsync();
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest && ServerError(body) is { } error) throw new InvalidOperationException(error);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync();
+            return body;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[ScanService] Error al iniciar el escaneo manual.");
             throw;
         }
+    }
+
+    /// <summary>Lo que explica el servidor en {"error": "..."}.</summary>
+    private static string? ServerError(string body)
+    {
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            return json.RootElement.TryGetProperty("error", out var error) ? error.GetString() : null;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException) { return null; }
     }
 
     public async Task CancelScanAsync()

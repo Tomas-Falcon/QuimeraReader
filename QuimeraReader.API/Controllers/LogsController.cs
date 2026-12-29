@@ -44,6 +44,13 @@ namespace QuimeraReader.API.Controllers
             return Path.Combine(dir, "client-android.log");
         }
 
+        /// <summary>En una sola línea: un cliente no puede inventarse entradas del log.</summary>
+        private static string Clean(string? text, int maxLength) =>
+            string.Concat(Truncate(text ?? string.Empty, maxLength)!.Select(c => char.IsControl(c) || c is '\u2028' or '\u2029' ? ' ' : c));
+
+        private static string? Truncate(string? text, int maxLength) =>
+            text is null || text.Length <= maxLength ? text : text[..maxLength] + "…";
+
         [Authorize(Policy = Policies.Reader)]
         [HttpPost]
         [RequestSizeLimit(1024 * 1024)]
@@ -53,12 +60,17 @@ namespace QuimeraReader.API.Controllers
 
             var sb = new StringBuilder();
 
+            logs.RemoveAll(l => l is null);
             foreach (var log in logs)
             {
+                log.Level = Clean(log.Level, 20);
+                log.Message = Clean(log.Message, 4000);
+                log.Exception = Truncate(log.Exception, 16000);
                 var msg = "[" + log.Level + "] [MAUI] " + log.CreatedAt.ToString("O") + " - " + log.Message;
                 if (!string.IsNullOrEmpty(log.Exception))
                 {
-                    msg += "\nException: " + log.Exception;
+                    // Sangrada: sus líneas no se pueden confundir con otras entradas
+                    msg += "\nException: " + log.Exception.ReplaceLineEndings("\n    ");
                 }
 
                 sb.AppendLine(msg);
@@ -160,7 +172,8 @@ namespace QuimeraReader.API.Controllers
                 var logPath = GetLogFilePath();
                 if (System.IO.File.Exists(logPath))
                 {
-                    try { System.IO.File.Delete(logPath); } catch { }
+                    try { System.IO.File.Delete(logPath); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning(ex, "No se pudo borrar {Path}", logPath); }
                 }
             }
             return Ok(new { message = "Logs de cliente eliminados." });

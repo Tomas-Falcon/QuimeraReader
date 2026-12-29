@@ -102,7 +102,7 @@ public class MergeDuplicatesCommandHandler : IRequestHandler<MergeDuplicatesComm
         
         await _dbContext.SaveChangesAsync(cancellationToken);
         
-        var orphanedUniverses = await _dbContext.Universes.Include(u => u.Series).Where(u => !u.Series.Any()).ToListAsync(cancellationToken);
+        var orphanedUniverses = await _dbContext.Universes.Include(u => u.Series).Where(u => !u.Series.Any() && !u.Books.Any()).ToListAsync(cancellationToken);
         if (orphanedUniverses.Any()) _dbContext.Universes.RemoveRange(orphanedUniverses);
         
         await _dbContext.SaveChangesAsync(cancellationToken);
