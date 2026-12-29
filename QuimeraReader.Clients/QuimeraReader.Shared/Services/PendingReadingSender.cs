@@ -88,6 +88,8 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
         return book;
     }
 
+    public bool HasPendingStatus(int bookId) => Owner is { } owner && pending.Changes(owner).Any(c => c.Kind == PendingChangeKind.Status && c.BookId == bookId);
+
     /// <summary>Hay lectura de este dispositivo que el servidor no tiene: antes de abrir el libro hay que comparar.</summary>
     public bool HasUnsentPosition(int bookId) => Owner is { } owner && pending.PositionOf(owner, bookId) != null;
 
@@ -128,6 +130,21 @@ public sealed class PendingReadingSender(HttpClient http, PendingReading pending
         if (keepHere) pending.KeepLocal(position, conflict.There.ReadAt, DateTime.UtcNow);
         else if (pending.Remove(position)) pending.SetKnown(owner, conflict.BookId, conflict.There.ReadAt);
         await FlushAsync();
+    }
+
+    /// <summary>Marcas que la versión anterior dejó en su propia cola: pasan a esta, que las envía en orden y sin repetir.</summary>
+    public async Task ImportQueuedAnnotationsAsync(ILocalBookRepository? repo)
+    {
+        if (repo == null || Owner is not { } owner) return;
+        foreach (var item in await repo.GetQueuedAnnotationsAsync())
+        {
+            pending.AddAnnotation(owner, item.BookId, new AnnotationDto
+            {
+                CfiRange = item.CfiRange, SelectedText = item.SelectedText, ColorHex = item.ColorHex, Note = item.Note, CreatedAt = ReadingContinuity.AsUtc(item.CreatedAt)
+            });
+            pending.MarkWaiting();
+            await repo.RemoveQueuedAnnotationAsync(item.Id);
+        }
     }
 
     public async Task FlushAsync()

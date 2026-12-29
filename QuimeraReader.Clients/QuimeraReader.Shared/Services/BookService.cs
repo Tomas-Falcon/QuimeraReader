@@ -283,14 +283,16 @@ public class BookService : IBookService
         // Recién abierta la app la base local tarda: si hay una lista guardada se enseña ya y las descargas se suman
         // cuando está lista (ver DownloadsReady)
         List<Book> local = new();
-        try { if ((stored == null || DownloadsReady.IsCompleted) && GetLocalRepo() is { } repo) local = await repo.GetOfflineBooksAsync(); }
+        try { if ((stored == null || DownloadsReady.IsCompleted) && GetLocalRepo() is { } repo) local = (await repo.GetOfflineBooksAsync()).Select(_pending.WithPending).ToList(); }
         catch (Exception ex) { _logger.LogWarning(ex, "[BookService] No se pudieron leer los libros descargados"); }
 
         List<string>? categoryNames = null;
         if (categoryIds is { Length: > 0 })
             categoryNames = (await GetCategoriesAsync()).Where(c => categoryIds.Contains(c.Id)).Select(c => c.Name).ToList();
 
-        var books = OfflineCatalog.Merge(stored?.Data ?? [], local, b => OfflineCatalog.Matches(b, search, readingStatus, author, category, categoryNames));
+        // Un libro que cambió de estado sin conexión ya no va en la lista guardada de antes
+        var kept = (stored?.Data ?? []).Where(b => string.IsNullOrWhiteSpace(readingStatus) || !_pending.HasPendingStatus(b.Id) || b.ReadingStatus == readingStatus);
+        var books = OfflineCatalog.Merge(kept, local, b => OfflineCatalog.Matches(b, search, readingStatus, author, category, categoryNames));
         if (sortBy == "Title") books = books.OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         else if (sortBy == "Author") books = books.OrderBy(b => b.Authors.FirstOrDefault(), StringComparer.CurrentCultureIgnoreCase).ToList();
         foreach (var b in books) CacheBookItem(b);
@@ -767,6 +769,7 @@ public class BookService : IBookService
     public async Task<List<AnnotationDto>> GetAnnotationsAsync(int bookId)
     {
         var repo = GetLocalRepo();
+        await _pending.ImportQueuedAnnotationsAsync(repo);
         var list = await GetSavedAnnotationsAsync(bookId, repo);
         return _pending.Owner is { } owner ? _pending.Pending.WithPending(owner, bookId, list) : list;
     }

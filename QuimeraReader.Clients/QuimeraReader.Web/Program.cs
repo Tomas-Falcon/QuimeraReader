@@ -26,7 +26,7 @@ builder.Services.AddScoped(sp =>
 {
     const string key = "quimera_pending_changes";
     var js = (Microsoft.JSInterop.IJSInProcessRuntime)sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>();
-    return new PendingReading(() => js.Invoke<string?>("localStorage.getItem", key), json => js.InvokeVoid("localStorage.setItem", key, json));
+    return new PendingReading(() => js.Invoke<string?>("localStorage.getItem", key), json => js.Invoke<object?>("localStorage.setItem", key, json));
 });
 builder.Services.AddScoped<CachedReads>();
 builder.Services.AddScoped<PendingReadingSender>();

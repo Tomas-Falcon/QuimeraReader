@@ -8,6 +8,8 @@ using QuimeraReader.Shared.Services;
 namespace QuimeraReader.Tests.Clients;
 
 /// <summary>El progreso tiene que llegar al servidor solo, sin esperar a que se pase otra página.</summary>
+// El turno de envío es uno por proceso: estas dos clases no pueden ir a la vez
+[Collection("PendingReadingSender")]
 public class PendingReadingSenderTests
 {
     private static readonly PendingOwner User = new("http://server/", 1);

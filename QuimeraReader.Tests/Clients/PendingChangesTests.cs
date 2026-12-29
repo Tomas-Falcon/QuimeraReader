@@ -10,6 +10,8 @@ using QuimeraReader.Shared.Services;
 namespace QuimeraReader.Tests.Clients;
 
 /// <summary>Lo hecho en modo avión llega entero, en orden y sin duplicados al volver la conexión.</summary>
+// El turno de envío es uno por proceso: estas dos clases no pueden ir a la vez
+[Collection("PendingReadingSender")]
 public class PendingChangesTests
 {
     private static readonly PendingOwner Me = new("http://server/", 1);
