@@ -16,6 +16,9 @@ public sealed class PendingReading(string? path)
     public sealed record Session(int UserId, ReadingSessionDto Data);
     private sealed record Contents(List<Position> Positions, List<Session> Sessions);
 
+    /// <summary>Último usuario que leyó aquí: suyo es lo que se guarde justo después de caducar su sesión.</summary>
+    public int? LastUserId { get; set; }
+
     private const int MaxSessions = 200;
     private readonly object _lock = new();
     private Contents? _contents;

@@ -73,6 +73,7 @@
   "Settings_TasksAndScanning": "Tareas y Escaneo",
   "Settings_ManualSync": "Sincronización Manual",
   "Settings_ManualSyncDesc": "Fuerza a los Background Workers a ejecutar tareas de mantenimiento ahora mismo.",
+  "Settings_FolderUnavailable": "No se puede acceder a la carpeta {0}. Comprueba que el disco está conectado y que el servidor tiene permiso para leerla. Tus libros se conservan.",
   "Settings_ScanInProgress": "Escaneo en progreso...",
   "Settings_Processing": "Procesando: ",
   "Settings_ScanBaseDirectory": "Escanear Directorio Base",
