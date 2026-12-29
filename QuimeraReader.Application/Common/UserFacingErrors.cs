@@ -14,6 +14,3 @@ public interface IUserFacingError
 public sealed class InvalidBackupException(string message) : Exception(message), IUserFacingError;
 
 public sealed class LibraryResetBlockedException(string message) : InvalidOperationException(message), IUserFacingError;
-
-/// <summary>Una carpeta de libros no está (disco desmontado, sin permisos…): lo que falta en ella no se puede dar por borrado.</summary>
-public sealed class FolderUnavailableException(string folder) : IOException(FolderAccess.Explain(folder)), IUserFacingError;

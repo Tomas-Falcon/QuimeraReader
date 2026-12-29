@@ -46,6 +46,7 @@ public class LibraryScanRequestTests(QuimeraApiFactory factory) : IClassFixture<
         var admin = await factory.AdminClientAsync();
         var state = factory.Services.GetRequiredService<LibraryScanState>();
         await File.WriteAllTextAsync(Path.Combine(_folder, "libro.epub"), "no se debe leer");
+        File.SetLastWriteTimeUtc(Path.Combine(_folder, "libro.epub"), DateTime.UtcNow.AddHours(-1));
 
         (await admin.PostAsJsonAsync("api/books/scan", new { FolderPath = _folder })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await admin.PostAsync("api/books/scan/cancel", null)).StatusCode.Should().Be(HttpStatusCode.OK);

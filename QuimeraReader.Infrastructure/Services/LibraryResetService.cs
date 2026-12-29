@@ -181,6 +181,9 @@ public class LibraryResetService
             {
                 result.Restore = await _backup.RestoreAsync(zipFile, isZip: true, cancellationToken);
             }
+            // Lo que ya volvió con el ZIP no queda pendiente: si no, la próxima pasada desharía lo que el usuario cambie
+            await BackupService.SavePendingRestoreAsync(_db, result.Restore.Remaining);
+            if (!File.Exists(result.PendingRestore)) result.PendingRestore = null;
 
             phase("Reimportando EPUB de la biblioteca");
             int done = 0;

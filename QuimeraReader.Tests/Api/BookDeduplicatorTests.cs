@@ -74,6 +74,8 @@ public class BookDeduplicatorTests : IAsyncLifetime
         keptWithData.ReadingStatus = "Reading";
 
         _db.Books.AddRange(copyA, copyB, lost, present, orphan, keptWithData);
+        // Una biblioteca sana: los libros perdidos son una parte pequeña
+        for (int i = 0; i < 12; i++) _db.Books.Add(Book($"Presente {i:D2}", other, File($"p{i}.epub")));
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
@@ -82,14 +84,14 @@ public class BookDeduplicatorTests : IAsyncLifetime
         dry.MissingMergedIntoCopy.Should().Be(1);
         dry.MissingOrphans.Should().Be(1);
         dry.MissingKeptWithUserData.Should().ContainSingle().Which.Should().Contain("Leyéndolo");
-        (await _db.Books.CountAsync()).Should().Be(6);
+        (await _db.Books.CountAsync()).Should().Be(18);
 
         var applied = await BookDeduplicator.RunAsync(_db, null, apply: true, deleteOrphans: true);
         applied.Deleted.Should().Be(2);
         applied.OrphansDeleted.Should().Be(1);
 
         _db.ChangeTracker.Clear();
-        (await _db.Books.Select(b => b.Title).OrderBy(t => t).ToListAsync())
+        (await _db.Books.Where(b => !b.Title.StartsWith("Presente")).Select(b => b.Title).OrderBy(t => t).ToListAsync())
             .Should().Equal("Efecto red", "Leyéndolo", "SISTEMAS CRITICOS");
         (await _db.Books.Include(b => b.Annotations).SingleAsync(b => b.Title == "Efecto red")).Annotations.Should().HaveCount(1);
 
@@ -109,13 +111,33 @@ public class BookDeduplicatorTests : IAsyncLifetime
     {
         var library = Path.Combine(_root, "biblioteca");
         if (emptyMountPoint) Directory.CreateDirectory(library);
-        _db.Books.Add(Book("Nadie lo leyó", new Author { Name = "Autora" }, Path.Combine(library, "Autora", "a.epub")));
+        var author = new Author { Name = "Autora" };
+        _db.Books.AddRange(Book("Nadie lo leyó", author, Path.Combine(library, "Autora", "a.epub")),
+            Book("Con copia", author, Path.Combine(library, "Autora", "b.epub")), Book("Con copia", author, File("copia.epub")));
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
-        var run = () => BookDeduplicator.RunAsync(_db, library, apply: true, deleteOrphans: true);
+        var report = await BookDeduplicator.RunAsync(_db, library, apply: true, deleteOrphans: true);
 
-        (await run.Should().ThrowAsync<QuimeraReader.Application.Common.FolderUnavailableException>()).Which.Message.Should().Contain(library);
-        (await _db.Books.CountAsync()).Should().Be(1);
+        report.OrphanDeletionBlocked.Should().Contain(library);
+        (await _db.Books.CountAsync()).Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(true)]  // demasiados libros sin archivo: parece un disco sin montar
+    [InlineData(false)] // la carpeta de la biblioteca no está
+    public async Task OrphansAreNotDeleted_WhenTheLibraryLooksUnavailable(bool rootExists)
+    {
+        var author = new Author { Name = "Autora" };
+        int lost = rootExists ? 3 : 1;
+        for (int i = 0; i < 10; i++)
+            _db.Books.Add(Book($"Libro {i}", author, i < lost ? $"/no/existe/{i}.epub" : File($"l{i}.epub")));
+        await _db.SaveChangesAsync();
+
+        var report = await BookDeduplicator.RunAsync(_db, rootExists ? _root : Path.Combine(_root, "sin-montar"), apply: true, deleteOrphans: true);
+
+        report.MissingOrphans.Should().Be(lost);
+        report.OrphansDeleted.Should().Be(0);
+        (await _db.Books.CountAsync()).Should().Be(10);
     }
 }

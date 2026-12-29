@@ -154,7 +154,7 @@ app.UseRateLimiter();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    dbContext.Database.Migrate();
+    await BackupService.MigrateWithSnapshotAsync(dbContext, app.Logger);
     try
     {
         dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
