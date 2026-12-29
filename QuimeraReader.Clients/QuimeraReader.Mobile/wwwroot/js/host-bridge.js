@@ -29,6 +29,12 @@
     }
 
     function back() {
+        // Menú lateral abierto: Atrás lo cierra, igual que tocar fuera
+        var menuBackdrop = document.querySelector('.qr-sidebar-backdrop');
+        if (menuBackdrop) {
+            menuBackdrop.click();
+            return 'closed';
+        }
         // Hoja abierta (partes del audiolibro, más opciones): se cierra con su propio fondo, también sin EPUB
         var sheetBackdrop = document.querySelector('.rd-sheet-backdrop');
         if (sheetBackdrop) {

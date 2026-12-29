@@ -34,7 +34,7 @@
     else if (_loadFailed)
     {
         <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
-            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadBooksAsync">@TranslationService["Common_Retry"]</button>
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadBooksAsync">@TranslationService["Common_Retry"]</button>
         </EmptyState>
     }
     else

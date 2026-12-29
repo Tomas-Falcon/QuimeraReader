@@ -15,11 +15,11 @@
             {
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <span>
-                        @s.Series[0].Name <span class="collection-meta">(@s.Series[0].BookCount)</span> + @s.Series[1].Name <span class="collection-meta">(@s.Series[1].BookCount) · @s.Author</span>
+                        @s.Series[0].Name <span class="qr-muted">(@s.Series[0].BookCount)</span> + @s.Series[1].Name <span class="qr-muted">(@s.Series[1].BookCount) · @s.Author</span>
                     </span>
                     <span class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[0], s.Series[1]))">@TranslationService.Format("Series_KeepName", s.Series[0].Name)</button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[1], s.Series[0]))">@TranslationService.Format("Series_KeepName", s.Series[1].Name)</button>
+                        <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[0], s.Series[1]))">@TranslationService.Format("Series_KeepName", s.Series[0].Name)</button>
+                        <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="@(() => MergeAsync(s.Series[1], s.Series[0]))">@TranslationService.Format("Series_KeepName", s.Series[1].Name)</button>
                     </span>
                 </div>
             }

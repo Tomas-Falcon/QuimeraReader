@@ -9,8 +9,8 @@
 
 <AppPageTitle Text="@TranslationService["Nav_Account"]" />
 
-<div class="m-2 m-md-4" style="max-width: 640px;">
-    <h1 class="h3 fw-bold mb-4">@TranslationService["Account_Title"]</h1>
+<div class="library-container qr-page-narrow">
+    <PageHeader Title="@TranslationService["Account_Title"]" Icon="bi-person-circle" />
 
     @if (ShownUser is { } user)
     {
@@ -29,11 +29,11 @@
                 <span class="flex-grow-1">@TranslationService[Network.IsForceOffline ? "Account_OfflineForced" : "Account_OfflineCached"]</span>
                 @if (!Network.IsForceOffline)
                 {
-                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RetryAsync" disabled="@_busy">@TranslationService["Account_Retry"]</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="RetryAsync" disabled="@_busy">@TranslationService["Account_Retry"]</button>
                 }
             </div>
         }
-        <RadzenCard class="mb-4">
+        <section class="qr-card mb-4">
             <dl class="row mb-0">
                 <dt class="col-sm-4">@TranslationService["Auth_UserName"]</dt>
                 <dd class="col-sm-8">@user.UserName</dd>
@@ -47,36 +47,36 @@
             </dl>
             @if (Auth.IsAdmin)
             {
-                <a href="settings" class="btn btn-outline-secondary btn-sm mt-3"><i class="bi bi-gear" aria-hidden="true"></i> @TranslationService["Nav_Settings"]</a>
+                <a href="settings" class="btn btn-outline-secondary mt-3"><i class="bi bi-gear" aria-hidden="true"></i> @TranslationService["Nav_Settings"]</a>
             }
-        </RadzenCard>
+        </section>
 
         @* Cambiar la contraseña necesita el servidor: sin él la tarjeta solo estorba *@
         @if (!ServerUnavailable)
         {
-        <RadzenCard class="mb-4">
-            <h2 class="h5 fw-bold mb-3">@TranslationService["Auth_ChangePassword"]</h2>
+        <section class="qr-card mb-4">
+            <h2 class="qr-section-title">@TranslationService["Auth_ChangePassword"]</h2>
             <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
-                <label class="form-label small fw-bold" for="qr-acc-current">@TranslationService["Auth_CurrentPassword"]</label>
+                <label class="qr-label" for="qr-acc-current">@TranslationService["Auth_CurrentPassword"]</label>
                 <input id="qr-acc-current" type="password" class="form-control mb-3" @bind="_current" autocomplete="current-password" disabled="@(_busy || ServerUnavailable)" />
-                <label class="form-label small fw-bold" for="qr-acc-new">@TranslationService["Auth_NewPassword"]</label>
+                <label class="qr-label" for="qr-acc-new">@TranslationService["Auth_NewPassword"]</label>
                 <input id="qr-acc-new" name="new-password" type="password" class="form-control mb-1" @bind="_new" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@(_busy || ServerUnavailable)" />
                 <PasswordStrength Password="@_new" />
-                <label class="form-label small fw-bold" for="qr-acc-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
+                <label class="qr-label" for="qr-acc-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
                 <input id="qr-acc-confirm" type="password" class="form-control mb-3" @bind="_confirm" autocomplete="new-password" disabled="@(_busy || ServerUnavailable)" />
                 <button type="submit" class="btn btn-primary" disabled="@(_busy || ServerUnavailable)">@TranslationService["Auth_ChangePassword"]</button>
             </form>
-        </RadzenCard>
+        </section>
         }
 
-        <RadzenCard class="mb-4">
-            <h2 class="h5 fw-bold mb-2">@TranslationService["Account_Sessions"]</h2>
-            <p class="small text-muted">@TranslationService["Account_SessionsDesc"]</p>
+        <section class="qr-card mb-4">
+            <h2 class="qr-section-title">@TranslationService["Account_Sessions"]</h2>
+            <p class="qr-muted">@TranslationService["Account_SessionsDesc"]</p>
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-outline-secondary" @onclick="() => Auth.LogoutAsync()" disabled="@(_busy || ServerUnavailable)">@TranslationService["Nav_Logout"]</button>
                 <button type="button" class="btn btn-outline-danger" @onclick="() => Auth.LogoutAsync(everywhere: true)" disabled="@(_busy || ServerUnavailable)">@TranslationService["Account_LogoutEverywhere"]</button>
             </div>
-        </RadzenCard>
+        </section>
     }
 
     @if (ShownUser is null)
@@ -92,7 +92,7 @@
         else
         {
             <EmptyState Icon="bi-wifi-off" Title="@TranslationService["Account_Unavailable"]" Message="@TranslationService["Account_UnavailableDesc"]">
-                <button type="button" class="btn btn-outline-primary mt-2" @onclick="RetryAsync" disabled="@_busy">
+                <button type="button" class="btn btn-outline-primary" @onclick="RetryAsync" disabled="@_busy">
                     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> @TranslationService["Account_Retry"]
                 </button>
             </EmptyState>
@@ -101,9 +101,9 @@
 
     @if (_updates is { IsEnabled: true } updates)
     {
-        <RadzenCard>
-            <h2 class="h5 fw-bold mb-2">@TranslationService["Update_Title"]</h2>
-            <p class="small text-muted mb-3">
+        <section class="qr-card mb-4">
+            <h2 class="qr-section-title">@TranslationService["Update_Title"]</h2>
+            <p class="qr-muted mb-3">
                 @string.Format(TranslationService["Update_Installed"], updates.CurrentVersion, updates.CurrentVersionCode)
                 @if (updates.Channel == AppUpdatePolicy.DevChannel) { <span class="badge text-bg-secondary ms-1">@TranslationService["Update_ChannelDev"]</span> }
             </p>
@@ -152,7 +152,7 @@
                 <input class="form-check-input" type="checkbox" role="switch" id="qr-acc-autoupdate" checked="@updates.AutoCheck" @onchange="e => updates.AutoCheck = e.Value is true" />
                 <label class="form-check-label small" for="qr-acc-autoupdate">@TranslationService["Update_AutoCheck"]</label>
             </div>
-        </RadzenCard>
+        </section>
     }
 </div>
 

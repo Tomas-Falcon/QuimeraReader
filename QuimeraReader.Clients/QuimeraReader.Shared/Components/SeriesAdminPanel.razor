@@ -5,19 +5,19 @@
 @inject Radzen.DialogService DialogService
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
-<div class="card mb-4">
-    <div class="card-body d-flex flex-column gap-3">
+<div class="qr-card mb-4">
+    <div class="d-flex flex-column gap-3">
         <div>
             <label class="form-label" for="series-name">@TranslationService["Series_Name"]</label>
             <div class="d-flex gap-2">
-                <input id="series-name" class="form-control form-control-sm" @bind="_name" @bind:event="oninput" />
-                <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name) || _name.Trim() == Series.Name)" @onclick="@(() => RunAsync(() => Collections.RenameSeriesAsync(Series.Id, _name.Trim())))">@TranslationService["Button_Save"]</button>
+                <input id="series-name" class="form-control" @bind="_name" @bind:event="oninput" />
+                <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name) || _name.Trim() == Series.Name)" @onclick="@(() => RunAsync(() => Collections.RenameSeriesAsync(Series.Id, _name.Trim())))">@TranslationService["Button_Save"]</button>
             </div>
         </div>
 
         <div>
             <label class="form-label" for="series-cover">@TranslationService["Series_Cover"]</label>
-            <select id="series-cover" class="form-select form-select-sm" disabled="@_busy" value="@(Series.CoverBookId ?? 0)" @onchange="SetCoverAsync">
+            <select id="series-cover" class="form-select" disabled="@_busy" value="@(Series.CoverBookId ?? 0)" @onchange="SetCoverAsync">
                 <option value="0">@TranslationService["Series_CoverFirst"]</option>
                 @foreach (var book in Series.Books.Where(b => b.HasCover))
                 {
@@ -28,13 +28,13 @@
 
         <div>
             <label class="form-label" for="series-merge">@TranslationService["Series_Merge"]</label>
-            <div class="collection-meta mb-2">@TranslationService.Format("Series_MergeHelp", Series.Name)</div>
-            <input id="series-merge" class="form-control form-control-sm" placeholder="@TranslationService["Series_SearchPlaceholder"]" value="@_search" @oninput="SearchAsync" />
+            <div class="qr-muted mb-2">@TranslationService.Format("Series_MergeHelp", Series.Name)</div>
+            <input id="series-merge" class="form-control" placeholder="@TranslationService["Series_SearchPlaceholder"]" value="@_search" @oninput="SearchAsync" />
             @foreach (var other in _results)
             {
                 <div class="d-flex align-items-center justify-content-between gap-2 mt-2" @key="other.Id">
-                    <span class="text-truncate">@other.Name <span class="collection-meta">· @TranslationService.Count(other.BookCount, "Count_Books")</span></span>
-                    <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" disabled="@_busy" @onclick="@(() => MergeAsync(other))">@TranslationService["Series_MergeAction"]</button>
+                    <span class="text-truncate">@other.Name <span class="qr-muted">· @TranslationService.Count(other.BookCount, "Count_Books")</span></span>
+                    <button type="button" class="btn btn-outline-secondary flex-shrink-0" disabled="@_busy" @onclick="@(() => MergeAsync(other))">@TranslationService["Series_MergeAction"]</button>
                 </div>
             }
         </div>
@@ -43,7 +43,7 @@
         {
             <fieldset>
                 <legend class="form-label fs-6">@TranslationService["Series_GroupChapters"]</legend>
-                <div class="collection-meta mb-2">@TranslationService["Series_GroupHelp"]</div>
+                <div class="qr-muted mb-2">@TranslationService["Series_GroupHelp"]</div>
                 <div class="d-flex flex-column gap-1 mb-2" style="max-height: 240px; overflow-y: auto;">
                     @foreach (var book in _chapters)
                     {
@@ -54,9 +54,9 @@
                     }
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <input type="number" min="0" step="any" class="form-control form-control-sm" style="width: 120px;" aria-label="@TranslationService["Series_VolumeInput"]" placeholder="@TranslationService["Series_VolumeInput"]" @bind="_volume" @bind:event="oninput" />
-                    <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || _selected.Count == 0 || _volume is null or < 0)" @onclick="@(() => GroupAsync(_volume))">@TranslationService["Series_GroupAction"]</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_busy || !_chapters.Any(b => b.GroupedInVolume.HasValue && _selected.Contains(b.Id)))" @onclick="@(() => GroupAsync(null))">@TranslationService["Series_UngroupAction"]</button>
+                    <input type="number" min="0" step="any" class="form-control" style="width: 120px;" aria-label="@TranslationService["Series_VolumeInput"]" placeholder="@TranslationService["Series_VolumeInput"]" @bind="_volume" @bind:event="oninput" />
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0 || _volume is null or < 0)" @onclick="@(() => GroupAsync(_volume))">@TranslationService["Series_GroupAction"]</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(_busy || !_chapters.Any(b => b.GroupedInVolume.HasValue && _selected.Contains(b.Id)))" @onclick="@(() => GroupAsync(null))">@TranslationService["Series_UngroupAction"]</button>
                 </div>
             </fieldset>
         }
