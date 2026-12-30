@@ -132,8 +132,11 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
                 await Services.SqliteSearchIndex.RefreshAsync(this, bookIds, authorIds, cancellationToken);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(
+                Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(this).CreateLogger(nameof(AppDbContext)),
+                ex, "No se pudo actualizar el índice de búsqueda");
             // Índice desfasado para estas filas hasta la próxima reconstrucción (arranque o mantenimiento nocturno)
         }
 
@@ -193,6 +196,14 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>, IAppDbCont
             .WithMany(u => u.Books)
             .HasForeignKey(b => b.UniverseId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // [NotMapped] en la entidad para que no lleguen a las BD locales de los clientes
+        modelBuilder.Entity<Series>().Property(s => s.CoverBookId);
+        modelBuilder.Entity<Series>().Property(s => s.Aliases);
+        modelBuilder.Entity<Book>().Property(b => b.SeriesEditedByUser).HasDefaultValue(false);
+        modelBuilder.Entity<Book>().Property(b => b.GroupedInVolume);
+        modelBuilder.Entity<Book>().Property(b => b.EditionGroup);
+        modelBuilder.Entity<Book>().HasIndex(b => b.EditionGroup);
 
         // Las sagas se buscan por nombre al importar
         modelBuilder.Entity<Series>().HasIndex(s => s.Name);

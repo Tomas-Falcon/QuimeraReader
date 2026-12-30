@@ -25,6 +25,10 @@ public class GlobalExceptionMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // El cliente se fue (cambió de página, cerró la app): no es un error ni hay a quién contestar
+        }
         catch (Exception ex)
         {
             var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
@@ -34,6 +38,9 @@ public class GlobalExceptionMiddleware
                 context.Request.Method,
                 context.Request.Path,
                 traceId);
+
+            // Con la respuesta a medias ya no se puede cambiar: se corta para que el cliente no la dé por buena
+            if (context.Response.HasStarted) throw;
 
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
             context.Response.ContentType = "application/json";

@@ -2,42 +2,29 @@
 @using QuimeraReader.Shared.Models
 @using QuimeraReader.Shared.Components
 @inject QuimeraReader.Shared.Services.IBookService BookService
-@inject NavigationManager NavManager
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 
 <AppPageTitle Text="@AuthorName" />
 
 <div class="library-container">
-    <div class="mb-4 d-flex flex-wrap align-items-center gap-3">
-        <button class="btn btn-outline-secondary" @onclick="GoBack">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i> @TranslationService["Action_BackToAuthors"]
-        </button>
-        <div>
-            <h2 class="mb-0 text-primary"><i class="bi bi-person-badge-fill me-2" aria-hidden="true"></i> @AuthorName</h2>
-            @if (_state == LoadState.Loaded)
-            {
-                <div class="text-muted small mt-1">@TranslationService.Count(_total, "Count_Books")</div>
-            }
-        </div>
-    </div>
-
-    <hr class="border-secondary mb-4" />
+    <PageHeader Title="@AuthorName" Icon="bi-person-badge-fill" BackHref="authors" BackText="@TranslationService["Nav_Authors"]"
+                Count="@(_state == LoadState.Loaded ? TranslationService.Count(_total, "Count_Books") : null)" />
 
     @switch (_state)
     {
         case LoadState.Loading:
-            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+            <LoadingState />
             break;
 
         case LoadState.Error:
             <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
-                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
+                <button type="button" class="btn btn-outline-primary" @onclick="LoadAsync">@TranslationService["Common_Retry"]</button>
             </EmptyState>
             break;
 
         case LoadState.Loaded when _total == 0:
             <EmptyState Icon="bi-person-x" Title="@TranslationService["Author_EmptyTitle"]" Message="@TranslationService.Format("Author_EmptyMessage", AuthorName)">
-                <a href="authors" class="btn btn-outline-primary btn-sm">@TranslationService["Action_BackToAuthors"]</a>
+                <a href="authors" class="btn btn-outline-primary">@TranslationService["Action_BackToAuthors"]</a>
             </EmptyState>
             break;
 
@@ -45,21 +32,21 @@
             @* Primero las sagas (por nombre, cada una en orden de volumen) y después los libros sueltos *@
             @foreach (var group in _seriesGroups)
             {
-                <section class="mb-4" @key="group.Key">
-                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
-                        <h4 class="qr-section-title mb-0">
+                <section class="qr-section" @key="group.Key">
+                    <div class="qr-section-header justify-content-start">
+                        <h2 class="qr-section-title">
                             @if (group.SeriesId.HasValue)
                             {
-                                <a href="@($"series/{group.SeriesId}")" class="text-reset text-decoration-none">@group.Name</a>
+                                <a href="@($"series/{group.SeriesId}")">@group.Name</a>
                             }
                             else
                             {
                                 @group.Name
                             }
-                        </h4>
-                        <span class="text-muted small">@TranslationService.Count(group.Books.Count, "Count_Books")</span>
+                        </h2>
+                        <span class="qr-muted">@TranslationService.Count(group.Books.Count, "Count_Books")</span>
                     </div>
-                    <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4">
+                    <div class="qr-grid">
                         @foreach (var book in group.Books)
                         {
                             <div class="col" @key="book.Id"><BookCard Book="book" /></div>
@@ -70,12 +57,12 @@
 
             @if (_standalone.Count > 0)
             {
-                <section class="mb-4">
+                <section class="qr-section">
                     @if (_seriesGroups.Count > 0)
                     {
-                        <h4 class="qr-section-title mb-2">@TranslationService["Author_StandaloneBooks"]</h4>
+                        <h2 class="qr-section-title">@TranslationService["Author_StandaloneBooks"]</h2>
                     }
-                    <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4">
+                    <div class="qr-grid">
                         @foreach (var book in _standalone)
                         {
                             <div class="col" @key="book.Id"><BookCard Book="book" /></div>
@@ -134,8 +121,9 @@
             Group(books);
             _state = LoadState.Loaded;
         }
-        catch
+        catch (Exception failure)
         {
+            ClientLog.Swallowed(failure, "Libros del autor");
             if (author == AuthorName) _state = LoadState.Error;
         }
     }
@@ -159,10 +147,5 @@
             .Where(b => string.IsNullOrWhiteSpace(b.Series))
             .OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-    }
-
-    private void GoBack()
-    {
-        NavManager.NavigateTo("/authors");
     }
 }

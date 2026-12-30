@@ -52,7 +52,9 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
             
             await localRepo.EnsureCreatedAsync();
             // Lo leído sin conexión, antes de pedir nada: así lo que se baje ya lo tiene en cuenta
-            await scope.ServiceProvider.GetRequiredService<PendingReadingSender>().FlushAsync();
+            var pending = scope.ServiceProvider.GetRequiredService<PendingReadingSender>();
+            await pending.ImportQueuedAnnotationsAsync(localRepo);
+            await pending.FlushAsync();
 
             // 0. LOGS: los envía MauiDbLoggerProvider (cada 10s). Aquí no se duplica para evitar bloqueos SQLite y envíos dobles.
             if (QuimeraReader.Mobile.Logging.MauiDbLoggerProvider.Instance != null)
@@ -91,14 +93,14 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                     {
                         serverBook = await bookService.GetBookAsync(localBook.Id);
                     }
-                    catch { }
+                    catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Pedir el libro al servidor al sincronizar"); }
                 }
 
                 if (serverBook != null)
                 {
                     // Solo se sube el progreso local si se leyó después que el del servidor (antes también se subía
                     // si el porcentaje era mayor, y pisaba lecturas más recientes hechas en otro dispositivo)
-                    if (ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
+                    if (pending.UserId is null && ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
                     {
                         try
                         {
@@ -120,25 +122,6 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                             _logger.LogError(ex, "Error al hacer PUSH del progreso local del libro {Id}", localBook.Id);
                         }
                     }
-                }
-            }
-
-            // 1.5 PUSH: Sync Annotations
-            var queuedAnnotations = await localRepo.GetQueuedAnnotationsAsync();
-            foreach (var ann in queuedAnnotations)
-            {
-                try
-                {
-                    var payload = new { CfiRange = ann.CfiRange, SelectedText = ann.SelectedText, ColorHex = ann.ColorHex, Note = ann.Note };
-                    var response = await httpClient.PostAsJsonAsync($"api/Books/{ann.BookId}/annotations", payload);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        await localRepo.RemoveQueuedAnnotationAsync(ann.Id);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to sync queued annotation {Id}", ann.Id);
                 }
             }
 
@@ -222,7 +205,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                                 book.SyncMapJson = syncMapStr;
                             }
                         }
-                        catch { }
+                        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Guardar el mapa de sincronización"); }
                     }
                 }
 
@@ -236,7 +219,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
                         await localRepo.SyncAnnotationsAsync(book.Id, serverAnnotations);
                     }
                 }
-                catch { }
+                catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Traer las anotaciones"); }
             }
             
             await scope.ServiceProvider.GetRequiredService<OfflineWarmup>().RunAsync();
@@ -263,7 +246,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
         {
             var info = new FileInfo(localPath);
             if (info.Length > 0) return localPath;
-            try { File.Delete(localPath); } catch { }
+            try { File.Delete(localPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar una descarga vacía"); }
         }
 
         var tempPath = localPath + ".tmp";
@@ -284,7 +267,7 @@ public class MauiOfflineSyncWorker : IOfflineSyncWorker
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error descargando archivo {Path}", serverPath);
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Borrar la descarga temporal"); }
         }
         return serverPath; 
     }

@@ -10,8 +10,8 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="FluentAssertions" Version="6.12.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Moq" Version="4.20.72" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -34,7 +34,9 @@
     <!-- Esquema de la BD local de los clientes: un único archivo compartido entre Mobile, Desktop y los tests -->
     <Compile Include="..\QuimeraReader.Clients\Common\LocalSchemaSync.cs" Link="Data\LocalSchemaSync.cs" />
     <!-- Rangos HTTP de los servidores de medios de los clientes (Shared es una librería Razor: se enlaza solo este archivo) -->
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\MediaProxy.cs" Link="Clients\MediaProxy.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\LocalMediaFile.cs" Link="Clients\LocalMediaFile.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\ClientLog.cs" Link="Clients\ClientLog.cs" />
     <!-- Cómics sin conexión en las apps nativas -->
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\OfflinePageStore.cs" Link="Clients\OfflinePageStore.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\ILocalMediaServer.cs" Link="Clients\ILocalMediaServer.cs" />
@@ -49,12 +51,18 @@
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\CoverDiskCache.cs" Link="Clients\CoverDiskCache.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\OfflineCatalog.cs" Link="Clients\OfflineCatalog.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReading.cs" Link="Clients\PendingReading.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PositionConflictPolicy.cs" Link="Clients\PositionConflictPolicy.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Models\AnnotationQueueItem.cs" Link="Clients\AnnotationQueueItem.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\ILocalBookRepository.cs" Link="Clients\ILocalBookRepository.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\PendingReadingSender.cs" Link="Clients\PendingReadingSender.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\IServerConfigService.cs" Link="Clients\IServerConfigService.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Interfaces\INetworkStateService.cs" Link="Clients\INetworkStateService.cs" />
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\ReadingContinuity.cs" Link="Clients\ReadingContinuity.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Services\SharedFileInbox.cs" Link="Clients\SharedFileInbox.cs" />
     <Compile Include="..\QuimeraReader.Clients\Common\AudioPlaybackRules.cs" Link="Audio\AudioPlaybackRules.cs" />
     <!-- Lógica pura del visor de páginas (cómics): posición, pliegos y gestos -->
     <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\PageReaderModel.cs" Link="Clients\PageReaderModel.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\SyncSegment.cs" Link="Clients\SyncSegment.cs" />
+    <Compile Include="..\QuimeraReader.Clients\QuimeraReader.Shared\Components\Reader\AudioTextMatcher.cs" Link="Clients\AudioTextMatcher.cs" />
   </ItemGroup>
 </Project>

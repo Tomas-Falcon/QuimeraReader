@@ -143,12 +143,15 @@ public record ScanStatus
     public int TotalFilesFound { get; set; }
     public int FilesProcessed { get; set; }
     public string CurrentFile { get; set; } = string.Empty;
+    public List<string> UnavailableFolders { get; set; } = new();
 }
 
 public class BulkStatusUpdateRequest
 {
     public List<int> BookIds { get; set; } = new();
     public string Status { get; set; } = string.Empty;
+    /// <summary>Cuándo se cambió (UTC), si se envía tarde: no pisa lo leído después en otro dispositivo.</summary>
+    public DateTime? ChangedAt { get; set; }
 }
 
 public class UpdateMetadataRequest
@@ -239,6 +242,8 @@ public class SeriesBook
     public string Title { get; set; } = string.Empty;
     public double? SeriesVolume { get; set; }
     public string? SeriesNumberUnit { get; set; }
+    /// <summary>Tomo en el que se agrupó a mano este capítulo suelto.</summary>
+    public double? GroupedInVolume { get; set; }
     public List<string> Authors { get; set; } = new();
     public bool HasCover { get; set; }
     public bool HasEpub { get; set; }
@@ -256,6 +261,8 @@ public class SeriesDetail
     public string Name { get; set; } = string.Empty;
     public int? UniverseId { get; set; }
     public string? UniverseName { get; set; }
+    /// <summary>Libro cuya portada representa a la saga; null = la del primer volumen.</summary>
+    public int? CoverBookId { get; set; }
     public List<SeriesBook> Books { get; set; } = new();
 }
 

@@ -11,4 +11,15 @@ public static class MediaProxy
 
     // Archivos descargados para uso offline, servidos por el host desde su carpeta de datos (ILocalMediaServer)
     public const string LocalPathPrefix = "/_qrlocal/";
+
+    /// <summary>
+    /// Dirección a la que se reenvía lo que va detrás del prefijo, o null si no es del servidor configurado: la petición
+    /// lleva el token de sesión y no puede salir hacia otro sitio ("https://otro/", "//otro/", "C:Users...").
+    /// </summary>
+    public static Uri? ResolveTarget(string serverUrl, string relative)
+    {
+        if (!Uri.TryCreate(serverUrl.EndsWith('/') ? serverUrl : serverUrl + "/", UriKind.Absolute, out var server)) return null;
+        if (!Uri.TryCreate(server, relative, out var target)) return null;
+        return server.IsBaseOf(target) && string.IsNullOrEmpty(target.UserInfo) ? target : null;
+    }
 }

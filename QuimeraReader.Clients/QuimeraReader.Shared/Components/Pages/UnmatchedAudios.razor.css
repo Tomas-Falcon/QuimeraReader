@@ -1,29 +1,6 @@
-/* Administrar audios: cabecera que se reparte en varias líneas y tarjetas en el móvil (la tabla pedía 800 px) */
-.qr-audios-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--qr-space-3, 12px);
-    margin-bottom: var(--qr-space-4, 16px);
-}
-
-.qr-audios-title {
-    margin: 0;
-    font-size: var(--qr-fs-xl, 1.5rem);
-    font-weight: var(--qr-fw-semibold, 600);
-    color: var(--qr-text);
-}
-
-.qr-audios-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--qr-space-2, 8px);
-}
-
-.qr-audios-toolbar ::deep .qr-audios-filter {
-    width: 200px;
+/* Administrar audios: tarjetas en el móvil (la tabla pedía 800 px) */
+.qr-audios ::deep .qr-audios-filter {
+    width: 240px;
     max-width: 100%;
 }
 
@@ -96,6 +73,5 @@
 }
 
 @media (max-width: 575.98px) {
-    .qr-audios-toolbar { width: 100%; }
-    .qr-audios-toolbar ::deep .qr-audios-filter { flex: 1 1 100%; width: 100%; }
+    .qr-audios ::deep .qr-audios-filter { width: 100%; }
 }

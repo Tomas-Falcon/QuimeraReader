@@ -55,7 +55,11 @@ public static class MediaProxyInterceptor
         }
 
         var relative = e.Uri.AbsolutePath.Substring(MediaProxy.PathPrefix.Length) + e.Uri.Query;
-        var target = new Uri(new Uri(serverUrl.EndsWith('/') ? serverUrl : serverUrl + "/"), relative);
+        if (MediaProxy.ResolveTarget(serverUrl, relative) is not { } target)
+        {
+            e.SetResponse(400, "Bad Request");
+            return;
+        }
         var range = GetRequestHeader(e, "Range");
 
         if (Covers.Find(relative, IsOffline) is { } cover)

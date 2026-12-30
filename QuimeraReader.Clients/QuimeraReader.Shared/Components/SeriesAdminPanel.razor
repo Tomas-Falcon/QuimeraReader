@@ -1,0 +1,147 @@
+@* Correcciones de una saga a mano (solo administradores): nombre, portada, unir otras sagas y agrupar capítulos en un tomo *@
+@inherits LocalizedComponentBase
+@inject CollectionsService Collections
+@inject ToastService ToastService
+@inject Radzen.DialogService DialogService
+@inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
+
+<div class="qr-card mb-4">
+    <div class="d-flex flex-column gap-3">
+        <div>
+            <label class="form-label" for="series-name">@TranslationService["Series_Name"]</label>
+            <div class="d-flex gap-2">
+                <input id="series-name" class="form-control" @bind="_name" @bind:event="oninput" />
+                <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name) || _name.Trim() == Series.Name)" @onclick="@(() => RunAsync(() => Collections.RenameSeriesAsync(Series.Id, _name.Trim())))">@TranslationService["Button_Save"]</button>
+            </div>
+        </div>
+
+        <div>
+            <label class="form-label" for="series-cover">@TranslationService["Series_Cover"]</label>
+            <select id="series-cover" class="form-select" disabled="@_busy" value="@(Series.CoverBookId ?? 0)" @onchange="SetCoverAsync">
+                <option value="0">@TranslationService["Series_CoverFirst"]</option>
+                @foreach (var book in Series.Books.Where(b => b.HasCover))
+                {
+                    <option value="@book.Id">@book.Title</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label class="form-label" for="series-merge">@TranslationService["Series_Merge"]</label>
+            <div class="qr-muted mb-2">@TranslationService.Format("Series_MergeHelp", Series.Name)</div>
+            <input id="series-merge" class="form-control" placeholder="@TranslationService["Series_SearchPlaceholder"]" value="@_search" @oninput="SearchAsync" />
+            @foreach (var other in _results)
+            {
+                <div class="d-flex align-items-center justify-content-between gap-2 mt-2" @key="other.Id">
+                    <span class="text-truncate">@other.Name <span class="qr-muted">· @TranslationService.Count(other.BookCount, "Count_Books")</span></span>
+                    <button type="button" class="btn btn-outline-secondary flex-shrink-0" disabled="@_busy" @onclick="@(() => MergeAsync(other))">@TranslationService["Series_MergeAction"]</button>
+                </div>
+            }
+        </div>
+
+        @if (_chapters.Count > 0)
+        {
+            <fieldset>
+                <legend class="form-label fs-6">@TranslationService["Series_GroupChapters"]</legend>
+                <div class="qr-muted mb-2">@TranslationService["Series_GroupHelp"]</div>
+                <div class="d-flex flex-column gap-1 mb-2" style="max-height: 240px; overflow-y: auto;">
+                    @foreach (var book in _chapters)
+                    {
+                        <label class="d-flex align-items-center gap-2 py-1" @key="book.Id">
+                            <input type="checkbox" class="form-check-input mt-0" checked="@_selected.Contains(book.Id)" @onchange="@(e => Toggle(book.Id, e.Value is true))" />
+                            <span class="text-truncate">@CollectionBookTile.NumberLabel(TranslationService, book) · @book.Title</span>
+                        </label>
+                    }
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <input type="number" min="0" step="any" class="form-control" style="width: 120px;" aria-label="@TranslationService["Series_VolumeInput"]" placeholder="@TranslationService["Series_VolumeInput"]" @bind="_volume" @bind:event="oninput" />
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0 || _volume is null or < 0)" @onclick="@(() => GroupAsync(_volume))">@TranslationService["Series_GroupAction"]</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@(_busy || !_chapters.Any(b => b.GroupedInVolume.HasValue && _selected.Contains(b.Id)))" @onclick="@(() => GroupAsync(null))">@TranslationService["Series_UngroupAction"]</button>
+                </div>
+            </fieldset>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SeriesDetail Series { get; set; } = default!;
+    /// <summary>La saga cambió en el servidor: la página la vuelve a cargar.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private SeriesDetail? _shown;
+    private string _name = "";
+    private string _search = "";
+    private List<SeriesSummary> _results = new();
+    private List<SeriesBook> _chapters = new();
+    private readonly HashSet<int> _selected = new();
+    private double? _volume;
+    private bool _busy;
+    private CancellationTokenSource? _debounce;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, Series)) return;
+        _shown = Series;
+        _name = Series.Name;
+        // Lo que ya es un tomo no se agrupa
+        _chapters = Series.Books.Where(b => b.SeriesNumberUnit is "chapter" or "issue").ToList();
+        _selected.Clear();
+    }
+
+    private void Toggle(int bookId, bool on)
+    {
+        if (on) _selected.Add(bookId); else _selected.Remove(bookId);
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? "";
+        _debounce?.Cancel();
+        var debounce = _debounce = new CancellationTokenSource();
+        try { await Task.Delay(300, debounce.Token); } catch (TaskCanceledException) { return; }
+        try
+        {
+            var found = string.IsNullOrWhiteSpace(_search) ? new() : await Collections.GetSeriesAsync(_search, 0, 10);
+            if (!debounce.IsCancellationRequested) _results = found.Where(s => s.Id != Series.Id).ToList();
+        }
+        catch { ToastService.ShowError(TranslationService["Series_ListLoadError"]); }
+    }
+
+    private async Task MergeAsync(SeriesSummary other)
+    {
+        var confirmed = await DialogService.Confirm(
+            TranslationService.Format("Series_MergeConfirm", other.Name, Series.Name),
+            TranslationService["Series_Merge"],
+            new Radzen.ConfirmOptions { OkButtonText = TranslationService["Series_MergeAction"], CancelButtonText = TranslationService["Button_Cancel"] });
+        if (confirmed != true) return;
+        if (!await RunAsync(() => Collections.MergeSeriesAsync(Series.Id, other.Id))) return;
+        _search = "";
+        _results = new();
+    }
+
+    private Task SetCoverAsync(ChangeEventArgs e) =>
+        RunAsync(() => Collections.SetSeriesCoverAsync(Series.Id, int.TryParse(e.Value?.ToString(), out var id) && id > 0 ? id : null));
+
+    private Task GroupAsync(double? volume) =>
+        RunAsync(() => Collections.GroupChaptersAsync(Series.Id, _selected.ToList(), volume));
+
+    private async Task<bool> RunAsync(Func<Task> change)
+    {
+        _busy = true;
+        try
+        {
+            await change();
+            await OnChanged.InvokeAsync();
+            return true;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            ToastService.ShowError(TranslationService["Series_NameInUse"]);
+        }
+        catch { ToastService.ShowError(TranslationService["Common_SaveError"]); }
+        finally { _busy = false; }
+        return false;
+    }
+
+    protected override void Dispose(bool disposing) => _debounce?.Cancel();
+}

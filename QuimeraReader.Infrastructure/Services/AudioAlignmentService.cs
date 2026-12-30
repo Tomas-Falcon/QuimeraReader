@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -8,19 +7,20 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using Whisper.net;
 using QuimeraReader.Domain.Entities;
+using QuimeraReader.Infrastructure.Services.Transcription;
 
 namespace QuimeraReader.Infrastructure.Services;
 
 public class AudioAlignmentService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly TranscriptionProviderFactory _providers;
+    private readonly AudioConverter _converter;
 
-    public AudioAlignmentService(AppDbContext dbContext)
+    public AudioAlignmentService(TranscriptionProviderFactory providers, AudioConverter converter)
     {
-        _dbContext = dbContext;
+        _providers = providers;
+        _converter = converter;
     }
 
     public async Task<SyncMapResult> GenerateMultiTrackSyncMapAsync(
@@ -29,14 +29,6 @@ public class AudioAlignmentService
         IReadOnlyList<EpubSpineChapter>? spineChapters = null,
         CancellationToken cancellationToken = default)
     {
-        var modelPathSetting = await _dbContext.SystemSettings.FirstOrDefaultAsync(s => s.Key == "WhisperModelPath", cancellationToken);
-        string modelPath = modelPathSetting?.Value ?? "ggml-base.bin";
-
-        if (!File.Exists(modelPath))
-        {
-            return new SyncMapResult { Success = false, ErrorMessage = $"El modelo de Whisper no fue encontrado en la ruta: {modelPath}. Por favor configúrelo en Settings." };
-        }
-
         var validTracks = tracks
             .Where(t => !string.IsNullOrWhiteSpace(t.FilePath) && File.Exists(t.FilePath))
             .OrderBy(t => t.TrackNumber)
@@ -50,7 +42,7 @@ public class AudioAlignmentService
         try
         {
             var allSegments = new List<SyncSegment>();
-            using var factory = WhisperFactory.FromPath(modelPath);
+            using var provider = await _providers.CreateAsync(cancellationToken);
 
             // Precalcular trigramas por capítulo del EPUB para anclar cada segmento a su SpineIndex / ChapterHref
             var chapterProfiles = BuildChapterTrigramProfiles(spineChapters);
@@ -63,56 +55,17 @@ public class AudioAlignmentService
 
                 try
                 {
-                    var processInfo = new ProcessStartInfo
+                    await _converter.ToWavAsync(audioFilePath, tempWavFile, cancellationToken: cancellationToken);
+
+                    await foreach (var result in provider.TranscribeAsync(tempWavFile, cancellationToken))
                     {
-                        FileName = "ffmpeg",
-                        // ArgumentList escapa cada argumento: un nombre de archivo con comillas no puede inyectar opciones de FFmpeg
-                        ArgumentList = { "-nostdin", "-i", audioFilePath, "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", "-y", tempWavFile },
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-
-                    using (var process = Process.Start(processInfo))
-                    {
-                        if (process == null)
-                            return new SyncMapResult { Success = false, ErrorMessage = "No se pudo iniciar FFmpeg." };
-
-                        var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-                        var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-                        await process.WaitForExitAsync(cancellationToken);
-                        await Task.WhenAll(stdOutTask, stdErrTask);
-
-                        if (process.ExitCode != 0)
-                        {
-                            var lastError = (await stdErrTask).Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
-                            return new SyncMapResult { Success = false, ErrorMessage = $"FFmpeg falló al convertir la pista {trackNumber} (código {process.ExitCode}): {lastError}" };
-                        }
-                    }
-
-                    if (!File.Exists(tempWavFile) || new FileInfo(tempWavFile).Length < 1024)
-                    {
-                        return new SyncMapResult { Success = false, ErrorMessage = $"FFmpeg no pudo convertir la pista {trackNumber} (archivo corrupto o formato no soportado)." };
-                    }
-
-                    using var processor = factory.CreateBuilder()
-                        .WithLanguage("auto")
-                        .Build();
-
-                    using var fileStream = File.OpenRead(tempWavFile);
-
-                    await foreach (var result in processor.ProcessAsync(fileStream).WithCancellation(cancellationToken))
-                    {
-                        var segText = (result.Text ?? string.Empty).Trim();
-                        if (string.IsNullOrEmpty(segText)) continue;
-
+                        var segText = result.Text;
                         var seg = new SyncSegment
                         {
                             TrackNumber = trackNumber,
                             Text = segText,
-                            Start = result.Start.TotalSeconds,
-                            End = result.End.TotalSeconds
+                            Start = result.Start,
+                            End = result.End
                         };
 
                         if (chapterProfiles.Count > 0)
@@ -152,9 +105,13 @@ public class AudioAlignmentService
                 Coverage = coverage
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return new SyncMapResult { Success = false, ErrorMessage = "Procesamiento cancelado por apagado del servidor." };
+        }
+        catch (TranscriptionException ex)
+        {
+            return new SyncMapResult { Success = false, ErrorCode = ex.Code, ErrorMessage = ex.Message };
         }
         catch (Exception ex)
         {
@@ -300,6 +257,8 @@ public class EpubSpineChapter
 public class SyncMapResult
 {
     public bool Success { get; set; }
+    /// <summary>Motivo del fallo (ver <see cref="TranscriptionErrors"/>), para que las apps lo traduzcan.</summary>
+    public string ErrorCode { get; set; } = TranscriptionErrors.Other;
     public string? ErrorMessage { get; set; }
     public string? SyncMapJson { get; set; }
     public double Coverage { get; set; }

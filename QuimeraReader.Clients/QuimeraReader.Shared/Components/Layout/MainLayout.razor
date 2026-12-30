@@ -21,12 +21,12 @@
 
 @if (ServerConfig.NeedsConfiguration || _changingServer)
 {
-    <div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
-        <div class="card p-4 qr-auth-card shadow-lg">
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Settings_WelcomeConfigTitle"]</h3>
-            <p class="text-center small text-muted mb-4">@TranslationService["Settings_WelcomeConfigDesc"]</p>
+    <div class="d-flex align-items-center justify-content-center qr-auth-screen p-3">
+        <div class="qr-card qr-auth-card">
+            <h1 class="qr-page-title justify-content-center">@TranslationService["Settings_WelcomeConfigTitle"]</h1>
+            <p class="text-center qr-muted mb-4">@TranslationService["Settings_WelcomeConfigDesc"]</p>
             <div class="mb-3">
-                <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" disabled="@_isTestingConfig" />
+                <input type="url" class="form-control" @bind="_serverInput" placeholder="http://192.168.1.100:5000" aria-label="@TranslationService["Settings_ServerUrl"]" disabled="@_isTestingConfig" />
             </div>
             <button class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" @onclick="SaveConfig" disabled="@_isTestingConfig">
                 @if (_isTestingConfig)
@@ -90,7 +90,7 @@ else
                     <!-- Estado de conexión: solo informa. Cambiar a sin conexión está en el menú ⋮ (antes un clic accidental te dejaba offline) -->
                     @* En el móvil, conectado no se muestra nada (el punto solo dentro de la cápsula parecía un interruptor);
                        sin conexión aparece un aviso claro con icono y texto. *@
-                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : "d-none d-sm-inline-flex")" role="status"
+                    <span class="qr-status @(NetworkStateService.IsOffline ? "is-offline" : PendingReading.WaitingCount > 0 ? null : "d-none d-sm-inline-flex")" role="status"
                           title="@(NetworkStateService.IsOffline ? (NetworkStateService.IsForceOffline ? TranslationService["Layout_StatusForcedOffline"] : TranslationService["Layout_StatusNoServer"]) : TranslationService["Layout_StatusConnected"])">
                         @if (NetworkStateService.IsOffline)
                         {
@@ -101,6 +101,10 @@ else
                             <span class="qr-status-dot" aria-hidden="true"></span>
                         }
                         <span class="qr-status-label">@(NetworkStateService.IsOffline ? TranslationService["Layout_Offline"] : TranslationService["Layout_Online"])</span>
+                        @if (PendingReading.WaitingCount is > 0 and var waiting)
+                        {
+                            <span class="badge rounded-pill text-bg-warning" title="@PendingText(waiting)"><span aria-hidden="true">@waiting</span><span class="visually-hidden">@PendingText(waiting)</span></span>
+                        }
                     </span>
 
                     <!-- Selector de idioma solo en pantallas medianas/grandes para no saturar el móvil -->
@@ -139,6 +143,11 @@ else
             <RadzenSidebar @bind-Expanded="@_sidebarExpanded" class="qr-sidebar">
                 <NavMenu />
             </RadzenSidebar>
+            @if (_isMobile && _sidebarExpanded)
+            {
+                @* En el teléfono el menú se abre encima de la página: tocar fuera (o Atrás, host-bridge.js) lo cierra *@
+                <button type="button" class="qr-sidebar-backdrop d-md-none" aria-label="@TranslationService["Layout_ToggleMenu"]" @onclick="@(() => _sidebarExpanded = false)"></button>
+            }
         }
 
         <RadzenBody class="@(IsReadingMode ? "p-0" : "p-2 p-md-4 pb-mobile-nav")" style="overflow-y: auto; overflow-x: hidden;">
@@ -171,7 +180,7 @@ else
             }
             @* Siempre "Mi cuenta": antes cambiaba a "Ajustes" en cuanto el servidor confirmaba que eras admin y el botón
                desaparecía al arrancar. Los ajustes siguen en el menú lateral y en la propia página de la cuenta. *@
-            <a href="account" class="mobile-nav-item @(IsRouteActive("account") || IsRouteActive("settings") ? "active" : "")">
+            <a href="account" class="mobile-nav-item @(IsRouteActive("account") ? "active" : "")">
                 <i class="bi bi-person-circle"></i>
                 <span>@TranslationService["Nav_Account"]</span>
             </a>
@@ -240,7 +249,7 @@ else
         {
             await JSRuntime.InvokeVoidAsync("eval", $"document.getElementById('{UploadService.InputId}')?.click()");
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Abrir el selector de archivos"); }
     }
 
     private void ToggleOfflineMode()
@@ -277,6 +286,8 @@ else
     {
         NetworkStateService.OnNetworkStateChanged += HandleNetworkChange;
         TranslationService.OnLanguageChanged += HandleTranslationsLoaded;
+        PendingReading.Pending.Changed += HandlePendingChanged;
+        PendingReading.Pending.Synced += HandlePendingSynced;
         _ = NetworkStateService.InitializeAsync();
 
         NavManager.LocationChanged += OnLocationChanged;
@@ -309,7 +320,7 @@ else
             {
                 await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", _cts.Token, QuimeraReader.Shared.Helpers.AssetVersion.SharedModule(file));
             }
-            catch (Exception ex) when (ex is JSException or OperationCanceledException) { }
+            catch (Exception ex) when (ex is JSException or OperationCanceledException) { ClientLog.Swallowed(ex, "Precargar un módulo JS"); }
         }
     }
 
@@ -322,7 +333,7 @@ else
             await Task.Delay(12000, _cts.Token);
             await worker.SyncNowAsync();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Primera sincronización"); }
     }
 
     private bool _wasReadingMode;
@@ -349,6 +360,22 @@ else
         if (Auth.Status == AuthStatus.LoggedIn) _ = PendingReading.FlushAsync();
         InvokeAsync(StateHasChanged);
     }
+
+    private string PendingText(int count) => count == 1 ? TranslationService["Sync_PendingOne"] : string.Format(TranslationService["Sync_Pending"], count);
+
+    private int _shownPending;
+
+    // Se avisa con cada página guardada: solo se repinta si cambia el número que se ve
+    private void HandlePendingChanged() => _ = InvokeAsync(() =>
+    {
+        var waiting = PendingReading.WaitingCount;
+        if (waiting == _shownPending) return;
+        _shownPending = waiting;
+        StateHasChanged();
+    });
+
+    private void HandlePendingSynced(int count) => _ = InvokeAsync(() =>
+        ToastService.ShowSuccess(count == 1 ? TranslationService["Sync_DoneOne"] : string.Format(TranslationService["Sync_Done"], count)));
 
     private void HandleNetworkChange()
     {
@@ -389,7 +416,7 @@ else
                 }
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el estado del escaneo"); }
     }
     
     private async Task<bool> IsDocumentVisibleAsync()
@@ -407,6 +434,8 @@ else
     public void Dispose()
     {
         NetworkStateService.OnNetworkStateChanged -= HandleNetworkChange;
+        PendingReading.Pending.Changed -= HandlePendingChanged;
+        PendingReading.Pending.Synced -= HandlePendingSynced;
         TranslationService.OnLanguageChanged -= HandleTranslationsLoaded;
         NavManager.LocationChanged -= OnLocationChanged;
         Auth.Changed -= HandleAuthChanged;
@@ -427,7 +456,7 @@ else
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error scanning metadata: {ex.Message}");
+            ClientLog.Swallowed(ex, "Escanear metadatos");
         }
         finally
         {
@@ -488,9 +517,12 @@ else
     private void UseServer(string url)
     {
         // La sesión es de un servidor concreto: al cambiar de servidor hay que volver a entrar
-        if (!ServerAddress.Same(ServerConfig.ServerUrl, url)) ServerConfig.SaveAuthToken(null);
+        var changed = !ServerAddress.Same(ServerConfig.ServerUrl, url);
+        if (changed) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(url);
         _reloading = true;
+        // "Trabajar sin conexión" se eligió para el servidor anterior: con él puesto no se podría entrar en el nuevo
+        if (changed && NetworkStateService.IsForceOffline) NetworkStateService.SetForceOffline(false);
         NavManager.NavigateTo("", forceLoad: true);
     }
 
@@ -564,10 +596,10 @@ else
                         ToastService.ShowError(TranslationService["Update_Failed"]);
                 }));
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Buscar una versión nueva"); }
         catch (Exception ex)
         {
-            Console.WriteLine($"[AppUpdate] {ex.Message}");
+            ClientLog.Swallowed(ex, "Buscar una versión nueva");
         }
     }
 

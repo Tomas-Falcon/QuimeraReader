@@ -38,6 +38,22 @@ public class AppUpdatePolicyTests
         Assert.Equal("https://github.com/Tomas-Falcon/QuimeraReader/releases/download/dev-latest/QuimeraReader-dev-abc1234-Android.apk",
             AppUpdatePolicy.ApkUrl(Manifest(5)));
 
+    [Theory]
+    [InlineData("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", true)]
+    [InlineData("0000", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public async Task Package_MustMatchThePublishedHash(string? sha256, bool expected)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, "abc");
+            Assert.Equal(expected, await AppUpdatePolicy.MatchesAsync(path, sha256));
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void ShouldAutoCheck_RespectsInterval()
     {

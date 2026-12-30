@@ -11,27 +11,36 @@
 <AppPageTitle Text="@TranslationService["Nav_ManageAudios"]" />
 
 <AdminOnly>
-<RadzenCard class="m-2 m-md-4 qr-audios">
-    <div class="qr-audios-header">
-        <h1 class="qr-audios-title">@TranslationService["AudioManagement_Title"]</h1>
-        <div class="qr-audios-toolbar">
-            <RadzenDropDown TValue="string" Data="@_filterOptions" ValueProperty="Value" TextProperty="Text" @bind-Value="_filter" Change="@OnFilterChanged"
-                            class="qr-audios-filter" aria-label="@TranslationService["Audio_Filter"]" />
-            <RadzenButton Icon="auto_fix_high" Text="@TranslationService["AudioManagement_AutoMatch"]" ButtonStyle="ButtonStyle.Secondary" Click="AutoMatchAudios" IsBusy="@_isAutoMatching" />
+<div class="library-container qr-audios">
+    <PageHeader Title="@TranslationService["AudioManagement_Title"]" Icon="bi-file-earmark-music-fill">
+        <Actions>
             <RadzenButton Icon="refresh" Text="@TranslationService["AudioManagement_Reload"]" ButtonStyle="ButtonStyle.Light" Click="LoadAudios" IsBusy="@_isLoading" />
-        </div>
+            <RadzenButton Icon="auto_fix_high" Text="@TranslationService["AudioManagement_AutoMatch"]" ButtonStyle="ButtonStyle.Primary" Click="AutoMatchAudios" IsBusy="@_isAutoMatching" />
+        </Actions>
+    </PageHeader>
+
+    <div class="qr-toolbar">
+        <RadzenDropDown TValue="string" Data="@_filterOptions" ValueProperty="Value" TextProperty="Text" @bind-Value="_filter" Change="@OnFilterChanged"
+                        class="qr-audios-filter" aria-label="@TranslationService["Audio_Filter"]" />
     </div>
 
     @if (_isLoading)
     {
-        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <LoadingState />
+    }
+    else if (_audios.Count == 0 && _loadFailed && IsOffline)
+    {
+        <OfflineNotice />
+    }
+    else if (_audios.Count == 0 && _loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["AudioManagement_LoadFailed"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadAudios">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
     }
     else if (!_filteredAudios.Any())
     {
-        @* Lista vacía: aviso neutro (antes verde, como si fuera un éxito) *@
-        <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
-            @TranslationService["AudioManagement_NoAudios"]
-        </RadzenAlert>
+        <EmptyState Icon="bi-music-note-list" Message="@TranslationService["AudioManagement_NoAudios"]" />
     }
     else
     {
@@ -91,7 +100,7 @@
             }
         </ul>
     }
-</RadzenCard>
+</div>
 </AdminOnly>
 
 @code {
@@ -115,11 +124,10 @@
             }
             else
             {
-                <RadzenButton Icon="auto_stories" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined" Click="@(() => NavigateToBook(audio.BookId))"
+                <RadzenButton Icon="auto_stories" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Click="@(() => NavigateToBook(audio.BookId))"
                               title="@TranslationService["AudioManagement_ActionViewBook"]" aria-label="@TranslationService["AudioManagement_ActionViewBook"]" />
-                <RadzenButton Icon="swap_horiz" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Outlined" Click="@(() => OpenReassignDialog(audio))"
+                <RadzenButton Icon="swap_horiz" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Click="@(() => OpenReassignDialog(audio))"
                               title="@TranslationService["Audio_Reassign"]" aria-label="@TranslationService["Audio_Reassign"]" />
-                @* Desvincular: contorno con color de aviso (antes ButtonStyle.Light casi no se veía) *@
                 <RadzenButton Icon="link_off" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => UnmatchAudio(audio))"
                               title="@TranslationService["Audio_Unlink"]" aria-label="@TranslationService["Audio_Unlink"]" />
             }

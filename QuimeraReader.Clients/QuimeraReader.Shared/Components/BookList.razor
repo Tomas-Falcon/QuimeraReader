@@ -17,8 +17,8 @@
 @namespace QuimeraReader.Shared.Components
 
 <div class="library-container">
-    <div class="library-toolbar d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-2 gap-md-3 mb-3 mb-md-4">
-        <div class="search-box w-100 booklist-search" style="max-width: 500px;">
+    <div class="qr-toolbar">
+        <div class="qr-toolbar-grow booklist-search">
             <RadzenTextBox Placeholder="@TranslationService["Library_SearchPlaceholder"]" @bind-Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? string.Empty))" class="w-100" aria-label="@TranslationService["Library_SearchPlaceholder"]" />
             @if (!string.IsNullOrEmpty(_searchQuery))
             {
@@ -28,32 +28,32 @@
                 </button>
             }
         </div>
-        <div class="filters d-flex flex-wrap gap-2 align-items-center w-100">
+        <div class="qr-page-actions booklist-filters">
             @if (_selectionMode)
             {
-                <span class="text-primary fw-bold me-1 small">@TranslationService.Format("Bulk_Selected", _selectedBookIds.Count)</span>
+                <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedBookIds.Count)</span>
                 <RadzenDropDown TValue="string" Placeholder="@TranslationService["Bulk_MarkAs"]" Data="@BulkActions" ValueProperty="Value" TextProperty="Text" Change="OnBulkActionSelected" Style="width: 165px;" />
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
+                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
                 @if (Auth.IsAdmin)
                 {
-                    <RadzenButton Text="@TranslationService["Common_Delete"]" Click="DeleteSelected" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedBookIds.Count == 0)" />
+                    <RadzenButton Text="@TranslationService["Common_Delete"]" Click="DeleteSelected" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedBookIds.Count == 0)" />
                 }
             }
             else
             {
-                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" Icon="check_box" />
+                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
                 @* En páginas de autor/género no se sube nada ni se filtra por género: ya están filtradas *@
                 @if (!IsFilteredCatalog)
                 {
                     @* También en el móvil (antes oculto en pantallas chicas): en el teléfono queda solo el icono *@
                     <div class="@(Auth.IsAdmin ? "d-flex" : "d-none") align-items-center gap-2">
                         @* El input está en el panel de subidas del layout (sigue subiendo al cambiar de página) *@
-                        <label for="@UploadService.InputId" class="rz-button rz-button-sm rz-variant-filled rz-primary rz-shade-default m-0 d-flex align-items-center gap-1" style="cursor: pointer;"
+                        <label for="@UploadService.InputId" class="btn btn-primary m-0"
                                title="@TranslationService["Library_Upload"]" aria-label="@TranslationService["Library_Upload"]">
-                            <RadzenIcon Icon="cloud_upload" /> <span class="d-none d-sm-inline">@TranslationService["Library_Upload"]</span>
+                            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> <span class="d-none d-sm-inline">@TranslationService["Library_Upload"]</span>
                         </label>
                     </div>
-                    <RadzenDropDown Multiple="true"
+                    <RadzenDropDown Multiple="true" SearchAriaLabel="@TranslationService["Button_Search"]"
                                     Placeholder="@TranslationService["Library_Categories_Select"]"
                                     Data="@_availableCategories"
                                     TextProperty="Name"
@@ -82,10 +82,14 @@
         {
             <ContinueReadingCard Book="continueBook" />
         }
+        else if (_sectionsPending)
+        {
+            <div class="qr-continue-placeholder" aria-hidden="true"></div>
+        }
         @if (_readingBooks != null && _readingBooks.Any(b => b.Id != ContinueBook?.Id))
         {
-            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Reading"]</h4>
-            <div class="netflix-row mb-4">
+            <h2 class="qr-section-title">@TranslationService["Status_Reading"]</h2>
+            <div class="netflix-row qr-section">
                 @{ var eagerReading = 0; }
                 @foreach (var book in _readingBooks.Where(b => b.Id != ContinueBook?.Id))
                 {
@@ -103,8 +107,8 @@
 
         @if (_nextToReadBooks != null && _nextToReadBooks.Any())
         {
-            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_NextToRead"]</h4>
-            <div class="netflix-row mb-4">
+            <h2 class="qr-section-title">@TranslationService["Status_NextToRead"]</h2>
+            <div class="netflix-row qr-section">
                 @foreach (var book in _nextToReadBooks)
                 {
                     <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
@@ -120,8 +124,8 @@
 
         @if (_readBooks != null && _readBooks.Any())
         {
-            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Read"]</h4>
-            <div class="netflix-row mb-4">
+            <h2 class="qr-section-title">@TranslationService["Status_Read"]</h2>
+            <div class="netflix-row qr-section">
                 @foreach (var book in _readBooks)
                 {
                     <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
@@ -137,8 +141,8 @@
 
         @if (_recommendations != null && _recommendations.Any())
         {
-            <h4 class="qr-section-title mt-2 mb-2">@TranslationService["Status_Recommended"]</h4>
-            <div class="netflix-row mb-4">
+            <h2 class="qr-section-title">@TranslationService["Status_Recommended"]</h2>
+            <div class="netflix-row qr-section">
                 @foreach (var book in _recommendations)
                 {
                     <div class="netflix-item" @key="book.Id"><BookCard Book="book" /></div>
@@ -147,102 +151,67 @@
         }
     }
 
-    <div class="d-flex flex-wrap align-items-baseline gap-2 mt-2 mb-3">
-        <h4 class="qr-section-title mb-0">@ListHeading</h4>
-        @if (_totalAll.HasValue && (IsSearching || IsFilteredCatalog))
+    @if (HoldAllBooks)
+    {
+        <LoadingState />
+    }
+    else
+    {
+        <div class="qr-section-header justify-content-start">
+            <h2 class="qr-section-title">@ListHeading</h2>
+            @if (_totalAll.HasValue && (IsSearching || IsFilteredCatalog))
+            {
+                <span class="qr-muted" aria-live="polite">@TranslationService.Count(_totalAll.Value, IsSearching ? "Count_Results" : "Count_Books")</span>
+            }
+        </div>
+        @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
+           y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@
+        <div class="qr-grid all-books-grid">
+            @{ var eagerGrid = 0; var gridFirst = !string.IsNullOrWhiteSpace(_searchQuery) || IsCatalogPage; }
+            @foreach (var book in _allBooks)
+            {
+                <div class="col" @key="book.Id">
+                    <BookCard Book="book" Eager="@(gridFirst && eagerGrid++ < 6)" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
+                </div>
+            }
+        </div>
+        @if (_hasMoreAll)
         {
-            <span class="text-muted small" aria-live="polite">@TranslationService.Count(_totalAll.Value, IsSearching ? "Count_Results" : "Count_Books")</span>
-        }
-    </div>
-    @* Scroll infinito en lugar de Virtualize: con ~138k libros la altura virtual superaba el máximo del navegador
-       y aparecían huecos en blanco y saltos al desplazarse. Se cargan bloques de 48 al acercarse al final. *@
-    <div class="row m-0 row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-4 row-cols-xl-6 g-2 g-md-4 mb-3 mb-md-4 all-books-grid">
-        @{ var eagerGrid = 0; var gridFirst = !string.IsNullOrWhiteSpace(_searchQuery) || IsCatalogPage; }
-        @foreach (var book in _allBooks)
-        {
-            <div class="col" @key="book.Id">
-                <BookCard Book="book" Eager="@(gridFirst && eagerGrid++ < 6)" SelectionMode="_selectionMode" IsSelected="_selectedBookIds.Contains(book.Id)" IsSelectedChanged="@(isSelected => OnBookSelectionChanged(book.Id, isSelected))" />
+            <div @ref="_loadMoreAllElement" class="d-flex justify-content-center py-4">
+                <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
             </div>
         }
-    </div>
-    @if (_hasMoreAll)
-    {
-        <div @ref="_loadMoreAllElement" class="d-flex justify-content-center py-4">
-            <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
-        </div>
-    }
-    else if (_allBooks.Count == 0 && !_isLoadingAll)
-    {
-        @if (_loadAllFailed)
+        else if (_allBooks.Count == 0 && !_isLoadingAll)
         {
-            <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
-                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
-                @if (ServerConfig.UsesBearerToken)
-                {
-                    <button type="button" class="btn btn-outline-secondary btn-sm ms-1" @onclick="Auth.RequestServerChange">@TranslationService["Library_ChangeServer"]</button>
-                }
-            </EmptyState>
-        }
-        else if (IsSearching)
-        {
-            <EmptyState Icon="bi-search" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService.Format("Library_NoResultsMessage", _searchQuery.Trim())">
-                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ClearSearchAsync">@TranslationService["Library_ClearSearch"]</button>
-            </EmptyState>
-        }
-        else if (_selectedCategories.Any())
-        {
-            <EmptyState Icon="bi-funnel" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Empty_NoBooksFound"]" />
-        }
-        else
-        {
-            <EmptyState Icon="bi-book" Title="@(EmptyTitle ?? TranslationService["Library_EmptyTitle"])" Message="@(EmptyMessage ?? TranslationService["Catalog_Empty"])">
-                @EmptyContent
-            </EmptyState>
+            @if (_loadAllFailed)
+            {
+                <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Library_LoadError"]">
+                    <button type="button" class="btn btn-outline-primary" @onclick="ReloadAllBooksAsync">@TranslationService["Common_Retry"]</button>
+                    @if (ServerConfig.UsesBearerToken)
+                    {
+                        <button type="button" class="btn btn-outline-secondary" @onclick="Auth.RequestServerChange">@TranslationService["Library_ChangeServer"]</button>
+                    }
+                </EmptyState>
+            }
+            else if (IsSearching)
+            {
+                <EmptyState Icon="bi-search" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService.Format("Library_NoResultsMessage", _searchQuery.Trim())">
+                    <button type="button" class="btn btn-outline-primary" @onclick="ClearSearchAsync">@TranslationService["Library_ClearSearch"]</button>
+                </EmptyState>
+            }
+            else if (_selectedCategories.Any())
+            {
+                <EmptyState Icon="bi-funnel" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Empty_NoBooksFound"]" />
+            }
+            else
+            {
+                <EmptyState Icon="bi-book" Title="@(EmptyTitle ?? TranslationService["Library_EmptyTitle"])" Message="@(EmptyMessage ?? TranslationService["Catalog_Empty"])">
+                    @EmptyContent
+                </EmptyState>
+            }
         }
     }
 </div>
-
-<style>
-    .library-container {
-        max-width: 100%;
-        overflow-x: hidden;
-        padding: 4px 0 24px 0 !important;
-        min-height: auto !important;
-    }
-    .netflix-row {
-        width: 100%;
-        box-sizing: border-box;
-        display: flex;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        gap: 0.85rem;
-        padding-bottom: 0.75rem;
-        padding-top: 0.25rem;
-    }
-    .netflix-item {
-        flex: 0 0 auto;
-        scroll-snap-align: start;
-        width: 150px;
-    }
-    @@media (min-width: 768px) {
-        .netflix-row {
-            gap: 1.35rem;
-        }
-        .netflix-item {
-            width: 200px;
-        }
-    }
-    .netflix-row::-webkit-scrollbar {
-        height: 6px;
-    }
-    .netflix-row::-webkit-scrollbar-thumb {
-        background-color: var(--rz-primary-light);
-        border-radius: 4px;
-    }
-    .netflix-row::-webkit-scrollbar-track {
-        background-color: transparent;
-    }
-</style>
 
 @code {
     [Parameter]
@@ -420,7 +389,7 @@
         }
         catch (Exception ex)
         {
-            ToastService.ShowError(TranslationService.Format("Library_UpdateError", ex.Message));
+            ToastService.ShowError(TranslationService.Format("Library_UpdateError", TranslationService.ReportError(ex)));
         }
     }
 
@@ -463,7 +432,7 @@
             }
             catch (Exception ex)
             {
-                ToastService.ShowError(TranslationService.Format("Library_DeleteError", ex.Message));
+                ToastService.ShowError(TranslationService.Format("Library_DeleteError", TranslationService.ReportError(ex)));
             }
         }
     }
@@ -481,7 +450,7 @@
             else await LoadSecondarySectionsAsync();
             StateHasChanged();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Recargar la lista"); }
     });
 
     // Abierta sin conexión, la lista guardada sale antes de que se puedan consultar las descargas: se suman al estar listas
@@ -495,18 +464,32 @@
             if (!IsCatalogPage) await LoadSecondarySectionsAsync();
             StateHasChanged();
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Sumar las descargas a la lista"); }
     }
 
     // Una tanda de subidas terminó (aunque se haya subido desde otra página): la lista se recarga si está a la vista
     private void OnUploadsCompleted(int uploaded) => _ = InvokeAsync(async () =>
     {
-        try { await ReloadAllBooksAsync(); } catch { }
+        try { await ReloadAllBooksAsync(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Recargar la lista tras una subida"); }
     });
 
     private IEnumerable<QuimeraReader.Shared.Models.Category> _availableCategories = Array.Empty<QuimeraReader.Shared.Models.Category>();
     private IEnumerable<int> _selectedCategories = new List<int>();
     private bool _isInitialized = false;
+
+    // La primera vez, las filas de arriba (Seguir leyendo…) llegan después de la lista y la empujaban bajo el dedo:
+    // se guarda su sitio y la lista espera un momento a que estén
+    private bool _sectionsPending;
+    private bool _sectionsTimedOut;
+    private bool HoldAllBooks => _sectionsPending && !_sectionsTimedOut && string.IsNullOrWhiteSpace(_searchQuery) && !IsCatalogPage;
+
+    private async Task StopHoldingAsync()
+    {
+        await Task.Delay(2500);
+        if (!_sectionsPending) return;
+        _sectionsTimedOut = true;
+        await InvokeAsync(StateHasChanged);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -569,6 +552,8 @@
         }
         else
         {
+            _sectionsPending = cachedReading == null;
+            if (_sectionsPending) _ = StopHoldingAsync();
             _ = LoadSecondarySectionsAsync();
         }
         await Task.CompletedTask;
@@ -586,7 +571,7 @@
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar las categorías"); }
     }
 
     private async Task LoadSecondarySectionsAsync()
@@ -618,9 +603,14 @@
             if (_nextToReadPage == 1) { _nextToReadBooks = newNext; _hasMoreNextToRead = newNext.Count >= 20; }
             if (_readPage == 1) { _readBooks = newRead; _hasMoreRead = newRead.Count >= 20; }
 
-            if (changed) await InvokeAsync(StateHasChanged);
+            if (changed && !_sectionsPending) await InvokeAsync(StateHasChanged);
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar las secciones de la biblioteca"); }
+        if (_sectionsPending)
+        {
+            _sectionsPending = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private static bool SameIds(IEnumerable<Book>? a, IEnumerable<Book>? b)
@@ -693,7 +683,7 @@
                 _allScrollInitialized = true;
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Preparar el scroll infinito"); }
     }
 
     [JSInvokable]
@@ -709,7 +699,7 @@
             _hasMoreReading = result.Data.Length >= 20;
             _readingScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Leyendo"); }
         finally { _isLoadingReading = false; StateHasChanged(); }
     }
 
@@ -726,7 +716,7 @@
             _hasMoreNextToRead = result.Data.Length >= 20;
             _nextToReadScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Siguientes"); }
         finally { _isLoadingNextToRead = false; StateHasChanged(); }
     }
 
@@ -743,7 +733,7 @@
             _hasMoreRead = result.Data.Length >= 20;
             _readScrollInitialized = false;
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Cargar más de Leídos"); }
         finally { _isLoadingRead = false; StateHasChanged(); }
     }
 
@@ -754,7 +744,7 @@
         Network.OnNetworkStateChanged -= OnConnectionChanged;
         _debounceTimer?.Stop();
         _debounceTimer?.Dispose();
-        try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch { }
+        try { await JSRuntime.InvokeVoidAsync("infiniteScroll.cleanup"); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Soltar el módulo JS de la lista"); }
         _objRef?.Dispose();
     }
 }

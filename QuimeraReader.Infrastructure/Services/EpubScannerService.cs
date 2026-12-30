@@ -383,7 +383,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(metadata.SeriesName))
+            // Una saga corregida a mano no la cambia ningún proveedor
+            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && !book.SeriesEditedByUser)
             {
                 var seriesName = metadata.SeriesName;
                 double? seriesVolume = null;
@@ -394,17 +395,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                     seriesVolume = parsedVol;
                 }
                 
-                var series = _dbContext.ChangeTracker.Entries<Series>()
-                    .Select(e => e.Entity)
-                    .FirstOrDefault(s => s.Name == seriesName)
-                    ?? await _dbContext.Set<Series>().FirstOrDefaultAsync(s => s.Name == seriesName);
-                    
-                if (series == null)
-                {
-                    series = new Series { Name = seriesName };
-                    _dbContext.Add(series);
-                }
-                book.Series = series;
+                book.Series = await SeriesAssigner.FindOrCreateAsync(_dbContext, seriesName);
                 book.SeriesVolume = seriesVolume;
             }
 
@@ -419,7 +410,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             {
                 try
                 {
-                    apiCoverBytes = await _httpClient.GetByteArrayAsync(metadata.CoverImageUri);
+                    apiCoverBytes = await RemoteImages.DownloadAsync(_httpClient, metadata.CoverImageUri);
                 }
                 catch (Exception ex) { _logger.LogWarning(ex, "Error descargando portada previa al enriquecimiento"); }
             }
@@ -448,14 +439,13 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             targetDir = Path.Combine(targetDir, GetSafeFilename(sagaName));
         }
         
-        string bookSubDir = Path.Combine(targetDir, $"{volumeStr}{safeTitle}");
-        Directory.CreateDirectory(bookSubDir);
-
         // Mover o crear Symlink basado en IngestionMode
         // El archivo conserva la extensión de su formato (.cbz…): de ella sale el formato del libro (BookFormatRegistry)
         string fileExtension = formatHandler != null
             ? FormatExtension(formatHandler, originalFileName, sourceFilePath)
             : ".epub";
+        string bookSubDir = await FreeBookDirAsync(Path.Combine(targetDir, $"{volumeStr}{safeTitle}"), $"{safeTitle}{fileExtension}", book, sourceFilePath, contentHash);
+        Directory.CreateDirectory(bookSubDir);
         string newEpubPath = Path.Combine(bookSubDir, $"{safeTitle}{fileExtension}");
         settingsDict.TryGetValue("IngestionMode", out var ingestionMode);
         if (forceMove) ingestionMode = "MoveAndOrganize";
@@ -506,6 +496,10 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             if (File.Exists(possibleAudioPath))
             {
                 string newAudioPath = Path.Combine(bookSubDir, $"{safeTitle}{ext}");
+                // Un audio de verdad (no un enlace) que ya estaba ahí no se pisa
+                if (new FileInfo(newAudioPath) is { Exists: true, LinkTarget: null }
+                    && !string.Equals(Path.GetFullPath(possibleAudioPath), Path.GetFullPath(newAudioPath), StringComparison.OrdinalIgnoreCase))
+                    newAudioPath = LibraryPathUtils.GetUniqueFilePath(bookSubDir, $"{safeTitle}{ext}");
                 if (string.Equals(Path.GetFullPath(possibleAudioPath), Path.GetFullPath(newAudioPath), StringComparison.OrdinalIgnoreCase))
                 {
                     hasAudio = true;
@@ -604,6 +598,30 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
 
 
         return book;
+    }
+
+    /// <summary>
+    /// Carpeta donde guardar el libro sin pisar nada: la suya o, si ya es de otro libro (dos títulos que dan el mismo
+    /// nombre) o guarda un archivo distinto que ningún libro conoce, "X (2)", "X (3)"…
+    /// </summary>
+    private async Task<string> FreeBookDirAsync(string baseDir, string fileName, Book book, string sourceFilePath, string contentHash)
+    {
+        for (int i = 1; ; i++)
+        {
+            var dir = i == 1 ? baseDir : $"{baseDir} ({i})";
+            if (!Directory.Exists(dir)) return dir;
+
+            var prefix = dir + Path.DirectorySeparatorChar;
+            if (await _dbContext.Books.AnyAsync(b => b.Id != book.Id && (b.EpubFilePath.StartsWith(prefix) || (b.CoverImagePath != null && b.CoverImagePath.StartsWith(prefix))))
+                || await _dbContext.BookAudioTracks.AnyAsync(t => t.BookId != book.Id && t.FilePath.StartsWith(prefix)))
+                continue;
+
+            var target = new FileInfo(Path.Combine(dir, fileName));
+            if (!target.Exists || target.LinkTarget != null
+                || string.Equals(target.FullName, Path.GetFullPath(sourceFilePath), StringComparison.OrdinalIgnoreCase)
+                || await BookFingerprint.ComputeAsync(target.FullName) == contentHash)
+                return dir;
+        }
     }
 
     /// <summary>Extensión con la que se guarda un libro de plugin: la del archivo si el formato la reconoce.</summary>
@@ -738,7 +756,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && book.Series == null)
+            if (!string.IsNullOrWhiteSpace(metadata.SeriesName) && book.Series == null && !book.SeriesEditedByUser)
             {
                 var seriesName = metadata.SeriesName;
                 double? seriesVolume = null;
@@ -748,13 +766,7 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
                     seriesVolume = parsedVol;
                 }
                 
-                var series = await _dbContext.Series.FirstOrDefaultAsync(s => s.Name == seriesName);
-                if (series == null)
-                {
-                    series = new Series { Name = seriesName };
-                    _dbContext.Add(series);
-                }
-                book.Series = series;
+                book.Series = await SeriesAssigner.FindOrCreateAsync(_dbContext, seriesName);
                 book.SeriesVolume = seriesVolume;
             }
 
@@ -769,7 +781,8 @@ public class EpubScannerService : QuimeraReader.Application.Interfaces.IEpubScan
             {
                 try
                 {
-                    var imageBytes = await _httpClient.GetByteArrayAsync(metadata.CoverImageUri);
+                    var imageBytes = await RemoteImages.DownloadAsync(_httpClient, metadata.CoverImageUri)
+                        ?? throw new HttpRequestException("El servicio no devolvió la portada, o es demasiado grande");
 
                     // Solo si no tiene portada o la nueva es claramente más grande (antes pisaba portadas buenas del EPUB)
                     byte[]? currentCover = !string.IsNullOrEmpty(book.CoverImagePath) && File.Exists(book.CoverImagePath)

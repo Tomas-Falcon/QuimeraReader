@@ -12,86 +12,76 @@
 <AppPageTitle Text="@TranslationService["Nav_Authors"]" />
 
 <div class="library-container">
-    <div class="library-toolbar d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <h1 class="qr-page-title mb-0"><span class="bi bi-people-fill qr-page-title-icon" aria-hidden="true"></span>@TranslationService["Authors_Title"]</h1>
-        
-        <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 align-items-stretch align-items-sm-center w-100">
-            @if (_selectionMode)
-            {
-                <span class="text-primary fw-bold me-2">@TranslationService.Format("Bulk_Selected", _selectedAuthorIds.Count)</span>
-                <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Size="ButtonSize.Small" />
-                <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
-            }
-            else
-            {
-                <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
-            }
-            <div class="search-box" style="flex: 1 1 250px;">
-                <RadzenTextBox Placeholder="@TranslationService["Authors_SearchPlaceholder"]" Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" />
-            </div>
+    <PageHeader Title="@TranslationService["Authors_Title"]" Icon="bi-people-fill">
+        <Actions>
+            <AdminOnly Silent="true">
+                @if (_selectionMode)
+                {
+                    <span class="qr-selected-count" aria-live="polite">@TranslationService.Format("Bulk_Selected", _selectedAuthorIds.Count)</span>
+                    <RadzenButton Text="@TranslationService["Button_Cancel"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+                    <RadzenButton Text="@TranslationService["Common_DeleteSelected"]" Click="DeleteSelectedAsync" ButtonStyle="ButtonStyle.Danger" Icon="delete" Disabled="@(_selectedAuthorIds.Count == 0)" />
+                }
+                else
+                {
+                    <RadzenButton Text="@TranslationService["Button_Select"]" Click="ToggleSelectionMode" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Icon="check_box" />
+                }
+            </AdminOnly>
+        </Actions>
+    </PageHeader>
+
+    <div class="qr-toolbar">
+        <div class="qr-toolbar-grow">
+            <RadzenTextBox Placeholder="@TranslationService["Authors_SearchPlaceholder"]" Value="@_searchQuery" @oninput="@(args => OnSearchInput(args.Value?.ToString() ?? ""))" class="w-100" aria-label="@TranslationService["Authors_SearchPlaceholder"]" />
         </div>
     </div>
 
     @if (authors == null)
     {
-        <div class="text-center mt-5">
-            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
-            <p class="mt-3 text-muted">@TranslationService["Authors_Loading"]</p>
-        </div>
+        <LoadingState Text="@TranslationService["Authors_Loading"]" />
     }
     else if (IsOffline && !FilteredAuthors.Any() && string.IsNullOrWhiteSpace(_searchQuery))
     {
         <OfflineNotice />
     }
+    else if (_loadFailed)
+    {
+        <EmptyState Icon="bi-cloud-slash" Title="@TranslationService["Common_LoadErrorTitle"]" Message="@TranslationService["Authors_LoadError"]">
+            <button type="button" class="btn btn-outline-primary" @onclick="LoadDataAsync">@TranslationService["Common_Retry"]</button>
+        </EmptyState>
+    }
     else if (!FilteredAuthors.Any())
     {
-        <div class="empty-state text-center py-5">
-            <i class="bi bi-person-x" style="font-size: 4rem; color: var(--text-muted);"></i>
-            <h3 class="mt-3">@TranslationService["Library_NoResultsTitle"]</h3>
-            <p class="text-muted">@TranslationService["Authors_NoResults"]</p>
-        </div>
+        <EmptyState Icon="bi-person-x" Title="@TranslationService["Library_NoResultsTitle"]" Message="@TranslationService["Authors_NoResults"]" />
     }
     else
     {
-        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-2 g-sm-3 g-md-4 m-0">
+        <div class="qr-grid">
             @foreach (var author in FilteredAuthors)
             {
                 var isSelected = _selectedAuthorIds.Contains(author.Id);
-                <div class="col position-relative" @key="author.Id">
+                <div class="qr-link-card @(isSelected ? "is-selected" : "")" @key="author.Id" @onclick="() => HandleCardClick(author)">
                     @if (_selectionMode)
                     {
-                        <div class="position-absolute" style="top: 8px; right: 14px; z-index: var(--qr-z-raised);">
-                            <RadzenCheckBox TValue="bool" Value="isSelected" Change="@(args => ToggleAuthorSelection(author.Id, args))" />
+                        <div class="qr-link-card-select" @onclick:stopPropagation="true">
+                            <RadzenCheckBox TValue="bool" Value="isSelected" Change="@(args => ToggleAuthorSelection(author.Id, args))" aria-label="@author.Name" />
                         </div>
                     }
-
-                    <div class="card h-100 qr-tile author-card @(isSelected ? "border-primary" : "")" 
-                         @onclick="() => HandleCardClick(author)" 
-                         style="cursor: pointer; border-radius: 12px; overflow: hidden; transition: transform 0.2s; @(isSelected ? "box-shadow: 0 0 0 2px var(--rz-primary) !important;" : "")">
-                        
-                        <div class="author-cover position-relative" style="aspect-ratio: 1; background: var(--qr-surface-2);">
-                            @if (!string.IsNullOrEmpty(author.SampleCoverUrl))
+                    <div class="qr-link-card-cover">
+                        <SampleCover Url="@author.SampleCoverUrl" Alt="" />
+                        <span class="qr-avatar qr-tile-avatar" aria-hidden="true">@if (string.IsNullOrEmpty(author.Name)) { <i class="bi bi-person"></i> } else { @char.ToUpper(author.Name[0]) }</span>
+                    </div>
+                    <div class="qr-link-card-body is-centered">
+                        <div class="qr-tile-name" title="@author.Name">
+                            @if (_selectionMode)
                             {
-                                <SampleCover Url="@author.SampleCoverUrl" Alt="@author.Name" Style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6; filter: blur(2px);" />
-                                <div class="position-absolute top-50 start-50 translate-middle text-center">
-                                    <div class="qr-avatar rounded-circle d-flex align-items-center justify-content-center shadow-lg mx-auto qr-tile-avatar">
-                                        <span class="fw-bold fs-3">@(author.Name.FirstOrDefault())</span>
-                                    </div>
-                                </div>
+                                @author.Name
                             }
                             else
                             {
-                                <div class="d-flex align-items-center justify-content-center h-100">
-                                    <div class="qr-avatar qr-avatar-neutral rounded-circle d-flex align-items-center justify-content-center shadow-lg qr-tile-avatar">
-                                        <i class="bi bi-person fs-1"></i>
-                                    </div>
-                                </div>
+                                <a href="@($"author/{Uri.EscapeDataString(author.Name)}")" @onclick:stopPropagation="true">@author.Name</a>
                             }
                         </div>
-                        <div class="card-body text-center p-2 p-md-3">
-                            <h6 class="card-title qr-tile-name mb-1" title="@author.Name">@author.Name</h6>
-                            <small class="text-muted">@TranslationService.Count(author.BookCount, "Count_Books")</small>
-                        </div>
+                        <div class="qr-muted">@TranslationService.Count(author.BookCount, "Count_Books")</div>
                     </div>
                 </div>
             }
@@ -106,11 +96,6 @@
     }
 </div>
 
-<style>
-    .library-container { max-width: 100%; overflow-x: hidden; }
-    .author-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.5) !important; border-color: var(--bs-primary) !important; }
-</style>
-
 @code {
     // Los autores (decenas de miles) se piden al servidor por páginas y la búsqueda también se hace allí:
     // antes se descargaban los 5000 primeros por orden alfabético y solo se podía buscar entre ellos.
@@ -119,6 +104,7 @@
     private string _searchQuery = "";
     private bool _hasMore = false;
     private bool _isLoadingMore = false;
+    private bool _loadFailed;
     private int _searchVersion = 0;
     private CancellationTokenSource? _searchDebounce;
 
@@ -143,10 +129,14 @@
             if (version != _searchVersion) return; // llegó la respuesta de una búsqueda anterior
             authors = result;
             _hasMore = result.Count == PageSize;
+            _loadFailed = false;
         }
-        catch
+        catch (Exception ex)
         {
-            if (version == _searchVersion) authors = new List<Author>();
+            ClientLog.Swallowed(ex, "Cargar los autores");
+            if (version != _searchVersion) return;
+            authors = new List<Author>();
+            _loadFailed = true;
         }
     }
 

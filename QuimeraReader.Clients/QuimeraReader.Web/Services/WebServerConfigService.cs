@@ -47,6 +47,6 @@ public class WebServerConfigService : IServerConfigService
             if (string.IsNullOrEmpty(json)) _js?.InvokeVoid("localStorage.removeItem", CachedUserKey);
             else _js?.InvokeVoid("localStorage.setItem", CachedUserKey, json);
         }
-        catch { /* almacenamiento bloqueado (modo privado): sin caché */ }
+        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Guardar el usuario en el navegador"); }
     }
 }

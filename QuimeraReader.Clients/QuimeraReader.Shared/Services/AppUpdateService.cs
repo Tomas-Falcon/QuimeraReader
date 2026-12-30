@@ -149,13 +149,19 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
     {
         var manifest = Available;
         if (manifest is null) return AppInstallResult.Failed;
+        if (string.IsNullOrEmpty(manifest.Sha256))
+        {
+            // El CI lo publica siempre, en las tres plataformas: sin él no hay forma de verificar el paquete
+            SetState(AppUpdateState.Failed);
+            return AppInstallResult.Failed;
+        }
         if (!await _gate.WaitAsync(0)) return AppInstallResult.Failed;
         try
         {
             Directory.CreateDirectory(DownloadDirectory);
             var apkPath = Path.Combine(DownloadDirectory, manifest.Apk);
 
-            if (!File.Exists(apkPath) || !await MatchesAsync(apkPath, manifest.Sha256))
+            if (!File.Exists(apkPath) || !await AppUpdatePolicy.MatchesAsync(apkPath, manifest.Sha256))
             {
                 DownloadProgress = 0;
                 SetState(AppUpdateState.Downloading);
@@ -185,7 +191,7 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
                         }
                         if (total > 0 && read != total) throw new IOException("Descarga incompleta");
                     }
-                    if (!await MatchesAsync(partial, manifest.Sha256)) throw new IOException("La descarga no coincide con la publicada");
+                    if (!await AppUpdatePolicy.MatchesAsync(partial, manifest.Sha256)) throw new IOException("La descarga no coincide con la publicada");
                     File.Move(partial, apkPath, overwrite: true);
                 }
                 catch
@@ -220,15 +226,6 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
     public void MarkNotified(AppUpdateManifest manifest) =>
         SetPreference(NotifiedKey, AppUpdatePolicy.NotifiedMark(manifest.VersionCode, DateTime.UtcNow));
 
-    /// <summary>Los manifiestos anteriores a la 1.0.28 no llevan sha256.</summary>
-    private static async Task<bool> MatchesAsync(string path, string? sha256)
-    {
-        if (string.IsNullOrEmpty(sha256)) return true;
-        await using var file = File.OpenRead(path);
-        var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file));
-        return hash.Equals(sha256, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void SetState(AppUpdateState state)
     {
         State = state;
@@ -243,11 +240,11 @@ public abstract class AppUpdateServiceBase : IAppUpdateService
             if (!Directory.Exists(DownloadDirectory)) return;
             Directory.Delete(DownloadDirectory, recursive: true);
         }
-        catch { /* sin importancia */ }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Borrar las descargas de la actualización"); }
     }
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); } catch { /* sin importancia */ }
+        try { File.Delete(path); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Borrar la descarga de la actualización"); }
     }
 }

@@ -21,6 +21,7 @@ namespace QuimeraReader.Web.Services
         private readonly IJSRuntime _jsRuntime;
         private readonly INetworkStateService _networkState;
         private readonly IOfflinePageStore _pages;
+        private readonly PendingReadingSender _pending;
         private readonly SemaphoreSlim _syncLock = new(1, 1);
         private Timer? _timer;
         public bool IsSyncing { get; private set; } = false;
@@ -31,8 +32,10 @@ namespace QuimeraReader.Web.Services
             ILogger<WebOfflineSyncWorker> logger,
             IJSRuntime jsRuntime,
             INetworkStateService networkState,
-            IOfflinePageStore pages)
+            IOfflinePageStore pages,
+            PendingReadingSender pending)
         {
+            _pending = pending;
             _localRepo = localRepo;
             _httpClient = httpClient;
             _logger = logger;
@@ -57,7 +60,9 @@ namespace QuimeraReader.Web.Services
                 bool isOnline = await _jsRuntime.InvokeAsync<bool>("window.quimeraNetwork.isOnline");
                 if (!isOnline || _networkState.IsOffline) return;
 
-                await SyncUpToApiAsync();
+                // Lo hecho sin conexión, antes de pedir nada: así lo que se baje ya lo tiene en cuenta
+                await _pending.ImportQueuedAnnotationsAsync(_localRepo);
+                await _pending.FlushAsync();
                 await SyncDownToLocalAsync();
             }
             catch (Exception ex)
@@ -68,27 +73,6 @@ namespace QuimeraReader.Web.Services
             {
                 IsSyncing = false;
                 _syncLock.Release();
-            }
-        }
-
-        private async Task SyncUpToApiAsync()
-        {
-            var queue = await _localRepo.GetQueuedAnnotationsAsync();
-            foreach (var item in queue)
-            {
-                try
-                {
-                    var payload = new { CfiRange = item.CfiRange, SelectedText = item.SelectedText, ColorHex = item.ColorHex, Note = item.Note };
-                    var response = await _httpClient.PostAsJsonAsync($"api/Books/{item.BookId}/annotations", payload);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        await _localRepo.RemoveQueuedAnnotationAsync(item.Id);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "[WebOfflineSyncWorker] Error enviando nota {Id}", item.Id);
-                }
             }
         }
 
@@ -110,7 +94,7 @@ namespace QuimeraReader.Web.Services
                     if (localBook != null)
                     {
                         // Solo gana el progreso local si se leyó después (el porcentaje no cuenta: retroceder también es válido)
-                        if (ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
+                        if (_pending.UserId is null && ProgressSync.ShouldPushLocalProgress(localBook, serverBook))
                         {
                             try
                             {
@@ -123,7 +107,7 @@ namespace QuimeraReader.Web.Services
                                     serverBook.LastReadAt = localBook.LastReadAt;
                                 }
                             }
-                            catch { }
+                            catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Enviar el progreso local"); }
                         }
 
                         if (string.IsNullOrEmpty(serverBook.EpubLocationsCache) && !string.IsNullOrEmpty(localBook.EpubLocationsCache))
@@ -192,7 +176,7 @@ namespace QuimeraReader.Web.Services
                                 serverBook.SyncMapJson = await syncResp.Content.ReadAsStringAsync();
                             }
                         }
-                        catch { }
+                        catch (Exception ignored) { QuimeraReader.Shared.ClientLog.Swallowed(ignored, "Traer el mapa de sincronización"); }
                     }
                     await _localRepo.SaveBookAsync(serverBook);
                 }

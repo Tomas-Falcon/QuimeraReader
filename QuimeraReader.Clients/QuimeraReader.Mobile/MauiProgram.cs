@@ -110,6 +110,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<QuimeraReader.Shared.Services.IOfflinePageStore>(sp => new QuimeraReader.Shared.Services.FileOfflinePageStore(
             FileSystem.AppDataDirectory, sp.GetService<QuimeraReader.Shared.Interfaces.ILocalMediaServer>()));
 #if ANDROID
+        // "Compartir con QuimeraReader": fuera de la caché (lo pendiente no se puede perder) y de las copias de seguridad
+        builder.Services.AddSingleton(new QuimeraReader.Shared.Services.SharedFileInbox(
+            Path.Combine(Android.App.Application.Context.NoBackupFilesDir!.AbsolutePath, "shared"), QuimeraReader.Shared.Services.UploadService.MaxFileSize));
         // Actualizar la app desde la propia app (APK de las releases de GitHub)
         builder.Services.AddSingleton<QuimeraReader.Shared.Services.IAppUpdateService, QuimeraReader.Mobile.Services.AndroidAppUpdateService>();
 #elif WINDOWS
@@ -123,7 +126,9 @@ public static class MauiProgram
         // Ya, mientras se carga la interfaz: si no hay servidor, al pintar la biblioteca ya se sabe y se usa lo guardado
         _ = QuimeraReader.Mobile.Services.MediaProxyInterceptor.Reachability.CheckAsync();
         QuimeraReader.Mobile.Data.LocalBookRepository.WarmUp();
-		return builder.Build();
+		var app = builder.Build();
+		QuimeraReader.Shared.ClientLog.Initialize(app.Services.GetRequiredService<ILoggerFactory>());
+		return app;
 	}
 }
 

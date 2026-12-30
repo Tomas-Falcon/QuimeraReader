@@ -57,7 +57,7 @@ public class LibraryResetTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
+        QuimeraReader.Tests.Common.SqlitePools.Release(DbPath);
         try { Directory.Delete(_root, true); } catch { }
         return Task.CompletedTask;
     }

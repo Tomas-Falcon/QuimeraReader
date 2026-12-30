@@ -25,9 +25,9 @@
 </div>
 
 @code {
-    [Parameter] public IReadOnlyList<ReaderPlayer.SyncSegment>? Segments { get; set; }
+    [Parameter] public IReadOnlyList<SyncSegment>? Segments { get; set; }
     [Parameter] public bool Visible { get; set; }
-    [Parameter] public EventCallback<ReaderPlayer.SyncSegment> OnSegmentClick { get; set; }
+    [Parameter] public EventCallback<SyncSegment> OnSegmentClick { get; set; }
 
     private ElementReference _container;
     private IJSObjectReference? _module;
@@ -36,7 +36,7 @@
     private int _activeIndex = -1;
 
     // Solo se repinta si cambia algo que se ve en el marcado
-    private IReadOnlyList<ReaderPlayer.SyncSegment>? _renderedSegments;
+    private IReadOnlyList<SyncSegment>? _renderedSegments;
     private bool _renderedVisible;
     private bool _renderedFollowing = true;
     private bool _forceRender = true;
@@ -64,12 +64,12 @@
                 _selfRef = DotNetObjectReference.Create(this);
                 await _module.InvokeVoidAsync("initTranscript", _container, _selfRef);
             }
-            catch (JSDisconnectedException) { }
+            catch (JSDisconnectedException ignored) { ClientLog.Swallowed(ignored, "Iniciar la transcripción"); }
         }
         // Tras repintar (otra pista) la clase activa se perdió: se vuelve a poner
         if (_module != null && _activeIndex >= 0)
         {
-            try { await _module.InvokeVoidAsync("setActiveSegment", _container, _activeIndex, false); } catch (JSDisconnectedException) { }
+            try { await _module.InvokeVoidAsync("setActiveSegment", _container, _activeIndex, false); } catch (JSDisconnectedException ignored) { ClientLog.Swallowed(ignored, "Marcar la frase activa"); }
         }
     }
 
@@ -79,7 +79,7 @@
         _activeIndex = index;
         if (_module == null) return;
         try { await _module.InvokeVoidAsync("setActiveSegment", _container, index, scroll && Visible); }
-        catch (JSDisconnectedException) { }
+        catch (JSDisconnectedException ignored) { ClientLog.Swallowed(ignored, "Marcar la frase activa"); }
     }
 
     /// <summary>Al volver a mostrar el texto: centra la frase activa sin animación.</summary>
@@ -87,7 +87,7 @@
     {
         if (_module == null) return;
         try { await _module.InvokeVoidAsync("scrollToActiveSegment", _container); }
-        catch (JSDisconnectedException) { }
+        catch (JSDisconnectedException ignored) { ClientLog.Swallowed(ignored, "Ir a la frase activa"); }
     }
 
     [JSInvokable]
@@ -109,7 +109,7 @@
         _selfRef?.Dispose();
         if (_module != null)
         {
-            try { await _module.DisposeAsync(); } catch { }
+            try { await _module.DisposeAsync(); } catch (Exception ignored) { ClientLog.Swallowed(ignored, "Soltar la transcripción"); }
         }
     }
 }

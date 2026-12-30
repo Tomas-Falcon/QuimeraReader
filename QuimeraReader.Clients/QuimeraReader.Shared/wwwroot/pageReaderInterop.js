@@ -18,6 +18,8 @@ const TAP_MAX_MOVE = 10;
 const SWIPE_MIN = 50;
 const DOUBLE_TAP_MS = 280;
 const MAX_ZOOM = 4;
+// Una página que no llegó (corte de red) se vuelve a pedir sola, cada vez más espaciado
+const RETRY_MS = [1000, 2000, 4000, 8000, 15000];
 
 const states = new WeakMap();
 
@@ -29,6 +31,7 @@ export function init(container, dotnet) {
         pointers: new Map(),
         start: null, pinch: null, lastTap: 0, tapTimer: null,
         cascade: false, column: 1, jump: null, scrollFrame: 0, first: -1, last: -1,
+        fraction: 0, retries: new Map(),
         disposed: false,
     };
     states.set(container, state);
@@ -149,20 +152,33 @@ export function init(container, dotnet) {
         call('OnKey', e.shiftKey && e.key === ' ' ? 'PageUp' : e.key);
     };
 
-    state.onResize = () => call('OnResize', window.innerWidth, window.innerHeight);
+    state.onResize = () => {
+        // En cascada, otro ancho cambia el alto de todas las páginas: sin esto, al girar el teléfono se perdía el punto
+        if (state.cascade && state.first >= 0) {
+            state.jump = { page: state.first, fraction: state.fraction, until: performance.now() + 1500 };
+            placePage(state, state.first, state.fraction);
+        }
+        call('OnResize', window.innerWidth, window.innerHeight);
+    };
 
     // Las imágenes avisan de su tamaño al cargarse ('load' no burbujea: se escucha en captura)
     state.onLoad = e => {
         const img = e.target;
         if (!(img instanceof HTMLImageElement) || !img.dataset.page) return;
+        clearRetry(state, img);
         img.classList.add('is-loaded');
         call('OnPageMeasured', parseInt(img.dataset.page, 10), img.naturalWidth, img.naturalHeight);
         // Al cargarse páginas por encima del salto la columna crece: se vuelve a dejar la página pedida arriba
         if (state.cascade && state.jump) {
             if (performance.now() > state.jump.until) state.jump = null;
-            else placePage(state, state.jump.page);
+            else placePage(state, state.jump.page, state.jump.fraction);
         }
     };
+
+    state.onError = e => {
+        if (e.target instanceof HTMLImageElement && e.target.dataset.page) scheduleRetry(state, e.target);
+    };
+    state.onOnline = () => retryPages(container);
 
     state.onScroll = () => {
         if (!state.cascade || state.scrollFrame) return;
@@ -175,6 +191,8 @@ export function init(container, dotnet) {
     container.addEventListener('pointercancel', state.onPointerCancel);
     container.addEventListener('wheel', state.onWheel, { passive: false });
     container.addEventListener('load', state.onLoad, true);
+    container.addEventListener('error', state.onError, true);
+    window.addEventListener('online', state.onOnline);
     stage.addEventListener('scroll', state.onScroll, { passive: true });
     window.addEventListener('keydown', state.onKey);
     window.addEventListener('resize', state.onResize);
@@ -185,9 +203,49 @@ export function init(container, dotnet) {
     // Imágenes que ya estaban en caché y se cargaron antes de escuchar
     container.querySelectorAll('img[data-page]').forEach(img => {
         if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
+        else if (img.complete) scheduleRetry(state, img); // falló antes de escuchar
         if (img.complete && img.naturalWidth) call('OnPageMeasured', parseInt(img.dataset.page, 10), img.naturalWidth, img.naturalHeight);
     });
     return { width: window.innerWidth, height: window.innerHeight };
+}
+
+function clearRetry(state, img) {
+    const retry = state.retries.get(img);
+    if (retry) clearTimeout(retry.timer);
+    state.retries.delete(img);
+    img.classList.remove('is-failed');
+}
+
+function reload(img) {
+    const src = img.getAttribute('src');
+    if (!src) return;
+    img.removeAttribute('src');
+    img.setAttribute('src', src);
+}
+
+function scheduleRetry(state, img) {
+    if (state.disposed) return;
+    // Las imágenes de páginas que ya no están en pantalla no se siguen pidiendo
+    for (const [other, r] of state.retries) if (!other.isConnected) { clearTimeout(r.timer); state.retries.delete(other); }
+    const retry = state.retries.get(img) || { count: 0, timer: null };
+    clearTimeout(retry.timer);
+    img.classList.add('is-failed');
+    const delay = RETRY_MS[Math.min(retry.count, RETRY_MS.length - 1)];
+    retry.count++;
+    retry.timer = setTimeout(() => { if (!state.disposed && img.isConnected) reload(img); }, delay);
+    state.retries.set(img, retry);
+}
+
+/** Vuelve la conexión: se piden ya las páginas que fallaron, sin esperar a su reintento. */
+export function retryPages(container) {
+    const state = states.get(container);
+    if (!state) return;
+    for (const [img, retry] of state.retries) {
+        clearTimeout(retry.timer);
+        retry.count = 0;
+        if (img.isConnected) reload(img);
+        else state.retries.delete(img);
+    }
 }
 
 /** Al cambiar de página: sin zoom y arriba del todo. */
@@ -252,6 +310,10 @@ export function dispose(container) {
     state.disposed = true;
     clearTimeout(state.tapTimer);
     cancelAnimationFrame(state.scrollFrame);
+    state.retries.forEach(r => clearTimeout(r.timer));
+    state.retries.clear();
+    container.removeEventListener('error', state.onError, true);
+    window.removeEventListener('online', state.onOnline);
     state.stage.removeEventListener('scroll', state.onScroll);
     container.removeEventListener('pointerdown', state.onPointerDown);
     container.removeEventListener('pointermove', state.onPointerMove);
@@ -293,13 +355,16 @@ function cascadePages(state) {
     return state.stage.querySelectorAll('.pr-strip img[data-page]');
 }
 
-function placePage(state, page) {
+function placePage(state, page, fraction = 0) {
     const img = state.stage.querySelector(`.pr-strip img[data-page="${page}"]`);
     if (!img) return;
     // La columna es hija directa del escenario (posicionado): offsetTop ya es la distancia desde arriba del todo.
     // Se descuenta el hueco de arriba de la columna para que la página no quede bajo la barra.
     const pad = parseFloat(getComputedStyle(img.parentElement).paddingTop) || 0;
-    state.stage.scrollTop = page <= 0 ? 0 : Math.max(0, img.offsetTop - pad);
+    // fraction: punto de la página que se estaba leyendo (a la altura del primer tercio de la pantalla)
+    state.stage.scrollTop = fraction > 0
+        ? Math.max(0, img.offsetTop + fraction * img.offsetHeight - state.stage.clientHeight * 0.3)
+        : page <= 0 ? 0 : Math.max(0, img.offsetTop - pad);
     reportScroll(state);
 }
 
@@ -312,6 +377,8 @@ function reportScroll(state) {
     const last = state.stage.scrollTop + state.stage.clientHeight >= state.stage.scrollHeight - 2
         ? pages.length - 1
         : pageAt(pages, rect.bottom - 1);
+    const box = pages[first].getBoundingClientRect();
+    if (box.height > 0) state.fraction = clamp((rect.top + rect.height * 0.3 - box.top) / box.height, 0, 1);
     if (first === state.first && last === state.last) return;
     state.first = first;
     state.last = last;

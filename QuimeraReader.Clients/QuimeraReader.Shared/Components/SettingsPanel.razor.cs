@@ -34,15 +34,10 @@ public partial class SettingsPanel : ComponentBase
     private string _outgoingLibraryPath = "/library";
     private bool _serverSettingsLoaded;
     private string _ingestionMode = "Move";
-    private string _openAiKey = string.Empty;
+    private readonly WhisperSettingsValues _whisper = new();
     private string _googleBooksKey = string.Empty;
     private string _hardcoverKey = string.Empty;
     private bool _hardcoverSyncEnabled = false;
-    private string _whisperModelPath = "ggml-base.bin";
-    private string _whisperMode = "LocalServer";
-    private string _openAiEndpoint = "https://api.openai.com/v1/";
-    private bool _isDownloadingWhisper = false;
-    private bool _isWhisperDownloaded = false;
 
     private bool IsMobileClient => ServerConfig?.GetType().Name.Contains("Mobile", StringComparison.OrdinalIgnoreCase) == true;
     // La página ya es solo para administradores (AdminOnly): el admin gestiona el servidor (plugins incluidos) desde
@@ -67,12 +62,6 @@ public partial class SettingsPanel : ComponentBase
     };
 
     private void HandleLanguageChanged() => _ = InvokeAsync(StateHasChanged);
-
-    private List<OptionItem> _whisperModes => new()
-    {
-        new OptionItem { Text = TranslationService["Settings_WhisperModeLocal"], Value = "LocalServer" },
-        new OptionItem { Text = TranslationService["Settings_WhisperModeExternal"], Value = "ExternalApi" }
-    };
 
     private void OnForceOfflineChanged(bool value)
     {
@@ -113,27 +102,19 @@ public partial class SettingsPanel : ComponentBase
             if (settings.TryGetValue("IncomingScanFolder", out var incoming)) _libraryRootPath = incoming;
             if (settings.TryGetValue("LibraryRootPath", out var outgoing)) _outgoingLibraryPath = outgoing;
             if (settings.TryGetValue("IngestionMode", out var mode)) _ingestionMode = mode;
-            if (settings.TryGetValue("OpenAIApiKey", out var openai)) _openAiKey = openai;
+            _whisper.Load(settings);
             if (settings.TryGetValue("GoogleBooksApiKey", out var gbooks)) _googleBooksKey = gbooks;
             if (settings.TryGetValue("HardcoverApiKey", out var hardcover)) _hardcoverKey = hardcover;
             if (settings.TryGetValue("HardcoverSyncEnabled", out var hSync)) _hardcoverSyncEnabled = bool.TryParse(hSync, out var b) && b;
-            if (settings.TryGetValue("WhisperModelPath", out var whisper)) _whisperModelPath = whisper;
-            if (settings.TryGetValue("WhisperMode", out var wMode)) _whisperMode = wMode;
-            if (settings.TryGetValue("OpenAIEndpoint", out var wEndpoint)) _openAiEndpoint = wEndpoint;
             _serverSettingsLoaded = true;
-
-            if (ShowServerAdminTabs)
-            {
-                _isWhisperDownloaded = await SettingsService.CheckWhisperModelStatusAsync();
-                _pluginStatus = await SettingsService.GetPluginStatusAsync();
-            }
         }
         catch (Exception ex)
         {
             if (!IsMobileClient)
             {
-                ShowMessage(TranslationService.Format("Settings_LoadError", ex.Message), false);
+                ShowMessage(TranslationService.Format("Settings_LoadError", TranslationService.ReportError(ex)), false);
             }
+            else ClientLog.Swallowed(ex, "Cargar los ajustes del servidor");
         }
         finally
         {
@@ -197,7 +178,7 @@ public partial class SettingsPanel : ComponentBase
                 }
             }
         }
-        catch { }
+        catch (Exception ignored) { ClientLog.Swallowed(ignored, "Consultar el estado del escaneo"); }
     }
 
     public void Dispose()
@@ -225,19 +206,16 @@ public partial class SettingsPanel : ComponentBase
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "IncomingScanFolder", Value = _libraryRootPath });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "LibraryRootPath", Value = _outgoingLibraryPath });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "IngestionMode", Value = _ingestionMode });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "OpenAIApiKey", Value = _openAiKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "GoogleBooksApiKey", Value = _googleBooksKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "HardcoverApiKey", Value = _hardcoverKey });
             await SettingsService.SaveSettingAsync(new SystemSetting { Key = "HardcoverSyncEnabled", Value = _hardcoverSyncEnabled.ToString() });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "WhisperModelPath", Value = _whisperModelPath });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "WhisperMode", Value = _whisperMode });
-            await SettingsService.SaveSettingAsync(new SystemSetting { Key = "OpenAIEndpoint", Value = _openAiEndpoint });
+            foreach (var setting in _whisper.ToSettings()) await SettingsService.SaveSettingAsync(setting);
             
             ShowMessage(TranslationService["Settings_Saved"], true);
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_SaveError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_SaveError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -267,11 +245,13 @@ public partial class SettingsPanel : ComponentBase
         }
 
         // El token es de la sesión en el servidor anterior: con otro servidor hay que volver a entrar
-        if (!ServerAddress.Same(ServerConfig.ServerUrl, found)) ServerConfig.SaveAuthToken(null);
+        var changed = !ServerAddress.Same(ServerConfig.ServerUrl, found);
+        if (changed) ServerConfig.SaveAuthToken(null);
         ServerConfig.SaveServerUrl(found);
         ToastService.ShowSuccess(TranslationService["Settings_ConnectionSuccess"]);
         await Task.Delay(1500);
         _reloading = true;
+        if (changed && NetworkStateService.IsForceOffline) NetworkStateService.SetForceOffline(false);
         NavManager.NavigateTo(NavManager.Uri, forceLoad: true);
     }
 
@@ -279,29 +259,6 @@ public partial class SettingsPanel : ComponentBase
     private bool _reloading;
 
     protected override bool ShouldRender() => !_reloading;
-
-    private async Task DownloadWhisperModelAsync()
-    {
-        _isDownloadingWhisper = true;
-        _message = string.Empty;
-        StateHasChanged();
-        
-        try
-        {
-            await SettingsService.DownloadWhisperModelAsync();
-            _isWhisperDownloaded = true;
-            ShowMessage(TranslationService["Settings_ModelDownloaded"], true);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage(TranslationService.Format("Settings_DownloadError", ex.Message), false);
-        }
-        finally
-        {
-            _isDownloadingWhisper = false;
-            StateHasChanged();
-        }
-    }
 
     private async Task TriggerScanAsync()
     {
@@ -316,7 +273,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_ScanStartError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_ScanStartError", TranslationService.ReportError(ex)), false);
         }
         finally
         {
@@ -336,7 +293,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_ScanCancelError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_ScanCancelError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -349,7 +306,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_MetadataError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_MetadataError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -362,7 +319,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_DuplicatesError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_DuplicatesError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -398,117 +355,11 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_RestoreException", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_RestoreException", TranslationService.ReportError(ex)), false);
         }
         finally
         {
             _isRestoring = false;
-        }
-    }
-
-    private PluginStatus? _pluginStatus;
-    private bool _pluginBusy;
-
-    private async Task ToggleAllowUnsignedAsync(bool allow)
-    {
-        _pluginBusy = true;
-        try
-        {
-            _pluginStatus = await SettingsService.SetAllowUnsignedPluginsAsync(allow) ?? _pluginStatus;
-            ShowMessage(TranslationService[allow ? "Settings_PluginsUnsignedOn" : "Settings_PluginsUnsignedOff"], true);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
-        }
-        finally
-        {
-            _pluginBusy = false;
-        }
-    }
-
-
-    private bool IsPluginDisabled(string id) =>
-        _pluginStatus?.Disabled?.Any(d => d.Equals(id, StringComparison.OrdinalIgnoreCase)) == true;
-
-    private PendingPlugin? PendingFor(string id) =>
-        _pluginStatus?.Pending?.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
-
-    private string PendingText(PendingPlugin pending) => pending.Action == "remove"
-        ? TranslationService["Settings_PluginWillUninstall"]
-        : string.Format(TranslationService["Settings_PluginWillInstall"], pending.Version ?? "");
-
-    private async Task RunPluginActionAsync(Func<Task<PluginStatus?>> action, string successKey)
-    {
-        _pluginBusy = true;
-        try
-        {
-            _pluginStatus = await action() ?? _pluginStatus;
-            ShowMessage(TranslationService[successKey], true);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
-        }
-        finally
-        {
-            _pluginBusy = false;
-        }
-    }
-
-    private Task SetPluginEnabledAsync(PluginInfo plugin, bool enabled) =>
-        RunPluginActionAsync(() => SettingsService.SetPluginEnabledAsync(plugin.Id, enabled),
-            enabled ? "Settings_PluginEnabledSaved" : "Settings_PluginDisabledSaved");
-
-    private Task UninstallPluginAsync(PluginInfo plugin) =>
-        RunPluginActionAsync(() => SettingsService.UninstallPluginAsync(plugin.Id), "Settings_PluginUninstallSaved");
-
-    private Task CancelPendingPluginAsync(string id) =>
-        RunPluginActionAsync(() => SettingsService.CancelPendingPluginAsync(id), "Settings_PluginPendingCancelled");
-
-    private const long MaxPluginPackage = 64L * 1024 * 1024;
-
-    private async Task InstallPluginAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
-    {
-        var file = e.File;
-        if (!file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-        {
-            ShowMessage(TranslationService["Settings_PluginInstallNotZip"], false);
-            return;
-        }
-        await RunPluginActionAsync(async () =>
-        {
-            await using var stream = file.OpenReadStream(MaxPluginPackage);
-            return await SettingsService.InstallPluginAsync(stream, file.Name);
-        }, "Settings_PluginInstallSaved");
-    }
-    // Lo que se está escribiendo en cada ajuste de plugin (clave: proveedor + ajuste)
-    private readonly Dictionary<string, string> _pluginSettingDrafts = new();
-
-    private static string PluginSettingId(PluginSettingInfo s) => $"{s.ProviderId}:{s.Key}";
-
-    private string PluginText(string en, string? es) =>
-        TranslationService.CurrentLanguage.StartsWith("es", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(es) ? es : en;
-
-    private async Task SavePluginSettingAsync(PluginSettingInfo setting, bool clear = false)
-    {
-        if (_pluginStatus == null) return;
-        _pluginBusy = true;
-        try
-        {
-            var value = clear ? "" : _pluginSettingDrafts.GetValueOrDefault(PluginSettingId(setting), "");
-            var settings = await SettingsService.SavePluginSettingAsync(setting.ProviderId, setting.Key, value);
-            _pluginStatus = _pluginStatus with { Settings = settings ?? _pluginStatus.Settings };
-            _pluginSettingDrafts.Remove(PluginSettingId(setting));
-            ShowMessage(TranslationService[clear ? "Settings_PluginSettingCleared" : "Settings_PluginSettingSaved"], true);
-        }
-        catch (Exception ex)
-        {
-            ShowMessage(TranslationService.Format("Settings_PluginsSaveError", ex.Message), false);
-        }
-        finally
-        {
-            _pluginBusy = false;
         }
     }
 
@@ -560,8 +411,8 @@ public partial class SettingsPanel : ComponentBase
                 (blockers.Count > 0 ? "\n" + string.Join("\n", blockers) : "");
             _resetPlanReady = r.GetProperty("canRun").GetBoolean();
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Plan de reinicio cancelado"); }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex)); }
         finally
         {
             _resetBusy = false;
@@ -588,8 +439,8 @@ public partial class SettingsPanel : ComponentBase
             _resetPlanReady = false;
             _resetConfirm = "";
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", ex.Message); }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reinicio cancelado"); }
+        catch (Exception ex) { _resetStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex)); }
         finally
         {
             _resetBusy = false;
@@ -626,10 +477,10 @@ public partial class SettingsPanel : ComponentBase
             int Get(string name) => r.GetProperty(name).GetInt32();
             _coversStatus = TranslationService.Format("Settings_RepairCoversDone", Get("fromEpub"), Get("fromOnline"), Get("notFound"), Get("alreadyOk"), Get("skippedMissingEpub"));
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Reparar portadas cancelado"); }
         catch (Exception ex)
         {
-            _coversStatus = TranslationService.Format("Common_Error", ex.Message);
+            _coversStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex));
         }
         finally
         {
@@ -667,10 +518,10 @@ public partial class SettingsPanel : ComponentBase
                 : TranslationService.Format("Settings_DedupAnalysis", same, missing, Get("transferredUserData"), Get("missingOrphans"), kept, Get("booksWithHash"), Get("totalBooks"));
             _dedupAnalyzed = !apply;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException ignored) { ClientLog.Swallowed(ignored, "Duplicados cancelado"); }
         catch (Exception ex)
         {
-            _dedupStatus = TranslationService.Format("Common_Error", ex.Message);
+            _dedupStatus = TranslationService.Format("Common_Error", TranslationService.ReportError(ex));
         }
         finally
         {
@@ -700,7 +551,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_RestartError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_RestartError", TranslationService.ReportError(ex)), false);
         }
     }
 
@@ -713,7 +564,7 @@ public partial class SettingsPanel : ComponentBase
         }
         catch (Exception ex)
         {
-            ShowMessage(TranslationService.Format("Settings_UpdateError", ex.Message), false);
+            ShowMessage(TranslationService.Format("Settings_UpdateError", TranslationService.ReportError(ex)), false);
         }
     }
 }

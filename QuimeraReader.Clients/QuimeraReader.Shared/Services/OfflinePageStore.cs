@@ -110,8 +110,8 @@ public sealed class FileOfflinePageStore(string directory, ILocalMediaServer? me
         foreach (var file in Directory.GetFiles(directory, $"pages_{bookId}_*").Append(IndexPath(bookId)))
         {
             try { if (File.Exists(file)) File.Delete(file); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException ignored) { ClientLog.Swallowed(ignored, "Borrar las páginas guardadas"); }
+            catch (UnauthorizedAccessException ignored) { ClientLog.Swallowed(ignored, "Borrar las páginas guardadas"); }
         }
         return Task.CompletedTask;
     }

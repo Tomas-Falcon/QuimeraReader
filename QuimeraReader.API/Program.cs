@@ -51,6 +51,8 @@ builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IAppDbContext>(p
 
 // Registrar HttpClient general
 builder.Services.AddHttpClient();
+// Portadas externas: solo direcciones públicas
+builder.Services.AddHttpClient(RemoteImages.ClientName).ConfigurePrimaryHttpMessageHandler(RemoteImages.CreateHandler);
 
 // Inyectar Metadata Providers
 builder.Services.AddHttpClient<IMetadataProvider, GoogleBooksMetadataProvider>()
@@ -68,10 +70,12 @@ var pluginOptions = QuimeraReader.API.Plugins.PluginOptions.FromConfiguration(bu
 builder.Services.AddSingleton(pluginOptions);
 // Plugins incluidos (cómics) y, con QUIMERA_PLUGINS, los de /config/plugins. Aportan formatos de libro, entre otros.
 var pluginCatalog = QuimeraReader.API.Plugins.PluginLoader.Register(builder.Services, pluginOptions, builder.Configuration, dbPath);
+builder.Services.AddSingleton<QuimeraReader.API.Plugins.PluginRepository>();
 builder.Services.AddSingleton<BookFormatRegistry>();
 builder.Services.AddSingleton<LibraryScanState>();
 builder.Services.AddSingleton<AudioAlignmentQueue>();
-builder.Services.AddScoped<EpubScannerService>();
+builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<EpubScannerService>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(RemoteImages.ClientName)));
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddScoped<CoverRepairService>();
 builder.Services.AddScoped<CoverSearchService>();
@@ -83,6 +87,10 @@ builder.Services.AddSingleton<CoverRepairQueue>();
 builder.Services.AddScoped<RatingRefreshService>();
 builder.Services.AddScoped<LibraryResetService>();
 builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IEpubScannerService>(sp => sp.GetRequiredService<EpubScannerService>());
+// Transcripción (Whisper local o API externa). Un trozo de 10 minutos puede tardar mucho en un servidor sin GPU
+builder.Services.AddHttpClient(QuimeraReader.Infrastructure.Services.Transcription.TranscriptionProviderFactory.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(30));
+builder.Services.AddScoped<QuimeraReader.Infrastructure.Services.Transcription.TranscriptionProviderFactory>();
+builder.Services.AddSingleton<QuimeraReader.Infrastructure.Services.Transcription.AudioConverter>();
 builder.Services.AddScoped<AudioAlignmentService>();
 builder.Services.AddScoped<AudioMatchingService>();
 builder.Services.AddScoped<QuimeraReader.Application.Interfaces.IAudioMatchingService>(sp => sp.GetRequiredService<AudioMatchingService>());
@@ -154,12 +162,12 @@ app.UseRateLimiter();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    dbContext.Database.Migrate();
+    await BackupService.MigrateWithSnapshotAsync(dbContext, app.Logger);
     try
     {
         dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;");
     }
-    catch { }
+    catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo ajustar SQLite (WAL): habrá más esperas al leer y escribir a la vez"); }
 
     // Índices que faltaban sobre Books (138k filas): estados de lectura, offline, título (escáner), etc.
     string[] indexSql =
@@ -177,9 +185,9 @@ using (var scope = app.Services.CreateScope())
     };
     foreach (var sql in indexSql)
     {
-        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { Console.WriteLine($"[Startup] No se pudo crear índice: {ex.Message}"); }
+        try { dbContext.Database.ExecuteSqlRaw(sql); } catch (Exception ex) { app.Logger.LogWarning(ex, "No se pudo crear un índice: {Sql}", sql); }
     }
-    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch { }
+    try { dbContext.Database.ExecuteSqlRaw("PRAGMA optimize;"); } catch (Exception ex) { app.Logger.LogDebug(ex, "PRAGMA optimize falló"); }
 }
 
 if (cliMode)
@@ -227,6 +235,8 @@ using (var scope = app.Services.CreateScope())
         app.Logger.LogWarning(ex, "No se pudo guardar qué plugin atiende cada formato");
         formats.SetKnownOwners(current);
     }
+    foreach (var plugin in pluginCatalog.Plugins.Where(p => p.Loaded && p.Error != null))
+        app.Logger.LogWarning("Plugin {Id} cargado con errores: {Error}", plugin.Id, plugin.Error);
 }
 
 // Índices de búsqueda (FTS5): se crean/reconstruyen en segundo plano para no retrasar el arranque
@@ -272,6 +282,9 @@ app.MapHealthChecks("/api/health").AllowAnonymous();
 // reutiliza heurísticamente un shell viejo tras un redeploy al entrar por una ruta profunda.
 // Público: la propia app muestra el login.
 app.MapFallbackToFile("index.html", staticFileOptions).AllowAnonymous();
+// La ruta general no cubre las direcciones con un punto ("/author/J. R. R. Tolkien"): recargar esa página daba 404
+app.MapFallbackToFile("/author/{**name}", "index.html", staticFileOptions).AllowAnonymous();
+app.MapFallbackToFile("/category/{**name}", "index.html", staticFileOptions).AllowAnonymous();
 
 app.Run();
 

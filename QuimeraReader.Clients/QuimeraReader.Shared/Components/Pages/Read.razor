@@ -4,6 +4,7 @@
 @namespace QuimeraReader.Shared.Components.Pages
 @inject QuimeraReader.Shared.Interfaces.ITranslationService TranslationService
 @inject QuimeraReader.Shared.Services.IBookService BookService
+@inject QuimeraReader.Shared.Services.PendingReadingSender PendingReading
 
 <AppPageTitle Text="@TranslationService["Page_Reader"]" />
 
@@ -17,6 +18,10 @@
         <a class="btn btn-outline-primary btn-sm" href="book/@BookId">@TranslationService["Reader_BackToBook"]</a>
     </div>
 }
+else if (_opened?.Conflict is { } conflict)
+{
+    <PositionConflictPrompt Conflict="@conflict" OnChosen="ResolveConflictAsync" />
+}
 else if (_pageBook != null)
 {
     @* Cómics, manga y demás formatos de páginas (plugins con ReaderKind.Pages) *@
@@ -24,7 +29,8 @@ else if (_pageBook != null)
 }
 else if (_resolved)
 {
-    <ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" Opened="@_opened" />
+    @* @key: pasar de un libro a otro sin salir del lector abre uno nuevo; reutilizado seguía mostrando el anterior *@
+    <ReaderPlayer @key="BookId" BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" Opened="@_opened" />
 }
 
 @code {
@@ -58,9 +64,12 @@ else if (_resolved)
         _unavailable = null;
         _opened = null;
         var book = BookService.GetCachedBook(BookId);
-        if (!Listen && book?.Reader != "epub")
+        // Con lectura de aquí sin sincronizar hay que compararla con la del servidor antes de abrir
+        if ((!Listen && book?.Reader != "epub") || PendingReading.HasUnsentPosition(BookId))
         {
             _opened = await BookService.GetBookForReadingAsync(BookId);
+            // "Volver a leer" ya dice por dónde: desde el principio, en este dispositivo
+            if (FromStart && _opened.Conflict is { } conflict) await ResolveConflictAsync(true, conflict);
             book = _opened.Book;
             _fromDevice = _opened.FromDevice;
         }
@@ -69,5 +78,16 @@ else if (_resolved)
         _unavailable = book?.IsUnavailable == true && !Listen ? book : null;
         _resolvedFor = BookId;
         _resolved = true;
+    }
+
+    private Task ResolveConflictAsync(bool keepHere) => _opened?.Conflict is { } conflict ? ResolveConflictAsync(keepHere, conflict) : Task.CompletedTask;
+
+    private async Task ResolveConflictAsync(bool keepHere, QuimeraReader.Shared.Services.PositionConflict conflict)
+    {
+        await PendingReading.ResolveConflictAsync(conflict, keepHere);
+        // Se vuelve a pedir: así trae también la posición del audio del lado elegido
+        _opened = (await BookService.GetBookForReadingAsync(BookId)) with { Conflict = null };
+        if (_pageBook != null) _pageBook = _opened.Book ?? _pageBook;
+        _fromDevice = _opened.FromDevice;
     }
 }

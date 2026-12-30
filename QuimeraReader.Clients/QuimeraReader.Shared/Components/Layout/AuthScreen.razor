@@ -6,8 +6,8 @@
 @inject ToastService ToastService
 
 @* Pantallas sin sesión: configuración inicial (primer admin), inicio de sesión y cambio obligatorio de contraseña *@
-<div class="d-flex align-items-center justify-content-center vh-100 qr-auth-screen p-3">
-    <div class="card p-4 qr-auth-card shadow-lg">
+<div class="d-flex align-items-center justify-content-center qr-auth-screen p-3">
+    <div class="qr-card qr-auth-card">
         <div class="qr-auth-lang">
             <label class="visually-hidden" for="qr-auth-lang">@TranslationService["Settings_InterfaceLanguage"]</label>
             <i class="bi bi-translate" aria-hidden="true"></i>
@@ -20,32 +20,32 @@
         </div>
         @if (Auth.Status == AuthStatus.SetupRequired)
         {
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_SetupTitle"]</h3>
-            <p class="text-center small text-muted mb-4">@TranslationService["Auth_SetupDesc"]</p>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_SetupTitle"]</h1>
+            <p class="text-center qr-muted mb-4">@TranslationService["Auth_SetupDesc"]</p>
             <form @onsubmit="SetupAsync" @onsubmit:preventDefault>
-                <label class="form-label small fw-bold" for="qr-setup-code">@TranslationService["Auth_SetupCode"]</label>
+                <label class="qr-label" for="qr-setup-code">@TranslationService["Auth_SetupCode"]</label>
                 <input id="qr-setup-code" name="setup-code" class="form-control mb-3" @bind="_code" autocomplete="one-time-code" disabled="@_busy" />
-                <label class="form-label small fw-bold" for="qr-setup-user">@TranslationService["Auth_UserName"]</label>
+                <label class="qr-label" for="qr-setup-user">@TranslationService["Auth_UserName"]</label>
                 <input id="qr-setup-user" name="username" type="text" class="form-control mb-3" @bind="_userName" autocomplete="username" disabled="@_busy" />
-                <label class="form-label small fw-bold" for="qr-setup-pass">@TranslationService["Auth_Password"]</label>
+                <label class="qr-label" for="qr-setup-pass">@TranslationService["Auth_Password"]</label>
                 <input id="qr-setup-pass" name="new-password" type="password" class="form-control mb-1" @bind="_password" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@_busy" />
                 <PasswordStrength Password="@_password" />
-                <label class="form-label small fw-bold" for="qr-setup-pass2">@TranslationService["Auth_ConfirmPassword"]</label>
+                <label class="qr-label" for="qr-setup-pass2">@TranslationService["Auth_ConfirmPassword"]</label>
                 <input id="qr-setup-pass2" name="confirm-password" type="password" class="form-control mb-4" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
                 @Submit(TranslationService["Auth_SetupCreate"])
             </form>
         }
         else if (Auth.Status == AuthStatus.MustChangePassword)
         {
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_ChangePasswordTitle"]</h3>
-            <p class="text-center small text-muted mb-4">@TranslationService["Auth_ChangePasswordDesc"]</p>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_ChangePasswordTitle"]</h1>
+            <p class="text-center qr-muted mb-4">@TranslationService["Auth_ChangePasswordDesc"]</p>
             <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
-                <label class="form-label small fw-bold" for="qr-cp-current">@TranslationService["Auth_CurrentPassword"]</label>
+                <label class="qr-label" for="qr-cp-current">@TranslationService["Auth_CurrentPassword"]</label>
                 <input id="qr-cp-current" name="current-password" type="password" class="form-control mb-3" @bind="_password" autocomplete="current-password" disabled="@_busy" />
-                <label class="form-label small fw-bold" for="qr-cp-new">@TranslationService["Auth_NewPassword"]</label>
+                <label class="qr-label" for="qr-cp-new">@TranslationService["Auth_NewPassword"]</label>
                 <input id="qr-cp-new" name="new-password" type="password" class="form-control mb-1" @bind="_newPassword" @bind:event="oninput" autocomplete="new-password" minlength="@AuthStateService.MinPasswordLength" disabled="@_busy" />
                 <PasswordStrength Password="@_newPassword" />
-                <label class="form-label small fw-bold" for="qr-cp-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
+                <label class="qr-label" for="qr-cp-confirm">@TranslationService["Auth_ConfirmPassword"]</label>
                 <input id="qr-cp-confirm" name="confirm-password" type="password" class="form-control mb-4" @bind="_confirm" autocomplete="new-password" disabled="@_busy" />
                 @Submit(TranslationService["Auth_ChangePassword"])
             </form>
@@ -53,12 +53,12 @@
         }
         else
         {
-            <h3 class="mb-3 text-center fw-bold">@TranslationService["Auth_Title"]</h3>
-            <p class="text-center small text-muted mb-4">@TranslationService["Auth_Desc"]</p>
+            <h1 class="qr-page-title justify-content-center text-center">@TranslationService["Auth_Title"]</h1>
+            <p class="text-center qr-muted mb-4">@TranslationService["Auth_Desc"]</p>
             <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
-                <label class="form-label small fw-bold" for="qr-login-user">@TranslationService["Auth_UserName"]</label>
+                <label class="qr-label" for="qr-login-user">@TranslationService["Auth_UserName"]</label>
                 <input id="qr-login-user" name="username" type="text" class="form-control mb-3" @bind="_userName" autocomplete="username" disabled="@_busy" />
-                <label class="form-label small fw-bold" for="qr-login-pass">@TranslationService["Auth_Password"]</label>
+                <label class="qr-label" for="qr-login-pass">@TranslationService["Auth_Password"]</label>
                 <input id="qr-login-pass" name="password" type="password" class="form-control mb-4" @bind="_password" autocomplete="current-password" disabled="@_busy" />
                 @Submit(TranslationService["Auth_Login"])
             </form>
