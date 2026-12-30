@@ -360,5 +360,6 @@ jobs:
             ./release-assets/*.zip
             ./release-assets/*.tar.gz
             ./release-assets/*-update.json
+            ./release-assets/plugins.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
