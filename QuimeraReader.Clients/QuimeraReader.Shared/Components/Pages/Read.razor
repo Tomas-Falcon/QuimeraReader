@@ -29,7 +29,8 @@ else if (_pageBook != null)
 }
 else if (_resolved)
 {
-    <ReaderPlayer BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" Opened="@_opened" />
+    @* @key: pasar de un libro a otro sin salir del lector abre uno nuevo; reutilizado seguía mostrando el anterior *@
+    <ReaderPlayer @key="BookId" BookId="@BookId" FromStart="@FromStart" OpenInAudioMode="@Listen" Opened="@_opened" />
 }
 
 @code {

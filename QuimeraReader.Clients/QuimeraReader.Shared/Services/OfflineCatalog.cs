@@ -5,6 +5,12 @@ namespace QuimeraReader.Shared.Services;
 /// <summary>Reglas para armar las listas sin conexión con lo último que mandó el servidor y lo descargado.</summary>
 public static class OfflineCatalog
 {
+    /// <summary>
+    /// La copia del dispositivo tiene algo que leer. De un cómic se guardan sus páginas y no el archivo: sin mirar el
+    /// visor, su ficha decía "Archivo no disponible" sin conexión aunque estuviera descargado.
+    /// </summary>
+    public static bool HasReadingFile(string? epubPath, string? reader) => !string.IsNullOrEmpty(epubPath) || reader == "pages";
+
     public static bool Matches(Book book, string? search, string? readingStatus, string? author, string? category, IReadOnlyCollection<string>? categories)
     {
         static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

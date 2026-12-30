@@ -55,6 +55,14 @@ public sealed class OfflineStorageTests : IDisposable
         Directory.GetFiles(_directory).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("/data/epub_1.epub", "epub", true)]
+    [InlineData("", "pages", true)] // un cómic guarda páginas, no el archivo
+    [InlineData("", "epub", false)] // solo audiolibro
+    [InlineData(null, null, false)]
+    public void A_downloaded_comic_can_be_opened_from_its_page(string? epubPath, string? reader, bool expected) =>
+        OfflineCatalog.HasReadingFile(epubPath, reader).Should().Be(expected);
+
     [Fact]
     public void Finishing_a_book_offline_moves_it_between_lists()
     {

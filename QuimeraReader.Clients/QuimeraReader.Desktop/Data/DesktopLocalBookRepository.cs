@@ -84,7 +84,7 @@ public class DesktopLocalBookRepository : ILocalBookRepository
             }).ToList(),
             IsAligned = domainBook.SyncMap != null && !string.IsNullOrEmpty(domainBook.SyncMap.SyncMapJson),
             HasCover = !string.IsNullOrEmpty(domainBook.CoverImagePath),
-            HasEpub = !string.IsNullOrEmpty(domainBook.EpubFilePath),
+            HasEpub = OfflineCatalog.HasReadingFile(domainBook.EpubFilePath, _dbContext.Entry(domainBook).Property<string?>(LocalBookColumns.Reader).CurrentValue),
             HasAudio = domainBook.AudioTracks != null && domainBook.AudioTracks.Any(),
             IsAvailableOffline = domainBook.IsAvailableOffline,
             CurrentEpubCfi = domainBook.CurrentEpubCfi,

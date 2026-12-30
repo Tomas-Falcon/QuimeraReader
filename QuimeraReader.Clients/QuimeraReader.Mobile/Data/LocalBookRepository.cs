@@ -76,7 +76,7 @@ public class LocalBookRepository : ILocalBookRepository
             LocalEpubPath = domainBook.EpubFilePath,
             LocalAudioPath = firstAudioPath,
             HasCover = !string.IsNullOrEmpty(domainBook.CoverImagePath),
-            HasEpub = !string.IsNullOrEmpty(domainBook.EpubFilePath),
+            HasEpub = OfflineCatalog.HasReadingFile(domainBook.EpubFilePath, _dbContext.Entry(domainBook).Property<string?>(LocalBookColumns.Reader).CurrentValue),
             HasAudio = orderedTracks.Any(),
             IsAligned = domainBook.SyncMap != null && !string.IsNullOrEmpty(domainBook.SyncMap.SyncMapJson),
             IsAvailableOffline = domainBook.IsAvailableOffline,
