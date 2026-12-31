@@ -41,6 +41,17 @@ public class ServerReachabilityTests
     }
 
     [Fact]
+    public async Task A_request_cut_because_the_server_was_given_up_does_not_wait_for_another_probe()
+    {
+        // La red del dispositivo se fue mientras se comprobaba el servidor: la comprobación aún tardaría
+        using var server = new ServerReachability(async token => { await Task.Delay(Timeout.Infinite, token); return true; }, Fast);
+        var request = server.GuardAsync(NeverAnswers);
+        server.MarkDown();
+
+        await FluentActions.Awaiting(() => request.WaitAsync(TimeSpan.FromSeconds(3))).Should().ThrowAsync<ServerUnreachableException>();
+    }
+
+    [Fact]
     public async Task While_down_requests_do_not_even_go_out()
     {
         using var server = new ServerReachability(_ => Task.FromResult(false), Fast);

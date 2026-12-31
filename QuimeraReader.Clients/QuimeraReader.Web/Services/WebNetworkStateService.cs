@@ -8,10 +8,13 @@ namespace QuimeraReader.Web.Services
     {
         private readonly IJSRuntime _jsRuntime;
         private bool _initialized;
+        private const string ForceOfflineKey = "quimera_force_offline";
 
         public WebNetworkStateService(IJSRuntime jsRuntime, ServerReachability reachability) : base(reachability)
         {
             _jsRuntime = jsRuntime;
+            try { IsForceOffline = (_jsRuntime as IJSInProcessRuntime)?.Invoke<string?>("localStorage.getItem", ForceOfflineKey) == "1"; }
+            catch (JSException ex) { QuimeraReader.Shared.ClientLog.Swallowed(ex, "Leer el modo sin conexión"); }
         }
 
         public override async Task InitializeAsync()
@@ -19,14 +22,22 @@ namespace QuimeraReader.Web.Services
             if (_initialized) return;
             _initialized = true;
 
-            if (!await _jsRuntime.InvokeAsync<bool>("window.quimeraNetwork.isOnline")) Reachability.MarkDown();
+            if (!await _jsRuntime.InvokeAsync<bool>("window.quimeraNetwork.startedOnline")) Reachability.MarkDown();
             await _jsRuntime.InvokeVoidAsync("window.quimeraNetwork.registerListener", DotNetObjectReference.Create(this));
         }
 
         [JSInvokable]
         public void OnNetworkStateChangedJS(bool isOnline) => DeviceNetworkChanged(isOnline);
 
-        // En la web dura lo que la pestaña
-        protected override void SaveForceOffline(bool forceOffline) { }
+        protected override void SaveForceOffline(bool forceOffline)
+        {
+            var js = _jsRuntime as IJSInProcessRuntime;
+            try
+            {
+                if (forceOffline) js?.InvokeVoid("localStorage.setItem", ForceOfflineKey, "1");
+                else js?.InvokeVoid("localStorage.removeItem", ForceOfflineKey);
+            }
+            catch (JSException ex) { QuimeraReader.Shared.ClientLog.Swallowed(ex, "Guardar el modo sin conexión"); }
+        }
     }
 }

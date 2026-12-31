@@ -162,7 +162,8 @@ public sealed class ServerReachability : IDisposable
             }
             catch (Exception ex) when (IsConnectionFailure(ex) && !cancellationToken.IsCancellationRequested)
             {
-                if (attempt > 0 || !await CheckAsync()) throw new ServerUnreachableException(ex);
+                // Cortada porque ya se dio al servidor por caído: preguntar otra vez serían otros 4 s de espera
+                if (attempt > 0 || down.IsCancellationRequested || !await CheckAsync()) throw new ServerUnreachableException(ex);
             }
         }
     }

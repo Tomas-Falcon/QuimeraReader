@@ -18,9 +18,9 @@ builder.Services.AddScoped(sp =>
     { BaseAddress = new Uri(apiBaseUrl), Timeout = TimeSpan.FromSeconds(25) };
 });
 builder.Services.AddScoped<AuthStateService>();
-// Lo último que mandó el servidor: en la web dura lo que la pestaña
 builder.Services.AddScoped(sp => new ServerReachability(ServerProbe.Create(() => apiBaseUrl)));
-builder.Services.AddScoped<IResponseCache, MemoryResponseCache>();
+// Lo último que mandó el servidor, para abrir sin conexión
+builder.Services.AddScoped<IResponseCache, QuimeraReader.Web.Services.WebResponseCache>();
 // Lo hecho sin conexión sobrevive a cerrar la pestaña
 builder.Services.AddScoped(sp =>
 {

@@ -42,6 +42,7 @@ Si hoy usas una app para audiolibros (como Audiobookshelf) y otra para ebooks (c
 - **Sagas y universos:** las sagas salen del EPUB; los universos agrupan sagas y libros sueltos y los creas tú. Una saga equivocada se corrige a mano: puedes renombrarla o fusionarla, agrupar capítulos sueltos en un tomo y enlazar ediciones del mismo libro.
 - **Compartir con QuimeraReader (Android):** envía libros, cómics o audiolibros a la app desde el menú de compartir de cualquier otra; sin conexión se guardan y se suben al volver.
 - **Sin conexión:** descarga libros, cómics, portadas y audio en la web y en las apps; el progreso se sincroniza al volver (gana la lectura más reciente).
+- **La web se instala como app:** desde Chrome, Edge o Safari (*Añadir a pantalla de inicio*) abre sin conexión, con tu biblioteca y los libros descargados, y se actualiza sola con el servidor. Los navegadores solo lo permiten con `https` (o en `localhost`); por `http` funciona como una página normal.
 - **Varias cuentas:** roles Administrador y Lector, progreso, estado y notas por usuario, e invitados temporales.
 - **Mantenimiento:** auditoría de archivos perdidos, detección y fusión de duplicados, reparación de portadas, copias de seguridad y restauración.
 - **Sincronización con Hardcover** de los libros leídos.

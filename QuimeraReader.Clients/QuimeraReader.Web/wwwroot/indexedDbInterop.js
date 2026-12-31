@@ -33,6 +33,36 @@ function revokeUrls(prefix) {
     }
 }
 
+/** Cambia el registro de archivos de un libro dentro de una transacción. */
+async function updateFiles(bookId, change) {
+    const db = await getDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('book_files', 'readwrite');
+        const store = tx.objectStore('book_files');
+        const getReq = store.get(bookId);
+        getReq.onsuccess = () => {
+            const data = getReq.result || { id: bookId };
+            change(data);
+            store.put(data);
+        };
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+}
+
+/** Safari a veces no sabe guardar un Blob ("Error preparing Blob/File data…"): entonces se guardan sus bytes. */
+async function storeBlob(bookId, field, blob) {
+    try {
+        await updateFiles(bookId, data => { data[field] = blob; });
+    } catch (e) {
+        if (e && e.name === 'QuotaExceededError') throw e;
+        const bytes = await blob.arrayBuffer();
+        await updateFiles(bookId, data => { data[field] = { bytes: bytes, type: blob.type }; });
+    }
+}
+
+const toBlob = stored => stored instanceof Blob ? stored : new Blob([stored.bytes], { type: stored.type });
+
 window.quimeraIndexedDb = {
     /** Libera las URL blob: de un libro (al salir del lector). Sin bookId, todas. */
     releaseFileUrls: function(bookId) {
@@ -84,53 +114,24 @@ window.quimeraIndexedDb = {
         });
     },
 
-        downloadFileToDb: async function(bookId, fileType, url) {
+    downloadFileToDb: async function(bookId, fileType, url) {
         if (!url || url.startsWith('blob:')) return url;
         revokeUrls(bookId + ':' + fileType);
         try {
             const response = await fetch(url);
-            if (!response.ok) return url; // Fallback to original url if failed
-            const blob = await response.blob();
-            
-            const db = await getDb();
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction('book_files', 'readwrite');
-                const store = tx.objectStore('book_files');
-                const getReq = store.get(bookId);
-                
-                getReq.onsuccess = () => {
-                    const data = getReq.result || { id: bookId };
-                    data[fileType] = blob;
-                    
-                    const putReq = store.put(data);
-                    putReq.onsuccess = () => resolve('blob:' + bookId + ':' + fileType);
-                    putReq.onerror = () => reject(putReq.error);
-                };
-                getReq.onerror = () => reject(getReq.error);
-            });
+            if (!response.ok) return url; // la URL original = no se descargó
+            await storeBlob(bookId, fileType, await response.blob());
+            return 'blob:' + bookId + ':' + fileType;
         } catch (e) {
             console.error('Error downloading to indexeddb', e);
             return url;
         }
     },
+
     saveFile: async function(bookId, fileType, arrayBuffer, mimeType) {
         revokeUrls(bookId + ':' + fileType); // la URL anterior apuntaba al archivo viejo
-        const db = await getDb();
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction('book_files', 'readwrite');
-            const store = tx.objectStore('book_files');
-            const getReq = store.get(bookId);
-            
-            getReq.onsuccess = () => {
-                const data = getReq.result || { id: bookId };
-                data[fileType] = new Blob([arrayBuffer], { type: mimeType });
-                
-                const putReq = store.put(data);
-                putReq.onsuccess = () => resolve(true);
-                putReq.onerror = () => reject(putReq.error);
-            };
-            getReq.onerror = () => reject(getReq.error);
-        });
+        await storeBlob(bookId, fileType, new Blob([arrayBuffer], { type: mimeType }));
+        return true;
     },
 
     getFileUrl: async function(bookId, fileType) {
@@ -147,7 +148,7 @@ window.quimeraIndexedDb = {
                     const key = bookId + ':' + fileType;
                     const cached = objectUrls.get(key);
                     if (cached) { resolve(cached); return; }
-                    const url = URL.createObjectURL(request.result[fileType]);
+                    const url = URL.createObjectURL(toBlob(request.result[fileType]));
                     objectUrls.set(key, url);
                     resolve(url);
                 } else {
@@ -207,7 +208,7 @@ window.quimeraIndexedDb = {
                     if (!blob) { resolve(null); return; }
                     const key = bookId + ':page' + i;
                     let url = objectUrls.get(key);
-                    if (!url) { url = URL.createObjectURL(blob); objectUrls.set(key, url); }
+                    if (!url) { url = URL.createObjectURL(toBlob(blob)); objectUrls.set(key, url); }
                     urls.push(url);
                 }
                 resolve({ index: data.pagesIndex, urls: urls });
@@ -274,8 +275,67 @@ window.quimeraNetwork = {
     isOnline: function() {
         return navigator.onLine;
     },
+    /** false si no hay red o si la página salió del dispositivo porque el servidor no contestó (service worker). */
+    startedOnline: function() {
+        return navigator.onLine && document.documentElement.dataset.server !== 'down';
+    },
     registerListener: function(dotNetRef) {
         window.addEventListener('online', () => dotNetRef.invokeMethodAsync('OnNetworkStateChangedJS', true));
         window.addEventListener('offline', () => dotNetRef.invokeMethodAsync('OnNetworkStateChangedJS', false));
     }
 };
+
+// Últimas respuestas del servidor (WebResponseCache). Base aparte: no obliga a migrar la de los libros.
+window.quimeraResponseCache = (() => {
+    const STORE = 'responses';
+    const MAX_ENTRIES = 600, MAX_BYTES = 60 * 1024 * 1024, PRUNE_EVERY = 40;
+    let opening = null, writes = 0;
+
+    const open = () => opening ??= new Promise((resolve, reject) => {
+        const request = indexedDB.open('QuimeraReaderCache', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'key' }).createIndex('at', 'at');
+        request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = () => { db.close(); opening = null; };
+            db.onclose = () => { opening = null; }; // iOS la cierra con la app en segundo plano
+            resolve(db);
+        };
+        request.onerror = () => { opening = null; reject(request.error); };
+    });
+
+    const run = async (mode, action) => {
+        const db = await open();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, mode);
+            const request = action(tx.objectStore(STORE));
+            tx.oncomplete = () => resolve(request?.result);
+            tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+    };
+
+    // Fuera las menos recientes hasta quedar dentro de los límites
+    const prune = () => run('readwrite', store => {
+        let count = 0, bytes = 0;
+        store.index('at').openCursor(null, 'prev').onsuccess = e => {
+            const cursor = e.target.result;
+            if (!cursor) return;
+            count++; bytes += cursor.value.body.byteLength;
+            if (count > MAX_ENTRIES || bytes > MAX_BYTES) cursor.delete();
+            cursor.continue();
+        };
+    });
+
+    return {
+        get: async key => (await run('readonly', store => store.get(key)))?.body ?? null,
+        set: async (key, body) => {
+            await run('readwrite', store => store.put({ key, body, at: Date.now() }));
+            if (++writes % PRUNE_EVERY === 0) await prune();
+        },
+        remove: key => run('readwrite', store => store.delete(key)).then(() => { }),
+        /** Al cambiar de usuario. Las portadas las guarda el service worker. */
+        clear: async () => {
+            if ('caches' in window) caches.delete('qr-covers').catch(() => { });
+            await run('readwrite', store => store.clear());
+        }
+    };
+})();

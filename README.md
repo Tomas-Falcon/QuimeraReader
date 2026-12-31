@@ -68,6 +68,7 @@ QuimeraReader.slnx
 - **Two Ingestion Modes:** *Move* copies books into `/library`; *Leave in place* (for torrent folders) keeps the EPUB in `/media` and links it from `/library`.
 - **Share with QuimeraReader (Android):** send books, comics or audiobooks to the app from any other app's share menu; without a connection they are kept and uploaded when it returns.
 - **Offline Reading:** books, comics, covers and audio can be downloaded to the web, Android and desktop apps and progress syncs back (the most recent reading wins).
+- **Installable web app:** install the web client from the browser (Chrome, Edge, or Safari's *Add to Home Screen*) and it opens without a connection, with your library and the books you downloaded, and updates itself with the server. Browsers only allow this over `https` (or on `localhost`); over plain `http` it works as a normal web page.
 - **System Health Checks:** Built-in health monitoring endpoint (`/api/health`) reporting the real-time status of the database and disk storage.
 - **Hardcover Sync:** Automatically sync your read books with your Hardcover.app library.
 - **Maintenance Engine** (Settings → Tasks/System): missing-file audit, content-hash duplicate detection and merging, cover repair, JSON/ZIP backups and restore, database snapshots, and a full library reset that keeps user data.

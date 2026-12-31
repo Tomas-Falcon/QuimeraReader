@@ -70,6 +70,24 @@ public class PendingReadingSenderTests
     }
 
     [Fact]
+    public async Task What_was_read_offline_is_sent_after_closing_and_reopening_the_browser()
+    {
+        using var server = new ServerReachability(_ => Task.FromResult(true), Fast);
+        string? stored = null;
+        PendingReading Open() => new(() => stored, json => stored = json);
+        var before = Open();
+        before.SetKnown(User, 15, null);
+        before.AddPosition(User, 15, Page(8));
+
+        var reopened = Open();
+        var handler = new Handler((_, _) => Task.FromResult(HttpStatusCode.OK));
+        await Sender(handler, reopened, server).FlushAsync();
+
+        reopened.Positions(User).Should().BeEmpty();
+        handler.Calls.Should().Be(2, "se mira lo del servidor y luego se envía");
+    }
+
+    [Fact]
     public async Task Without_server_it_is_kept_and_the_connection_marked_as_down_so_its_return_sends_it()
     {
         var up = false;

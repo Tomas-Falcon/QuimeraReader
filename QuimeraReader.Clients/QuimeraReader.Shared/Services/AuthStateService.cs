@@ -132,7 +132,7 @@ public sealed class AuthStateService
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             var status = await _http.GetFromJsonAsync<StatusResponse>("api/auth/status", timeout.Token);
-            if (status == null) { Set(AuthStatus.Offline, User); return; }
+            if (status == null) { SetUnreachable(); return; }
             PublicAccess = status.PublicAccess;
 
             if (status.SetupRequired) Set(AuthStatus.SetupRequired, null);
@@ -145,9 +145,16 @@ public sealed class AuthStateService
         }
         catch
         {
-            Set(AuthStatus.Offline, User);
+            SetUnreachable();
         }
     }
+
+    /// <summary>
+    /// Sin servidor se sigue con lo guardado, salvo en un navegador donde nadie tiene la sesión abierta: puede ser
+    /// compartido, y enseñaría los libros descargados de quien la cerró.
+    /// </summary>
+    private void SetUnreachable() =>
+        Set(!_config.UsesBearerToken && (User ?? LoadCachedUser()) == null ? AuthStatus.LoggedOut : AuthStatus.Offline, User);
 
     public Task<AuthResult> LoginAsync(string userName, string password) =>
         SendCredentialsAsync("api/auth/login", new

@@ -1,15 +1,16 @@
-﻿{
+{
+  "id": "./",
   "name": "QuimeraReader",
-  "short_name": "Quimera",
+  "short_name": "QuimeraReader",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#03173d",
+  "background_color": "#16140f",
+  "theme_color": "#16140f",
+  "categories": ["books", "entertainment"],
   "icons": [
-    {
-      "src": "favicon.png",
-      "type": "image/png",
-      "sizes": "512x512"
-    }
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ]
 }

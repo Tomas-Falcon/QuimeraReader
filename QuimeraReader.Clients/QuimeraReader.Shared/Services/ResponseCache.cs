@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -12,16 +11,6 @@ public interface IResponseCache
     void Remove(string key);
     /// <summary>Al cambiar de usuario: lo guardado (estado de lectura, progreso) era del anterior.</summary>
     void Clear();
-}
-
-/// <summary>Web: dura lo que la pestaña.</summary>
-public sealed class MemoryResponseCache : IResponseCache
-{
-    private readonly ConcurrentDictionary<string, byte[]> _entries = new();
-    public Task<byte[]?> GetAsync(string key) => Task.FromResult(_entries.TryGetValue(key, out var body) ? body : null);
-    public Task SetAsync(string key, byte[] body) { _entries[key] = body; return Task.CompletedTask; }
-    public void Remove(string key) => _entries.TryRemove(key, out _);
-    public void Clear() => _entries.Clear();
 }
 
 /// <summary>Android, Windows y Desktop: un archivo por respuesta en una carpeta propia. Un fallo de disco nunca es un error de la app.</summary>
